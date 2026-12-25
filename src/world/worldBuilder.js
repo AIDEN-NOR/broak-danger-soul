@@ -346,10 +346,28 @@ export function buildWorld(scene, textures, models) {
     izbaModel.rotation.y = 0.48;
     scene.add(izbaModel);
   }
-  // Warm cottage window light
+  // Warm cottage window light + Pro KayKit Medieval Props (Barrels, Gold Chest, Lit Torches)
   const hutGlow = new THREE.PointLight(0xffb554, 4.0, 18);
   hutGlow.position.set(hx + 2.5, hy + 3.2, hz + 3.2);
   scene.add(hutGlow);
+
+  const addProp = (modelKey, x, z, rotY = 0, scale = 1.0) => {
+    const m = cloneModelScene(models[modelKey]);
+    if (!m) return;
+    m.position.set(x, getTerrainHeight(x, z) - 0.04, z);
+    m.rotation.y = rotY;
+    m.scale.setScalar(scale);
+    scene.add(m);
+  };
+  addProp('barrel', hx + 4.4, hz + 1.8, 0.4, 1.15);
+  addProp('barrel', hx + 5.1, hz + 0.9, 1.2, 0.95);
+  addProp('chest_gold', WORLD_LOCATIONS.ancientShrine.x + 3.8, WORLD_LOCATIONS.ancientShrine.z + 3.5, -0.7, 1.15);
+  addProp('torch_lit', WORLD_LOCATIONS.hermitHut.x - 2.6, WORLD_LOCATIONS.hermitHut.z - 1.2, 0.2, 1.15);
+  addProp('torch_lit', WORLD_LOCATIONS.ancientShrine.x - 4.8, WORLD_LOCATIONS.ancientShrine.z + 2.5, 0.8, 1.25);
+  addProp('torch_lit', WORLD_LOCATIONS.bossArena.x - 8.5, WORLD_LOCATIONS.bossArena.z + 11.5, 0.3, 1.4);
+  addProp('torch_lit', WORLD_LOCATIONS.bossArena.x + 8.5, WORLD_LOCATIONS.bossArena.z + 11.5, -0.3, 1.4);
+  addProp('banner_red', WORLD_LOCATIONS.bossArena.x - 12.2, WORLD_LOCATIONS.bossArena.z + 7.5, 0.7, 1.5);
+  addProp('banner_red', WORLD_LOCATIONS.bossArena.x + 12.2, WORLD_LOCATIONS.bossArena.z + 7.5, -0.7, 1.5);
 
   // Animated Rising Chimney Smoke
   const smokePuffs = [];

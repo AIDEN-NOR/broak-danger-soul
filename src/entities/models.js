@@ -1,87 +1,140 @@
 import * as THREE from 'three';
 import { cloneModelScene } from '../engine/assetLoader.js';
 
-// Wraps Blender-exported GLB assets with skeletal AnimationMixers, dynamic lights,
-// spectral Archangel wings, and quest markers.
+// Pro CC0 KayKit animated character & creature wrappers with custom Broak Danger Soul features:
+// - Hero: KayKit Mage + glowing curved demonic horn on Head bone + charred glowing right arm + spectral Archangel wings
+// - Hermit: KayKit Hooded Elder with Idle animation + warm lantern + WoW quest marker
+// - Enemies & Boss: KayKit Skeleton Minion / Rogue / Giant Dark Warlord with full skeletal animations
+
+function buildAnimController(meshRoot, gltf) {
+  if (!meshRoot || !gltf || !gltf.animations || gltf.animations.length === 0) {
+    return { mixer: null, playAnim: () => {} };
+  }
+  const mixer = new THREE.AnimationMixer(meshRoot);
+  const actions = {};
+  gltf.animations.forEach((clip) => {
+    actions[clip.name] = mixer.clipAction(clip);
+  });
+
+  let current = null;
+  const playAnim = (name, fade = 0.14, loopOnce = false) => {
+    const act = actions[name] || actions.Idle;
+    if (!act || current === act) return;
+    if (current) current.fadeOut(fade);
+    act.reset();
+    act.setLoop(loopOnce ? THREE.LoopOnce : THREE.LoopRepeat, loopOnce ? 1 : Infinity);
+    act.clampWhenFinished = loopOnce;
+    act.fadeIn(fade).play();
+    current = act;
+  };
+
+  if (actions.Idle) playAnim('Idle', 0.01);
+  return { mixer, playAnim };
+}
 
 export function createHeroModel(models) {
   const root = new THREE.Group();
-  let mixer = null;
-  const actions = {};
-
   const gltf = models.hero;
   const meshRoot = cloneModelScene(gltf, true);
+  let handGlow = new THREE.PointLight(0xff5219, 3.8, 10);
+  const wingsGroup = new THREE.Group();
+  let leftWing = new THREE.Group();
+  let rightWing = new THREE.Group();
+
+  const { mixer, playAnim } = buildAnimController(meshRoot, gltf);
+
   if (meshRoot) {
-    // Blender faces +Y (which maps to -Z or +Z on glTF Y-up); orient cleanly to face +Z
-    meshRoot.rotation.y = Math.PI;
+    meshRoot.scale.setScalar(1.05);
     root.add(meshRoot);
 
-    if (gltf.animations && gltf.animations.length > 0) {
-      mixer = new THREE.AnimationMixer(meshRoot);
-      gltf.animations.forEach((clip) => {
-        actions[clip.name] = mixer.clipAction(clip);
-      });
-      if (actions.Idle) {
-        actions.Idle.play();
+    // 1. Charred Glowing Burned Right Arm!
+    meshRoot.traverse((obj) => {
+      if (obj.isMesh && obj.name === 'Mage_ArmRight') {
+        obj.material = new THREE.MeshStandardMaterial({
+          color: 0x1a0909,
+          emissive: 0xff3c0d,
+          emissiveIntensity: 1.9,
+          roughness: 0.45,
+          metalness: 0.25
+        });
       }
+    });
+
+    // 2. Attach Iconic Curved Glowing Demonic Horn onto Head bone!
+    const headBone = meshRoot.getObjectByName('head');
+    if (headBone) {
+      const hornMat = new THREE.MeshStandardMaterial({
+        color: 0x26080a,
+        emissive: 0xc92212,
+        emissiveIntensity: 1.4,
+        roughness: 0.35
+      });
+      const hornGroup = new THREE.Group();
+      hornGroup.position.set(-0.18, 0.42, 0.16);
+      hornGroup.rotation.set(0.32, 0.15, 0.42);
+      const seg1 = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.48, 10), hornMat);
+      seg1.position.y = 0.22;
+      hornGroup.add(seg1);
+      headBone.add(hornGroup);
     }
+
+    // 3. Attach glowing flame aura onto Burned Right Hand bone!
+    const rightHandBone = meshRoot.getObjectByName('handslot.r') || meshRoot.getObjectByName('hand.r');
+    if (rightHandBone) {
+      const emberOrb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.14, 10, 10),
+        new THREE.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: 0.85 })
+      );
+      rightHandBone.add(emberOrb);
+      rightHandBone.add(handGlow);
+    } else {
+      handGlow.position.set(0.55, 1.15, 0.25);
+      root.add(handGlow);
+    }
+
+    // 4. Attach Luminous Spectral Archangel Wings onto Chest bone!
+    const chestBone = meshRoot.getObjectByName('chest') || root;
+    wingsGroup.position.set(0, 0.28, -0.25);
+    wingsGroup.visible = false;
+
+    const wingLeftMat = new THREE.MeshBasicMaterial({
+      color: 0xfff0a8,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.92
+    });
+    const wingRightMat = new THREE.MeshBasicMaterial({
+      color: 0xff6229,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.92
+    });
+
+    const makeWing = (side, mat) => {
+      const w = new THREE.Group();
+      for (let i = 0; i < 6; i++) {
+        const len = 2.2 - i * 0.2;
+        const feather = new THREE.Mesh(new THREE.ConeGeometry(0.17 - i * 0.016, len, 5), mat);
+        feather.rotation.z = side * (1.02 + i * 0.19);
+        feather.position.set(side * (1.0 + i * 0.13), 0.48 - i * 0.22, -0.14 * i);
+        w.add(feather);
+      }
+      return w;
+    };
+    leftWing = makeWing(-1, wingLeftMat);
+    rightWing = makeWing(1, wingRightMat);
+    wingsGroup.add(leftWing, rightWing);
+    chestBone.add(wingsGroup);
   }
-
-  // Dynamic glowing light for Hero's Burned Right Hand (triggers Aion Bloom!)
-  const handGlow = new THREE.PointLight(0xff5219, 3.2, 9);
-  handGlow.position.set(0.55, 1.15, 0.25);
-  root.add(handGlow);
-
-  // Luminous Multi-Feather Spectral Archangel Wings (Skill [5] — Dual Light & Ash Flame!)
-  const wingsGroup = new THREE.Group();
-  wingsGroup.position.set(0, 1.68, -0.35);
-  wingsGroup.visible = false;
-
-  const wingLeftMat = new THREE.MeshBasicMaterial({
-    color: 0xfff0a8,
-    side: THREE.DoubleSide,
-    transparent: true,
-    opacity: 0.92
-  });
-  const wingRightMat = new THREE.MeshBasicMaterial({
-    color: 0xff6229,
-    side: THREE.DoubleSide,
-    transparent: true,
-    opacity: 0.92
-  });
-
-  const makeWing = (side, mat) => {
-    const w = new THREE.Group();
-    for (let i = 0; i < 6; i++) {
-      const len = 2.4 - i * 0.22;
-      const feather = new THREE.Mesh(new THREE.ConeGeometry(0.18 - i * 0.018, len, 5), mat);
-      feather.rotation.z = side * (1.02 + i * 0.19);
-      feather.position.set(side * (1.1 + i * 0.14), 0.55 - i * 0.24, -0.14 * i);
-      w.add(feather);
-    }
-    return w;
-  };
-  const leftWing = makeWing(-1, wingLeftMat);
-  const rightWing = makeWing(1, wingRightMat);
-  wingsGroup.add(leftWing, rightWing);
-  root.add(wingsGroup);
 
   // Moral Choice Glowing Aura Ring under hero
   const auraRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.82, 1.05, 32),
+    new THREE.RingGeometry(0.85, 1.1, 32),
     new THREE.MeshBasicMaterial({ color: 0xffd27d, side: THREE.DoubleSide, transparent: true, opacity: 0.0 })
   );
   auraRing.rotation.x = -Math.PI / 2;
   auraRing.position.y = 0.09;
   root.add(auraRing);
-
-  let currentAnim = 'Idle';
-  const playAnim = (name, fade = 0.15) => {
-    if (!mixer || !actions[name] || currentAnim === name) return;
-    if (actions[currentAnim]) actions[currentAnim].fadeOut(fade);
-    actions[name].reset().fadeIn(fade).play();
-    currentAnim = name;
-  };
 
   return {
     root,
@@ -98,20 +151,22 @@ export function createHeroModel(models) {
 
 export function createHermitModel(models) {
   const root = new THREE.Group();
-  const meshRoot = cloneModelScene(models.hermit);
+  const gltf = models.hermit;
+  const meshRoot = cloneModelScene(gltf, true);
+  const { mixer, playAnim } = buildAnimController(meshRoot, gltf);
+
   if (meshRoot) {
-    meshRoot.rotation.y = Math.PI;
+    meshRoot.scale.setScalar(1.05);
     root.add(meshRoot);
   }
 
-  // Warm lantern light
-  const lanternLight = new THREE.PointLight(0xffcb66, 3.2, 11);
-  lanternLight.position.set(-0.7, 2.1, -0.4);
+  const lanternLight = new THREE.PointLight(0xffcb66, 3.8, 12);
+  lanternLight.position.set(0.6, 2.0, 0.5);
   root.add(lanternLight);
 
   // Floating Golden WoW-style Quest Marker "!"
   const questMarker = new THREE.Group();
-  questMarker.position.y = 3.2;
+  questMarker.position.y = 3.15;
   const bar = new THREE.Mesh(
     new THREE.CylinderGeometry(0.08, 0.05, 0.55, 8),
     new THREE.MeshBasicMaterial({ color: 0xffe066 })
@@ -125,7 +180,7 @@ export function createHermitModel(models) {
   questMarker.add(bar, dot);
   root.add(questMarker);
 
-  return { root, questMarker };
+  return { root, mixer, playAnim, questMarker };
 }
 
 export function createSpiritModel() {
@@ -138,15 +193,15 @@ export function createSpiritModel() {
   root.add(core);
 
   const halo = new THREE.Mesh(
-    new THREE.TorusGeometry(1.05, 0.05, 8, 28),
+    new THREE.TorusGeometry(1.08, 0.05, 8, 28),
     new THREE.MeshBasicMaterial({ color: 0xa8ffff })
   );
   halo.position.y = 2.2;
   root.add(halo);
 
   const chains = new THREE.Mesh(
-    new THREE.TorusGeometry(1.3, 0.09, 8, 24),
-    new THREE.MeshStandardMaterial({ color: 0x261229, emissive: 0xb81a7a, emissiveIntensity: 1.6 })
+    new THREE.TorusGeometry(1.32, 0.09, 8, 24),
+    new THREE.MeshStandardMaterial({ color: 0x261229, emissive: 0xb81a7a, emissiveIntensity: 1.8 })
   );
   chains.position.y = 2.2;
   chains.rotation.x = 0.65;
@@ -158,22 +213,30 @@ export function createSpiritModel() {
 export function createEnemyModel(type, models) {
   const root = new THREE.Group();
   const gltf = models[type];
-  const meshRoot = cloneModelScene(gltf);
+  const meshRoot = cloneModelScene(gltf, true);
+  const { mixer, playAnim } = buildAnimController(meshRoot, gltf);
+
+  const baseScale = type === 'boss_serpent' ? 2.45 : type === 'wolf' ? 1.15 : 0.96;
 
   if (meshRoot) {
-    meshRoot.rotation.y = Math.PI;
-    if (type === 'boss_serpent') {
-      meshRoot.scale.setScalar(1.15);
-    }
+    meshRoot.scale.setScalar(baseScale);
     root.add(meshRoot);
   }
 
-  // Boss glowing core light
+  // Boss glowing molten crown aura & Rift light
   if (type === 'boss_serpent') {
-    const bossGlow = new THREE.PointLight(0xff4214, 5.5, 22);
-    bossGlow.position.set(0, 4.5, 1.5);
+    const bossGlow = new THREE.PointLight(0xff4214, 7.5, 26);
+    bossGlow.position.set(0, 4.6, 1.2);
     root.add(bossGlow);
+
+    const bossCrown = new THREE.Mesh(
+      new THREE.TorusGeometry(1.15, 0.08, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0xff5a1f })
+    );
+    bossCrown.rotation.x = Math.PI / 2;
+    bossCrown.position.y = 5.4;
+    root.add(bossCrown);
   }
 
-  return { root, meshRoot: meshRoot || root };
+  return { root, meshRoot: meshRoot || root, mixer, playAnim, baseScale };
 }

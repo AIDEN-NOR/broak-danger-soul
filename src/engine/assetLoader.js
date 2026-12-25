@@ -12,13 +12,18 @@ const MODEL_PATHS = {
   tree_birch: './assets/models/tree_birch.glb',
   rock_mossy: './assets/models/rock_mossy.glb',
   shrine_pillar: './assets/models/shrine_pillar.glb',
-  lantern_post: './assets/models/lantern_post.glb'
+  lantern_post: './assets/models/lantern_post.glb',
+  torch_lit: './assets/models/torch_lit.glb',
+  banner_red: './assets/models/banner_red.glb',
+  chest_gold: './assets/models/chest_gold.glb',
+  barrel: './assets/models/barrel.glb'
 };
 
-export async function loadAllModels() {
+export async function loadAllModels(onProgress) {
   const loader = new GLTFLoader();
   const entries = Object.entries(MODEL_PATHS);
   const loaded = {};
+  let done = 0;
 
   await Promise.all(
     entries.map(
@@ -31,19 +36,19 @@ export async function loadAllModels() {
                 if (child.isMesh) {
                   child.castShadow = true;
                   child.receiveShadow = true;
-                  if (child.material) {
-                    // Enhance stylized Aion/WoW readability & emissive response for Bloom
-                    child.material.needsUpdate = true;
-                  }
                 }
               });
               loaded[key] = gltf;
+              done++;
+              if (onProgress) onProgress(done, entries.length);
               resolve();
             },
             undefined,
             (err) => {
               console.warn(`[AssetLoader] Could not load ${url}:`, err);
               loaded[key] = null;
+              done++;
+              if (onProgress) onProgress(done, entries.length);
               resolve();
             }
           );

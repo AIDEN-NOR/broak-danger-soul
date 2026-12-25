@@ -122,12 +122,14 @@ class BroakDangerSoulGame {
   }
 
   async bootstrap() {
-    this.models = await loadAllModels();
+    const startBtn = document.getElementById('btn-start');
+    this.models = await loadAllModels((done, total) => {
+      startBtn.textContent = `Загрузка 3D-моделей (${done}/${total})…`;
+    });
     this.world = buildWorld(this.scene, this.textures, this.models);
     this.initEntities();
     this.ready = true;
 
-    const startBtn = document.getElementById('btn-start');
     startBtn.disabled = false;
     startBtn.textContent = 'Начать приключение';
 
@@ -514,9 +516,10 @@ class BroakDangerSoulGame {
     }
 
     this.player.dashDir.copy(dir);
-    this.player.dashTimer = 0.24;
-    this.player.invulnTimer = 0.42;
+    this.player.dashTimer = 0.28;
+    this.player.invulnTimer = 0.45;
     this.player.dashCooldown = 2.0;
+    this.hero.playAnim('Dodge_Forward', 0.06, true);
     sound.playDash();
     this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 1, 0)), 0xffaa44, 16);
   }
@@ -537,6 +540,8 @@ class BroakDangerSoulGame {
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + healAmount);
       this.player.curse = Math.max(0, this.player.curse + skill.curseDelta);
       this.player.skillCooldowns[idx] = skill.cooldown;
+      this.player.attackAnimTimer = 0.65;
+      this.hero.playAnim('Spellcast_Raise', 0.08, true);
       sound.playHeal();
       this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), skill.color, 24);
       this.spawnFloatingText(this.player.pos, `+${healAmount}`, 'heal');
@@ -557,8 +562,10 @@ class BroakDangerSoulGame {
     }
 
     this.player.yaw = Math.atan2(target.pos.x - this.player.pos.x, target.pos.z - this.player.pos.z);
-    this.player.attackAnimTimer = 0.48;
-    this.hero.playAnim('Attack', 0.08);
+    this.player.attackAnimTimer = 0.55;
+    if (skill.id === 'staff_strike') this.hero.playAnim('1H_Melee_Attack_Chop', 0.08, true);
+    else if (skill.id === 'archangel_wing') this.hero.playAnim('Spellcast_Raise', 0.08, true);
+    else this.hero.playAnim('Spellcast_Shoot', 0.08, true);
     this.player.skillCooldowns[idx] = skill.cooldown;
 
     const fireBonus =
@@ -864,9 +871,10 @@ class BroakDangerSoulGame {
     this.hero.root.rotation.y = this.player.yaw;
     this.hero.handGlow.intensity = 2.6 + (this.player.curse / 100) * 4.0 + Math.sin(this.elapsed * 9) * 0.5;
 
-    // Drive Blender Skeletal Animations
-    if (this.player.attackAnimTimer <= 0) {
-      this.hero.playAnim(moving ? 'Run' : 'Idle', 0.14);
+    // Drive Pro KayKit Skeletal Animations
+    if (this.player.attackAnimTimer <= 0 && this.player.dashTimer <= 0) {
+      if (!this.player.onGround) this.hero.playAnim('Jump_Full_Short', 0.08, true);
+      else this.hero.playAnim(moving ? 'Running_A' : 'Idle', 0.14);
     }
 
     // Rising ember sparks from Hero's Burned Hand
@@ -916,13 +924,14 @@ class BroakDangerSoulGame {
         return;
       }
 
-      const baseScale = e.isBoss ? 1.15 : 1.0;
+      if (e.model.mixer) e.model.mixer.update(dt);
+
+      const baseScale = e.model.baseScale || 1.0;
       if (e.hitFlash > 0) {
         e.hitFlash -= dt;
-        e.model.meshRoot.scale.setScalar(baseScale * 1.07);
+        e.model.meshRoot.scale.setScalar(baseScale * 1.06);
       } else {
-        const breathe = Math.sin(this.elapsed * (e.isBoss && e.phase === 2 ? 5.0 : 2.5) + e.uid) * 0.025;
-        e.model.meshRoot.scale.set(baseScale, baseScale * (1 + breathe), baseScale);
+        e.model.meshRoot.scale.setScalar(baseScale);
       }
 
       if (this.modalOpen || this.player.dead) return;
@@ -932,6 +941,7 @@ class BroakDangerSoulGame {
       if (e.isBoss && distToPlayer < e.aggroRange + 4) {
         if (e.casting) {
           e.casting.elapsed += dt;
+          e.model.playAnim('Spellcast_Raise', 0.12);
           if (e.casting.elapsed >= e.casting.duration) e.casting = null;
           return;
         }
@@ -971,10 +981,12 @@ class BroakDangerSoulGame {
           e.pos.addScaledVector(dir, spd * dt);
           e.pos.y = getTerrainHeight(e.pos.x, e.pos.z);
           e.model.root.position.copy(e.pos);
+          e.model.playAnim('Running_A', 0.15);
         } else {
           e.attackTimer -= dt;
           if (e.attackTimer <= 0) {
             e.attackTimer = e.attackCooldown * (e.isBoss && e.phase === 2 ? 0.8 : 1.0);
+            e.model.playAnim('1H_Melee_Attack_Chop', 0.08, true);
             this.damagePlayer(e.damage);
           }
         }
@@ -983,6 +995,9 @@ class BroakDangerSoulGame {
         e.pos.addScaledVector(dir, e.speed * 0.7 * dt);
         e.pos.y = getTerrainHeight(e.pos.x, e.pos.z);
         e.model.root.position.copy(e.pos);
+        e.model.playAnim('Running_A', 0.15);
+      } else {
+        e.model.playAnim('Idle', 0.2);
       }
     });
   }
@@ -1209,7 +1224,8 @@ class BroakDangerSoulGame {
 
     this.world.animatedProps.forEach((fn) => fn(this.elapsed));
 
-    this.hermit.questMarker.position.y = 3.2 + Math.sin(this.elapsed * 3.5) * 0.16;
+    if (this.hermit.mixer) this.hermit.mixer.update(dt);
+    this.hermit.questMarker.position.y = 3.15 + Math.sin(this.elapsed * 3.5) * 0.16;
     this.hermit.questMarker.rotation.y = this.elapsed * 1.6;
     if (this.spirit.root.visible) {
       this.spirit.core.position.y = 2.2 + Math.sin(this.elapsed * 2.5) * 0.22;
