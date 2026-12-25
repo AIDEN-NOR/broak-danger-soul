@@ -1,47 +1,75 @@
 import * as THREE from 'three';
 import { WORLD_LOCATIONS } from '../data/gameData.js';
+import { cloneModelScene } from '../engine/assetLoader.js';
 
-// Smooth stylized terrain height function (flat at hut, shrine, and boss arena)
+// Smooth stylized terrain height function (flat at Izba, Shrine, and Boss Arena)
 export function getTerrainHeight(x, z) {
   const distHut = Math.hypot(x - WORLD_LOCATIONS.hermitHut.x, z - WORLD_LOCATIONS.hermitHut.z);
   const distShrine = Math.hypot(x - WORLD_LOCATIONS.ancientShrine.x, z - WORLD_LOCATIONS.ancientShrine.z);
   const distBoss = Math.hypot(x - WORLD_LOCATIONS.bossArena.x, z - WORLD_LOCATIONS.bossArena.z);
 
-  let h = Math.sin(x * 0.055) * Math.cos(z * 0.055) * 1.6 + Math.sin(x * 0.12 + z * 0.09) * 0.45;
+  let h =
+    Math.sin(x * 0.05) * Math.cos(z * 0.05) * 1.9 +
+    Math.sin(x * 0.11 + z * 0.08) * 0.55 +
+    Math.cos(x * 0.025 - z * 0.03) * 1.1;
 
-  // Flatten key landmarks smoothly
   const flatten = (dist, radius, targetH) => {
     if (dist < radius) {
-      const t = Math.max(0, Math.min(1, (dist - radius * 0.55) / (radius * 0.45)));
+      const t = Math.max(0, Math.min(1, (dist - radius * 0.52) / (radius * 0.48)));
       const smooth = t * t * (3 - 2 * t);
       h = targetH * (1 - smooth) + h * smooth;
     }
   };
-  flatten(distHut, 14, 0.2);
-  flatten(distShrine, 11, 0.4);
-  flatten(distBoss, 20, 0.5);
+  flatten(distHut, 15, 0.2);
+  flatten(distShrine, 11, 0.45);
+  flatten(distBoss, 21, 0.5);
 
   return h;
 }
 
-export function buildWorld(scene, textures) {
+// Compute distance to main winding dirt trail & branch path to Ancient Shrine
+function getPathFactor(x, z) {
+  // Main trail: z from 24 down to -36
+  let dMain = 999;
+  if (z <= 25 && z >= -37) {
+    const pathX = Math.sin(z * 0.09) * 3.5;
+    dMain = Math.abs(x - pathX);
+  }
+  // Branch path from (-2, -4) to (24, -18)
+  const ax = -2, az = -4, bx = 24, bz = -18;
+  const vx = bx - ax, vz = bz - az;
+  const lenSq = vx * vx + vz * vz;
+  const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / lenSq));
+  const px = ax + t * vx;
+  const pz = az + t * vz;
+  const dBranch = Math.hypot(x - px, z - pz);
+
+  // Clearing around Hermit's campfire
+  const dHutYard = Math.hypot(x - (WORLD_LOCATIONS.hermitHut.x + 1), z - (WORLD_LOCATIONS.hermitHut.z - 1)) * 0.55;
+
+  const d = Math.min(dMain, dBranch, dHutYard);
+  return Math.max(0, Math.min(1, 1 - (d - 2.1) / 2.8));
+}
+
+export function buildWorld(scene, textures, models) {
   const animatedProps = [];
 
-  // 1. Stylized Aion/WoW Twilight-Golden Sky Dome
-  const skyGeo = new THREE.SphereGeometry(220, 32, 20);
+  // 1. AION / WOW EPIC TWILIGHT-GOLDEN SKY DOME + GOD-RAY SUN HALO
+  const skyGeo = new THREE.SphereGeometry(240, 36, 24);
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
-      topColor: { value: new THREE.Color(0x161c3a) },
-      midColor: { value: new THREE.Color(0x4b335c) },
-      horizonColor: { value: new THREE.Color(0xd98448) }
+      topColor: { value: new THREE.Color(0x0f1733) },
+      midColor: { value: new THREE.Color(0x472f59) },
+      horizonColor: { value: new THREE.Color(0xe68b45) },
+      sunDir: { value: new THREE.Vector3(-0.52, 0.24, -0.82).normalize() }
     },
     vertexShader: `
-      varying vec3 vWorldPos;
+      varying vec3 vDir;
       void main() {
         vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorldPos = wp.xyz;
+        vDir = normalize(wp.xyz);
         gl_Position = projectionMatrix * viewMatrix * wp;
       }
     `,
@@ -49,123 +77,281 @@ export function buildWorld(scene, textures) {
       uniform vec3 topColor;
       uniform vec3 midColor;
       uniform vec3 horizonColor;
-      varying vec3 vWorldPos;
+      uniform vec3 sunDir;
+      varying vec3 vDir;
       void main() {
-        float h = normalize(vWorldPos).y;
-        vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.28, h));
-        col = mix(col, topColor, smoothstep(0.24, 0.75, h));
+        float h = clamp(vDir.y, 0.0, 1.0);
+        vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.26, h));
+        col = mix(col, topColor, smoothstep(0.22, 0.72, h));
+        float sunAmt = max(dot(vDir, sunDir), 0.0);
+        // Golden sunset god-ray glow
+        col += vec3(1.0, 0.68, 0.30) * pow(sunAmt, 10.0) * 0.65;
+        col += vec3(1.0, 0.92, 0.72) * pow(sunAmt, 180.0) * 1.4;
         gl_FragColor = vec4(col, 1.0);
       }
     `
   });
   scene.add(new THREE.Mesh(skyGeo, skyMat));
 
-  // Glowing sunset sun orb on the horizon
-  const sunOrb = new THREE.Mesh(
-    new THREE.SphereGeometry(12, 16, 16),
-    new THREE.MeshBasicMaterial({ color: 0xffc670 })
-  );
-  sunOrb.position.set(-95, 36, -120);
-  scene.add(sunOrb);
+  // Volumetric Drifting Twilight Clouds (Painterly Layered Sprites)
+  const cloudGroup = new THREE.Group();
+  const cloudPalette = [0xffc387, 0xd98fa6, 0x9b7bb8];
+  for (let i = 0; i < 26; i++) {
+    const mat = new THREE.SpriteMaterial({
+      map: textures.softCloud,
+      color: cloudPalette[i % cloudPalette.length],
+      transparent: true,
+      opacity: 0.28 + (i % 3) * 0.08,
+      depthWrite: false
+    });
+    const sp = new THREE.Sprite(mat);
+    const angle = (i / 26) * Math.PI * 2;
+    const radius = 75 + (i % 5) * 24;
+    sp.position.set(Math.cos(angle) * radius, 34 + (i % 4) * 9, Math.sin(angle) * radius - 18);
+    sp.scale.set(44 + (i % 4) * 14, 18 + (i % 3) * 6, 1);
+    cloudGroup.add(sp);
+  }
+  scene.add(cloudGroup);
+  animatedProps.push((t) => {
+    cloudGroup.rotation.y = t * 0.006;
+  });
 
-  // Atmospheric WoW/Aion exponential fog
-  scene.fog = new THREE.FogExp2(0x3a2c44, 0.0095);
+  // Atmospheric Aion Exponential Fog
+  scene.fog = new THREE.FogExp2(0x362740, 0.0082);
 
-  // Lighting (warm golden directional sun + cool twilight hemisphere)
-  const hemiLight = new THREE.HemisphereLight(0xa3b8ff, 0x3b2c1e, 0.95);
+  // Stylized WoW/Aion 3-Point Outdoor Lighting (Golden Sunset Key + Cool Sky Bounce + Violet Rim Fill)
+  const hemiLight = new THREE.HemisphereLight(0x9bb4ff, 0x3b281c, 0.85);
   scene.add(hemiLight);
 
-  const dirLight = new THREE.DirectionalLight(0xffcf87, 1.45);
-  dirLight.position.set(-55, 65, -45);
-  dirLight.castShadow = true;
-  dirLight.shadow.mapSize.set(2048, 2048);
-  dirLight.shadow.camera.near = 5;
-  dirLight.shadow.camera.far = 200;
-  const d = 80;
-  dirLight.shadow.camera.left = -d;
-  dirLight.shadow.camera.right = d;
-  dirLight.shadow.camera.top = d;
-  dirLight.shadow.camera.bottom = -d;
-  scene.add(dirLight);
+  const sunLight = new THREE.DirectionalLight(0xffc97d, 1.75);
+  sunLight.position.set(-60, 48, -82);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(2048, 2048);
+  sunLight.shadow.camera.near = 10;
+  sunLight.shadow.camera.far = 220;
+  sunLight.shadow.bias = -0.0005;
+  const d = 88;
+  sunLight.shadow.camera.left = -d;
+  sunLight.shadow.camera.right = d;
+  sunLight.shadow.camera.top = d;
+  sunLight.shadow.camera.bottom = -d;
+  scene.add(sunLight);
 
-  // 2. Sculpted Terrain Mesh
-  const terrainGeo = new THREE.PlaneGeometry(200, 200, 96, 96);
+  // Cool Heroic Rim-Fill Light from opposite side
+  const rimLight = new THREE.DirectionalLight(0x7c9aff, 0.55);
+  rimLight.position.set(55, 28, 65);
+  scene.add(rimLight);
+
+  // 2. REAL SPLAT-MAPPED TERRAIN (Seamless Shader Blend: Grass / Dirt Trail / Ancient Stone / Rift Ash)
+  const terrainGeo = new THREE.PlaneGeometry(210, 210, 140, 140);
   terrainGeo.rotateX(-Math.PI / 2);
   const posAttr = terrainGeo.attributes.position;
+  const splatColors = new Float32Array(posAttr.count * 3);
+
   for (let i = 0; i < posAttr.count; i++) {
     const x = posAttr.getX(i);
     const z = posAttr.getZ(i);
-    posAttr.setY(i, getTerrainHeight(x, z));
+    const y = getTerrainHeight(x, z);
+    posAttr.setY(i, y);
+
+    const wDirt = getPathFactor(x, z);
+    const dShrine = Math.hypot(x - WORLD_LOCATIONS.ancientShrine.x, z - WORLD_LOCATIONS.ancientShrine.z);
+    const dBoss = Math.hypot(x - WORLD_LOCATIONS.bossArena.x, z - WORLD_LOCATIONS.bossArena.z);
+
+    let wStone = 0;
+    if (dShrine < 9.5) wStone = Math.max(wStone, Math.min(1, 1 - (dShrine - 6.2) / 3.3));
+    if (dBoss < 19.5) wStone = Math.max(wStone, Math.min(1, 1 - (dBoss - 15.5) / 4.0));
+
+    let wAsh = 0;
+    if (dBoss < 12.0) wAsh = Math.min(0.85, Math.max(0, 1 - (dBoss - 4.0) / 8.0));
+
+    // Normalize weights so R=dirt, G=stone, B=ash
+    splatColors[i * 3] = wDirt * (1 - wStone);
+    splatColors[i * 3 + 1] = wStone * (1 - wAsh * 0.65);
+    splatColors[i * 3 + 2] = wAsh;
   }
+  terrainGeo.setAttribute('color', new THREE.BufferAttribute(splatColors, 3));
   terrainGeo.computeVertexNormals();
+
   const terrainMat = new THREE.MeshStandardMaterial({
-    map: textures.grass,
     roughness: 0.92,
-    metalness: 0.04
+    metalness: 0.04,
+    vertexColors: true
   });
+
+  terrainMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uGrass = { value: textures.grass };
+    shader.uniforms.uDirt = { value: textures.dirt };
+    shader.uniforms.uStone = { value: textures.stone };
+    shader.uniforms.uAsh = { value: textures.ash };
+
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWorldPos;')
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform sampler2D uGrass;
+        uniform sampler2D uDirt;
+        uniform sampler2D uStone;
+        uniform sampler2D uAsh;
+        varying vec3 vWorldPos;`
+      )
+      .replace(
+        '#include <color_fragment>',
+        `
+        vec2 uvGrass = vWorldPos.xz * 0.14;
+        vec2 uvDetail = vWorldPos.xz * 0.18;
+        vec3 colGrass = texture2D(uGrass, uvGrass).rgb;
+        vec3 colDirt  = texture2D(uDirt, uvDetail).rgb;
+        vec3 colStone = texture2D(uStone, uvDetail * 0.85).rgb;
+        vec3 colAsh   = texture2D(uAsh, uvDetail * 0.9).rgb;
+
+        float wDirt  = clamp(vColor.r, 0.0, 1.0);
+        float wStone = clamp(vColor.g, 0.0, 1.0);
+        float wAsh   = clamp(vColor.b, 0.0, 1.0);
+        float wGrass = clamp(1.0 - wDirt - wStone - wAsh, 0.0, 1.0);
+
+        vec3 blended = colGrass * wGrass + colDirt * wDirt + colStone * wStone + colAsh * wAsh;
+        // Subtle macro color variation so the landscape feels hand-painted
+        float macro = 0.92 + 0.12 * sin(vWorldPos.x * 0.06) * cos(vWorldPos.z * 0.06);
+        diffuseColor.rgb = blended * macro;
+        `
+      );
+  };
+
   const terrain = new THREE.Mesh(terrainGeo, terrainMat);
   terrain.receiveShadow = true;
   scene.add(terrain);
 
-  // 3. Winding Dirt / Stone Path connecting Hut -> Clearing -> Boss Arena & Shrine
-  const addPathStep = (x, z, radius = 2.6) => {
-    const mesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius, radius * 1.1, 0.14, 10),
-      new THREE.MeshStandardMaterial({ color: 0x6e583e, roughness: 0.95 })
-    );
-    mesh.position.set(x, getTerrainHeight(x, z) + 0.02, z);
-    mesh.receiveShadow = true;
-    scene.add(mesh);
+  // 3. LIVING FOREST: 4,200+ WIND-SWAYING GRASS TUFTS (InstancedMesh + Custom Wind Shader)
+  const grassBladeGeo = new THREE.PlaneGeometry(0.45, 0.95, 1, 3);
+  grassBladeGeo.translate(0, 0.45, 0);
+  // Taper top vertex into a natural blade tip & slight curve
+  const gPos = grassBladeGeo.attributes.position;
+  for (let i = 0; i < gPos.count; i++) {
+    const y = gPos.getY(i);
+    const t = y / 0.95;
+    gPos.setX(i, gPos.getX(i) * (1.0 - t * 0.88));
+    gPos.setZ(i, t * t * 0.22);
+  }
+  grassBladeGeo.computeVertexNormals();
+
+  const grassUniforms = { uTime: { value: 0 } };
+  const grassMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.85,
+    side: THREE.DoubleSide
+  });
+  grassMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = grassUniforms.uTime;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying float vBladeH;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vBladeH = clamp(position.y / 0.95, 0.0, 1.0);
+        vec4 instWorld = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        float sway = sin(uTime * 2.1 + instWorld.x * 0.35 + instWorld.z * 0.28) * 0.22 * vBladeH * vBladeH;
+        transformed.x += sway;
+        transformed.z += sway * 0.6;`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vBladeH;')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        vec3 baseCol = vec3(0.10, 0.22, 0.09);
+        vec3 tipCol  = vec3(0.38, 0.56, 0.22);
+        diffuseColor.rgb *= mix(baseCol, tipCol, vBladeH);`
+      );
   };
-  for (let z = 20; z >= -34; z -= 3.2) {
-    const x = Math.sin(z * 0.09) * 3.5;
-    addPathStep(x, z, 2.3 + Math.random() * 0.4);
+
+  const grassCount = 4200;
+  const grassInst = new THREE.InstancedMesh(grassBladeGeo, grassMat, grassCount);
+  grassInst.receiveShadow = true;
+
+  let seed = 4242;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  const dummy = new THREE.Object3D();
+  let placed = 0;
+  for (let attempts = 0; attempts < 9000 && placed < grassCount; attempts++) {
+    const x = (rand() - 0.5) * 145;
+    const z = -75 + rand() * 115;
+    if (getPathFactor(x, z) > 0.25) continue;
+    if (Math.hypot(x - WORLD_LOCATIONS.ancientShrine.x, z - WORLD_LOCATIONS.ancientShrine.z) < 8.5) continue;
+    if (Math.hypot(x - WORLD_LOCATIONS.bossArena.x, z - WORLD_LOCATIONS.bossArena.z) < 19.5) continue;
+    if (Math.hypot(x - (WORLD_LOCATIONS.hermitHut.x - 6), z - (WORLD_LOCATIONS.hermitHut.z + 4)) < 6.5) continue;
+
+    const y = getTerrainHeight(x, z);
+    dummy.position.set(x, y - 0.05, z);
+    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+    const sc = 0.7 + rand() * 0.9;
+    dummy.scale.set(sc, sc * (0.8 + rand() * 0.5), sc);
+    dummy.updateMatrix();
+    grassInst.setMatrixAt(placed, dummy.matrix);
+    placed++;
   }
-  // Branch path to Ancient Shrine
-  for (let t = 0; t <= 1; t += 0.12) {
-    const x = -2 + t * 24;
-    const z = -4 - t * 14;
-    addPathStep(x, z, 2.0);
+  grassInst.count = placed;
+  grassInst.instanceMatrix.needsUpdate = true;
+  scene.add(grassInst);
+  animatedProps.push((t) => {
+    grassUniforms.uTime.value = t;
+  });
+
+  // 4. HERMIT'S AUTHENTIC SLAVIC IZBA (Blender GLB) + Chimney Smoke + Warm Campfire
+  const hx = WORLD_LOCATIONS.hermitHut.x - 6.5;
+  const hz = WORLD_LOCATIONS.hermitHut.z + 4.5;
+  const hy = getTerrainHeight(hx, hz);
+  const izbaModel = cloneModelScene(models.izba);
+  if (izbaModel) {
+    izbaModel.position.set(hx, hy - 0.05, hz);
+    izbaModel.rotation.y = 0.48;
+    scene.add(izbaModel);
   }
+  // Warm cottage window light
+  const hutGlow = new THREE.PointLight(0xffb554, 4.0, 18);
+  hutGlow.position.set(hx + 2.5, hy + 3.2, hz + 3.2);
+  scene.add(hutGlow);
 
-  // 4. Hermit's Slavic Izba (Wooden Hut) + Warm Campfire
-  const hutGroup = new THREE.Group();
-  const hx = WORLD_LOCATIONS.hermitHut.x - 6;
-  const hz = WORLD_LOCATIONS.hermitHut.z + 4;
-  hutGroup.position.set(hx, getTerrainHeight(hx, hz), hz);
-  hutGroup.rotation.y = 0.45;
-
-  const walls = new THREE.Mesh(
-    new THREE.BoxGeometry(7.2, 4.2, 6.2),
-    new THREE.MeshStandardMaterial({ map: textures.wood, roughness: 0.85 })
-  );
-  walls.position.y = 2.1;
-  walls.castShadow = true;
-  walls.receiveShadow = true;
-  hutGroup.add(walls);
-
-  const roof = new THREE.Mesh(
-    new THREE.ConeGeometry(5.8, 3.6, 4),
-    new THREE.MeshStandardMaterial({ color: 0x452718, roughness: 0.9 })
-  );
-  roof.position.y = 5.9;
-  roof.rotation.y = Math.PI / 4;
-  roof.castShadow = true;
-  hutGroup.add(roof);
-
-  // Glowing warm cottage window
-  const winMat = new THREE.MeshBasicMaterial({ color: 0xffcc66 });
-  const win1 = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), winMat);
-  win1.position.set(0, 2.3, 3.12);
-  hutGroup.add(win1);
-
-  const door = new THREE.Mesh(
-    new THREE.BoxGeometry(1.4, 2.5, 0.2),
-    new THREE.MeshStandardMaterial({ color: 0x2e1a0f })
-  );
-  door.position.set(2.1, 1.25, 3.1);
-  hutGroup.add(door);
-  scene.add(hutGroup);
+  // Animated Rising Chimney Smoke
+  const smokePuffs = [];
+  for (let i = 0; i < 8; i++) {
+    const sp = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: textures.softCloud,
+        color: 0xd9cfc4,
+        transparent: true,
+        opacity: 0.35,
+        depthWrite: false
+      })
+    );
+    sp.position.set(hx + 1.4, hy + 7.8 + i * 1.1, hz - 0.5);
+    scene.add(sp);
+    smokePuffs.push({ sprite: sp, phase: i / 8 });
+  }
+  animatedProps.push((t) => {
+    smokePuffs.forEach((p) => {
+      const cycle = (t * 0.22 + p.phase) % 1;
+      p.sprite.position.set(
+        hx + 1.4 + Math.sin(t + p.phase * 6) * 0.6 + cycle * 1.8,
+        hy + 7.6 + cycle * 7.5,
+        hz - 0.5 + cycle * 0.8
+      );
+      const s = 1.2 + cycle * 3.8;
+      p.sprite.scale.set(s, s, 1);
+      p.sprite.material.opacity = Math.sin(cycle * Math.PI) * 0.32;
+    });
+  });
 
   // Campfire next to Hermit
   const fireX = WORLD_LOCATIONS.hermitHut.x + 2.2;
@@ -176,230 +362,191 @@ export function buildWorld(scene, textures) {
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
     const rock = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(0.32, 0),
-      new THREE.MeshStandardMaterial({ color: 0x5c5b63, roughness: 0.9 })
+      new THREE.DodecahedronGeometry(0.3, 1),
+      new THREE.MeshStandardMaterial({ color: 0x4c4a52, roughness: 0.9 })
     );
-    rock.position.set(Math.cos(a) * 0.9, 0.15, Math.sin(a) * 0.9);
+    rock.position.set(Math.cos(a) * 0.95, 0.12, Math.sin(a) * 0.95);
     fireRing.add(rock);
   }
-  const flameMesh = new THREE.Mesh(
-    new THREE.ConeGeometry(0.5, 1.35, 7),
-    new THREE.MeshBasicMaterial({ color: 0xff8822 })
+  const flameCore = new THREE.Mesh(
+    new THREE.ConeGeometry(0.45, 1.4, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffaa33 })
   );
-  flameMesh.position.y = 0.7;
-  fireRing.add(flameMesh);
+  flameCore.position.y = 0.65;
+  fireRing.add(flameCore);
 
-  const fireLight = new THREE.PointLight(0xff8c33, 4.5, 18);
-  fireLight.position.y = 1.6;
+  const fireLight = new THREE.PointLight(0xff8429, 6.5, 22);
+  fireLight.position.y = 1.8;
   fireRing.add(fireLight);
   scene.add(fireRing);
   animatedProps.push((t) => {
-    flameMesh.scale.y = 0.9 + Math.sin(t * 14) * 0.18;
-    flameMesh.scale.x = 0.95 + Math.cos(t * 11) * 0.1;
-    fireLight.intensity = 4.2 + Math.sin(t * 12) * 0.6;
+    flameCore.scale.y = 0.88 + Math.sin(t * 14) * 0.2;
+    flameCore.scale.x = 0.92 + Math.cos(t * 11) * 0.12;
+    fireLight.intensity = 6.0 + Math.sin(t * 12) * 0.9;
   });
 
-  // 5. Ancient Slavic Shrine (Kapishche — Moral Choice Landmark)
+  // 5. ANCIENT SLAVIC SHRINE (Blender Carved Glowing Rune Pillars)
   const sx = WORLD_LOCATIONS.ancientShrine.x;
   const sz = WORLD_LOCATIONS.ancientShrine.z;
   const sy = getTerrainHeight(sx, sz);
-  const shrineGroup = new THREE.Group();
-  shrineGroup.position.set(sx, sy, sz);
-
-  const shrineFloor = new THREE.Mesh(
-    new THREE.CylinderGeometry(7.2, 7.8, 0.35, 16),
-    new THREE.MeshStandardMaterial({ map: textures.stone, roughness: 0.85 })
-  );
-  shrineFloor.receiveShadow = true;
-  shrineGroup.add(shrineFloor);
-
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
-    const pillar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.55, 0.72, 4.5 + (i % 2) * 1.1, 7),
-      new THREE.MeshStandardMaterial({ map: textures.stone, roughness: 0.85 })
-    );
-    pillar.position.set(Math.cos(a) * 6.2, 2.2, Math.sin(a) * 6.2);
-    pillar.castShadow = true;
-    shrineGroup.add(pillar);
+    const px = sx + Math.cos(a) * 6.5;
+    const pz = sz + Math.sin(a) * 6.5;
+    const pillar = cloneModelScene(models.shrine_pillar);
+    if (pillar) {
+      pillar.position.set(px, getTerrainHeight(px, pz) - 0.1, pz);
+      pillar.scale.setScalar(0.85 + (i % 2) * 0.2);
+      pillar.rotation.y = a;
+      scene.add(pillar);
+    }
   }
-  const shrineLight = new THREE.PointLight(0x55e6ff, 4.0, 22);
-  shrineLight.position.y = 3.2;
-  shrineGroup.add(shrineLight);
-  scene.add(shrineGroup);
+  const shrineLight = new THREE.PointLight(0x4be8ff, 6.0, 26);
+  shrineLight.position.set(sx, sy + 3.5, sz);
+  scene.add(shrineLight);
 
-  // 6. Boss Arena (Sanctuary of the Rift — North)
+  // 6. BOSS ARENA (Sanctuary of the Rift — Carved Pillars + Swirling Nav' Portal)
   const bx = WORLD_LOCATIONS.bossArena.x;
   const bz = WORLD_LOCATIONS.bossArena.z;
   const by = getTerrainHeight(bx, bz);
-  const arenaGroup = new THREE.Group();
-  arenaGroup.position.set(bx, by, bz);
 
-  const arenaFloor = new THREE.Mesh(
-    new THREE.CylinderGeometry(17.5, 18.5, 0.45, 28),
-    new THREE.MeshStandardMaterial({ map: textures.stone, roughness: 0.8 })
-  );
-  arenaFloor.receiveShadow = true;
-  arenaGroup.add(arenaFloor);
-
-  // Glowing carved rune ring on boss arena floor
+  // Glowing carved rune ring on arena floor
   const arenaRuneRing = new THREE.Mesh(
-    new THREE.RingGeometry(11.5, 12.1, 40),
-    new THREE.MeshBasicMaterial({ color: 0xd94b27, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+    new THREE.RingGeometry(12.2, 12.75, 48),
+    new THREE.MeshBasicMaterial({ color: 0xff5a22, side: THREE.DoubleSide, transparent: true, opacity: 0.72 })
   );
   arenaRuneRing.rotation.x = -Math.PI / 2;
-  arenaRuneRing.position.y = 0.26;
-  arenaGroup.add(arenaRuneRing);
+  arenaRuneRing.position.set(bx, by + 0.08, bz);
+  scene.add(arenaRuneRing);
 
-  // 8 Epic Ruined Pillars around the Boss Arena
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + 0.2;
-    const h = i % 2 === 0 ? 7.5 : 5.2;
-    const col = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.75, 0.95, h, 8),
-      new THREE.MeshStandardMaterial({ map: textures.stone, roughness: 0.82 })
-    );
-    col.position.set(Math.cos(a) * 16.5, h / 2, Math.sin(a) * 16.5);
-    col.castShadow = true;
-    arenaGroup.add(col);
-
-    // Brazier fire atop tall pillars
-    if (i % 2 === 0) {
-      const brazier = new THREE.Mesh(
-        new THREE.SphereGeometry(0.65, 8, 8),
-        new THREE.MeshBasicMaterial({ color: 0xff5a22 })
-      );
-      brazier.position.set(Math.cos(a) * 16.5, h + 0.5, Math.sin(a) * 16.5);
-      arenaGroup.add(brazier);
+    const px = bx + Math.cos(a) * 16.8;
+    const pz = bz + Math.sin(a) * 16.8;
+    const col = cloneModelScene(models.shrine_pillar);
+    if (col) {
+      col.position.set(px, getTerrainHeight(px, pz) - 0.1, pz);
+      col.scale.setScalar(i % 2 === 0 ? 1.45 : 1.05);
+      col.rotation.y = a;
+      scene.add(col);
     }
   }
 
-  // Spinning Dark Rift Portal behind the boss (Nav' Rift)
-  const riftRing = new THREE.Mesh(
-    new THREE.TorusGeometry(4.6, 0.42, 12, 32),
-    new THREE.MeshBasicMaterial({ color: 0xc22bff })
+  // Epic Blooming Nav' Rift Portal behind Boss
+  const riftGroup = new THREE.Group();
+  riftGroup.position.set(bx, by + 5.6, bz - 14.5);
+  const riftRingOuter = new THREE.Mesh(
+    new THREE.TorusGeometry(4.8, 0.38, 14, 40),
+    new THREE.MeshBasicMaterial({ color: 0xd93dff })
   );
-  riftRing.position.set(0, 5.2, -14.5);
-  arenaGroup.add(riftRing);
-
+  const riftRingInner = new THREE.Mesh(
+    new THREE.TorusGeometry(3.6, 0.18, 10, 32),
+    new THREE.MeshBasicMaterial({ color: 0xff6229 })
+  );
   const riftCore = new THREE.Mesh(
-    new THREE.CircleGeometry(4.2, 24),
-    new THREE.MeshBasicMaterial({ color: 0x3b083d, side: THREE.DoubleSide, transparent: true, opacity: 0.82 })
+    new THREE.CircleGeometry(4.3, 28),
+    new THREE.MeshBasicMaterial({ color: 0x260630, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
   );
-  riftCore.position.set(0, 5.2, -14.5);
-  arenaGroup.add(riftCore);
+  riftGroup.add(riftRingOuter, riftRingInner, riftCore);
+  scene.add(riftGroup);
 
-  const riftLight = new THREE.PointLight(0xd13dff, 5.5, 34);
-  riftLight.position.set(0, 5.5, -12);
-  arenaGroup.add(riftLight);
-  scene.add(arenaGroup);
+  const riftLight = new THREE.PointLight(0xd13dff, 8.5, 40);
+  riftLight.position.set(bx, by + 6.0, bz - 12);
+  scene.add(riftLight);
 
   animatedProps.push((t) => {
-    riftRing.rotation.z = t * 0.9;
+    riftRingOuter.rotation.z = t * 0.7;
+    riftRingInner.rotation.z = -t * 1.25;
     riftCore.scale.setScalar(0.95 + Math.sin(t * 3.5) * 0.06);
   });
 
-  // 7. Stylized Pine & Birch Trees + Mossy Rocks (Black Forest)
-  const treePositions = [];
-  const isClear = (x, z) => {
-    if (Math.hypot(x - WORLD_LOCATIONS.hermitHut.x, z - WORLD_LOCATIONS.hermitHut.z) < 12) return false;
-    if (Math.hypot(x - WORLD_LOCATIONS.ancientShrine.x, z - WORLD_LOCATIONS.ancientShrine.z) < 11) return false;
-    if (Math.hypot(x - WORLD_LOCATIONS.bossArena.x, z - WORLD_LOCATIONS.bossArena.z) < 21) return false;
-    if (Math.abs(x - Math.sin(z * 0.09) * 3.5) < 5.5 && z < 24 && z > -38) return false;
+  // 7. BLENDER STYLIZED FOREST (Pine & Autumn Birch Trees + Mossy Boulders)
+  const isClearForProp = (x, z) => {
+    if (getPathFactor(x, z) > 0.12) return false;
+    if (Math.hypot(x - WORLD_LOCATIONS.hermitHut.x, z - WORLD_LOCATIONS.hermitHut.z) < 13.5) return false;
+    if (Math.hypot(x - WORLD_LOCATIONS.ancientShrine.x, z - WORLD_LOCATIONS.ancientShrine.z) < 11.5) return false;
+    if (Math.hypot(x - WORLD_LOCATIONS.bossArena.x, z - WORLD_LOCATIONS.bossArena.z) < 22) return false;
     return true;
   };
 
-  // Deterministic pseudo-random so the forest looks identical & balanced every run
-  let seed = 1337;
-  const rand = () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
-  };
+  for (let i = 0; i < 115; i++) {
+    const x = (rand() - 0.5) * 145;
+    const z = -78 + rand() * 122;
+    if (!isClearForProp(x, z)) continue;
 
-  const trunkMat = new THREE.MeshStandardMaterial({ map: textures.bark, roughness: 0.95 });
-  const birchMat = new THREE.MeshStandardMaterial({ color: 0xd9d2c5, roughness: 0.85 });
-  const pineLeafMat = new THREE.MeshStandardMaterial({ color: 0x1e4028, roughness: 0.88 });
-  const autumnLeafMat = new THREE.MeshStandardMaterial({ color: 0xa65f24, roughness: 0.85 });
-
-  for (let i = 0; i < 150; i++) {
-    const x = (rand() - 0.5) * 140;
-    const z = -80 + rand() * 125;
-    if (!isClear(x, z)) continue;
-
-    const y = getTerrainHeight(x, z);
-    const isBirch = rand() > 0.72;
-    const scale = 0.8 + rand() * 0.75;
-    const tree = new THREE.Group();
-    tree.position.set(x, y, z);
-
-    const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.24 * scale, 0.42 * scale, 4.2 * scale, 6),
-      isBirch ? birchMat : trunkMat
-    );
-    trunk.position.y = 2.1 * scale;
-    trunk.castShadow = true;
-    tree.add(trunk);
-
-    if (isBirch) {
-      const crown = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(2.1 * scale, 0),
-        autumnLeafMat
-      );
-      crown.position.y = 4.6 * scale;
-      crown.castShadow = true;
-      tree.add(crown);
-    } else {
-      for (let layer = 0; layer < 3; layer++) {
-        const cone = new THREE.Mesh(
-          new THREE.ConeGeometry((2.4 - layer * 0.55) * scale, 2.7 * scale, 7),
-          pineLeafMat
-        );
-        cone.position.y = (3.2 + layer * 1.45) * scale;
-        cone.castShadow = true;
-        tree.add(cone);
-      }
-    }
+    const isBirch = rand() > 0.68;
+    const tree = cloneModelScene(isBirch ? models.tree_birch : models.tree_pine);
+    if (!tree) continue;
+    const sc = 0.85 + rand() * 0.72;
+    tree.position.set(x, getTerrainHeight(x, z) - 0.15, z);
+    tree.rotation.y = rand() * Math.PI * 2;
+    tree.scale.setScalar(sc);
     scene.add(tree);
-    treePositions.push({ x, z, r: 0.7 * scale });
   }
 
-  // Stylized Mossy Boulders
-  const rockMat = new THREE.MeshStandardMaterial({ map: textures.stone, roughness: 0.92 });
-  for (let i = 0; i < 38; i++) {
-    const x = (rand() - 0.5) * 120;
-    const z = -72 + rand() * 110;
-    if (!isClear(x, z)) continue;
-    const r = 0.7 + rand() * 1.5;
-    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), rockMat);
-    rock.position.set(x, getTerrainHeight(x, z) + r * 0.35, z);
-    rock.rotation.set(rand() * 3, rand() * 3, rand() * 3);
-    rock.castShadow = true;
-    rock.receiveShadow = true;
+  for (let i = 0; i < 36; i++) {
+    const x = (rand() - 0.5) * 128;
+    const z = -72 + rand() * 112;
+    if (!isClearForProp(x, z)) continue;
+    const rock = cloneModelScene(models.rock_mossy);
+    if (!rock) continue;
+    const sc = 0.75 + rand() * 1.3;
+    rock.position.set(x, getTerrainHeight(x, z) - 0.1, z);
+    rock.rotation.y = rand() * Math.PI * 2;
+    rock.scale.set(sc, sc * (0.75 + rand() * 0.45), sc);
     scene.add(rock);
   }
 
-  // 8. Floating Ambient Magical Spores / Embers (Aion Atmosphere!)
-  const sporeCount = 260;
+  // 8. LOW DRIFTING FOREST MIST + GOLDEN FIREFLIES & RIFT EMBERS
+  const mistPuffs = [];
+  for (let i = 0; i < 18; i++) {
+    const sp = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: textures.softCloud,
+        color: 0x9aa8cc,
+        transparent: true,
+        opacity: 0.14,
+        depthWrite: false
+      })
+    );
+    const mx = (rand() - 0.5) * 90;
+    const mz = -55 + rand() * 85;
+    sp.position.set(mx, getTerrainHeight(mx, mz) + 1.8, mz);
+    sp.scale.set(18 + rand() * 12, 6 + rand() * 4, 1);
+    scene.add(sp);
+    mistPuffs.push({ sprite: sp, baseX: mx, phase: rand() * 6 });
+  }
+  animatedProps.push((t) => {
+    mistPuffs.forEach((m) => {
+      m.sprite.position.x = m.baseX + Math.sin(t * 0.25 + m.phase) * 4.5;
+    });
+  });
+
+  // Glowing Golden Fireflies & Embers
+  const sporeCount = 320;
   const sporePos = new Float32Array(sporeCount * 3);
   for (let i = 0; i < sporeCount; i++) {
-    sporePos[i * 3] = (Math.random() - 0.5) * 110;
-    sporePos[i * 3 + 1] = 1 + Math.random() * 12;
+    sporePos[i * 3] = (Math.random() - 0.5) * 115;
+    sporePos[i * 3 + 1] = 1.2 + Math.random() * 11;
     sporePos[i * 3 + 2] = -70 + Math.random() * 105;
   }
   const sporeGeo = new THREE.BufferGeometry();
   sporeGeo.setAttribute('position', new THREE.BufferAttribute(sporePos, 3));
   const sporeMat = new THREE.PointsMaterial({
+    map: textures.glowDot,
     color: 0xffd27d,
-    size: 0.28,
+    size: 0.55,
     transparent: true,
-    opacity: 0.75
+    opacity: 0.85,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
   });
   const spores = new THREE.Points(sporeGeo, sporeMat);
   scene.add(spores);
   animatedProps.push((t) => {
-    spores.position.y = Math.sin(t * 0.6) * 0.7;
-    spores.rotation.y = t * 0.015;
+    spores.position.y = Math.sin(t * 0.7) * 0.65;
+    spores.rotation.y = t * 0.014;
   });
 
-  return { animatedProps, treePositions, riftLight };
+  return { animatedProps, riftLight };
 }

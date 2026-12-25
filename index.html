@@ -8,7 +8,8 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com/three@0.168.0/build/three.module.js"
+        "three": "https://unpkg.com/three@0.168.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.168.0/examples/jsm/"
       }
     }
   </script>
@@ -19,7 +20,7 @@
   <!-- Title Screen -->
   <div id="title-screen" class="overlay-screen">
     <div class="title-card">
-      <div class="title-crest">✦ ГЛАВА I · ПРОЛОГ ✦</div>
+      <div class="title-crest">✦ ГЛАВА I · ПРОЛОГ · v0.2 BLENDER &amp; BLOOM ✦</div>
       <h1 class="game-title">BROAK DANGER SOUL</h1>
       <p class="game-subtitle">Пепел и Свет · Эпическая сказка Старинной Руси</p>
       <div class="title-lore">
@@ -27,7 +28,7 @@
         Его душа раскололась: проклятие оставило ему <strong>один рог</strong> и <strong>обгоревшую руку</strong>,
         но тьма не смогла забрать душу целиком…
       </div>
-      <button id="btn-start" class="fantasy-btn primary">Начать приключение</button>
+      <button id="btn-start" class="fantasy-btn primary" disabled>Загрузка 3D-мира…</button>
       <div class="title-controls">
         <span><b>WASD</b> — Ходьба</span>
         <span><b>ПКМ</b> — Камера</span>

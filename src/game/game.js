@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import {
   SKILLS,
   ENEMY_TEMPLATES,
@@ -8,6 +12,7 @@ import {
 } from '../data/gameData.js';
 import { sound } from '../engine/audio.js';
 import { createStylizedTextures } from '../engine/textures.js';
+import { loadAllModels } from '../engine/assetLoader.js';
 import { buildWorld, getTerrainHeight } from '../world/worldBuilder.js';
 import {
   createHeroModel,
@@ -19,6 +24,7 @@ import {
 class BroakDangerSoulGame {
   constructor() {
     this.container = document.getElementById('game-container');
+    this.ready = false;
     this.started = false;
     this.modalOpen = false;
     this.clock = new THREE.Clock();
@@ -28,8 +34,8 @@ class BroakDangerSoulGame {
     this.keys = {};
     this.isOrbiting = false;
     this.lastMouse = { x: 0, y: 0 };
-    this.camYaw = Math.PI; // Facing north toward forest & boss
-    this.camPitch = 0.38;
+    this.camYaw = Math.PI; // Facing north toward Black Forest & Rift
+    this.camPitch = 0.36;
     this.camDistance = 10.5;
     this.shakeTimer = 0;
 
@@ -41,11 +47,11 @@ class BroakDangerSoulGame {
       yaw: Math.PI,
       hp: 140,
       maxHp: 140,
-      curse: 0, // 0..100 (Split Soul / Burned Hand heat)
+      curse: 0,
       level: 1,
       xp: 0,
       xpToNext: 100,
-      moralPath: null, // 'light' | 'dark'
+      moralPath: null,
       dashTimer: 0,
       dashCooldown: 0,
       dashDir: new THREE.Vector3(),
@@ -70,17 +76,17 @@ class BroakDangerSoulGame {
     this.selectedTarget = null;
     this.vfxList = [];
     this.telegraphs = [];
+    this.emberTimer = 0;
 
-    this.initScene();
-    this.initEntities();
+    this.initRendererAndComposer();
     this.initUI();
     this.initEvents();
-    this.animate();
+    this.bootstrap();
   }
 
-  initScene() {
+  initRendererAndComposer() {
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.2, 320);
+    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.2, 340);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
@@ -88,34 +94,59 @@ class BroakDangerSoulGame {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = 1.08;
     this.container.appendChild(this.renderer.domElement);
 
+    // Aion / WoW Cinematic Post-Processing Pipeline (UnrealBloomPass)
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+
+    this.bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.52, // Soft cinematic Aion glow strength
+      0.48, // Bloom radius
+      0.76  // High threshold so only fire, runes, sun, wings & magic bloom
+    );
+    this.composer.addPass(this.bloomPass);
+    this.composer.addPass(new OutputPass());
+
     this.textures = createStylizedTextures();
-    this.world = buildWorld(this.scene, this.textures);
     this.raycaster = new THREE.Raycaster();
   }
 
+  async bootstrap() {
+    this.models = await loadAllModels();
+    this.world = buildWorld(this.scene, this.textures, this.models);
+    this.initEntities();
+    this.ready = true;
+
+    const startBtn = document.getElementById('btn-start');
+    startBtn.disabled = false;
+    startBtn.textContent = 'Начать приключение';
+
+    this.animate();
+  }
+
   initEntities() {
-    // Hero
-    this.hero = createHeroModel(this.textures);
+    // Hero (Blender Rigged GLB)
+    this.hero = createHeroModel(this.models);
     this.hero.root.position.copy(this.player.pos);
     this.hero.root.rotation.y = this.player.yaw;
     this.scene.add(this.hero.root);
 
     // Target selection ring (WoW / Aion style)
     this.targetRing = new THREE.Mesh(
-      new THREE.RingGeometry(1.05, 1.32, 28),
-      new THREE.MeshBasicMaterial({ color: 0xff3b2f, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+      new THREE.RingGeometry(1.08, 1.36, 32),
+      new THREE.MeshBasicMaterial({ color: 0xff3b2f, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
     );
     this.targetRing.rotation.x = -Math.PI / 2;
     this.targetRing.visible = false;
     this.scene.add(this.targetRing);
 
-    // NPC: Hermit Mentor
+    // NPC: Hermit Mentor (Blender GLB)
     const hx = WORLD_LOCATIONS.hermitHut.x - 1.5;
     const hz = WORLD_LOCATIONS.hermitHut.z + 0.5;
-    this.hermit = createHermitModel();
+    this.hermit = createHermitModel(this.models);
     this.hermit.root.position.set(hx, getTerrainHeight(hx, hz), hz);
     this.hermit.root.rotation.y = 0.25;
     this.scene.add(this.hermit.root);
@@ -127,12 +158,10 @@ class BroakDangerSoulGame {
     this.spirit.root.position.set(sx, getTerrainHeight(sx, sz), sz);
     this.scene.add(this.spirit.root);
 
-    // Spawn Enemies
     this.spawnEnemies();
   }
 
   spawnEnemies() {
-    // Clear existing
     this.enemies.forEach((e) => this.scene.remove(e.model.root));
     this.enemies = [];
 
@@ -148,7 +177,7 @@ class BroakDangerSoulGame {
 
     spawns.forEach((sp, idx) => {
       const tpl = ENEMY_TEMPLATES[sp.type];
-      const model = createEnemyModel(sp.type, this.textures);
+      const model = createEnemyModel(sp.type, this.models);
       const y = getTerrainHeight(sp.x, sp.z);
       model.root.position.set(sp.x, y, sp.z);
       this.scene.add(model.root);
@@ -164,7 +193,6 @@ class BroakDangerSoulGame {
         respawnTimer: 0,
         attackTimer: 0.6,
         hitFlash: 0,
-        // Boss-specific state (Mushoku Tensei multi-phase pattern)
         phase: 1,
         specialTimer: 4.5,
         casting: null
@@ -219,6 +247,7 @@ class BroakDangerSoulGame {
 
   initEvents() {
     document.getElementById('btn-start').addEventListener('click', () => {
+      if (!this.ready) return;
       sound.init();
       this.started = true;
       this.ui.titleScreen.classList.add('hidden');
@@ -226,32 +255,25 @@ class BroakDangerSoulGame {
       this.showBanner('Глава I: Пепел и Свет — Поговорите с Отшельником [E]');
     });
 
-    document.getElementById('btn-respawn').addEventListener('click', () => {
-      this.respawnPlayer();
-    });
-
+    document.getElementById('btn-respawn').addEventListener('click', () => this.respawnPlayer());
     document.getElementById('btn-continue-world').addEventListener('click', () => {
       this.ui.finaleModal.classList.add('hidden');
       this.modalOpen = false;
     });
+    document.getElementById('btn-restart').addEventListener('click', () => window.location.reload());
 
-    document.getElementById('btn-restart').addEventListener('click', () => {
-      window.location.reload();
-    });
-
-    // Clickable skill slots
     this.ui.skillSlots.forEach((slot) => {
-      slot.addEventListener('click', () => {
-        const idx = Number(slot.dataset.skill);
-        this.useSkill(idx);
-      });
+      slot.addEventListener('click', () => this.useSkill(Number(slot.dataset.skill)));
     });
     this.ui.dashSlot.addEventListener('click', () => this.triggerDash());
 
     window.addEventListener('resize', () => {
-      this.camera.aspect = window.innerWidth / window.innerHeight;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
-      this.renderer.setSize(window.innerWidth, window.innerHeight);
+      this.renderer.setSize(w, h);
+      this.composer.setSize(w, h);
     });
 
     window.addEventListener('keydown', (e) => {
@@ -282,7 +304,6 @@ class BroakDangerSoulGame {
       this.keys[e.code] = false;
     });
 
-    // Camera orbit (Right Mouse Button) & Target click (Left Mouse Button)
     const dom = this.renderer.domElement;
     dom.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -323,7 +344,6 @@ class BroakDangerSoulGame {
     );
     this.raycaster.setFromCamera(mouse, this.camera);
 
-    // Check NPC click first
     const hermitHits = this.raycaster.intersectObject(this.hermit.root, true);
     if (hermitHits.length > 0 && this.player.pos.distanceTo(this.hermit.root.position) < 9) {
       this.openHermitDialogue();
@@ -337,7 +357,6 @@ class BroakDangerSoulGame {
       }
     }
 
-    // Check enemy click
     for (const enemy of this.enemies) {
       if (!enemy.alive) continue;
       const hits = this.raycaster.intersectObject(enemy.model.root, true);
@@ -375,7 +394,6 @@ class BroakDangerSoulGame {
     else if (this.questStage === 'KILL_IMPS') this.openDialogue('hermit_during_imps');
     else if (this.questStage === 'MORAL_CHOICE') this.openDialogue('hermit_after_imps');
     else if (this.questStage === 'DEFEAT_BOSS') this.openDialogue('hermit_before_boss');
-    else if (this.questStage === 'RETURN_HERMIT_FINALE') this.openDialogue('hermit_finale');
     else this.openDialogue('hermit_finale');
   }
 
@@ -432,14 +450,14 @@ class BroakDangerSoulGame {
       this.ui.moralBadge.classList.add('light');
       this.ui.moralBadge.textContent = 'Путь Света';
       this.hero.auraRing.material.color.setHex(0x7ce8ff);
-      this.hero.auraRing.material.opacity = 0.55;
+      this.hero.auraRing.material.opacity = 0.65;
       this.spirit.core.material.color.setHex(0xa8ffdb);
       this.showBanner('✨ Путь Света выбран! (+30% защиты и усиленная Печать Света)');
     } else {
       this.ui.moralBadge.classList.add('dark');
       this.ui.moralBadge.textContent = 'Путь Пепла';
       this.hero.auraRing.material.color.setHex(0xff5a22);
-      this.hero.auraRing.material.opacity = 0.55;
+      this.hero.auraRing.material.opacity = 0.65;
       this.spirit.root.visible = false;
       this.showBanner('🔥 Путь Пепла выбран! (+30% урона Обгоревшей руки)');
     }
@@ -493,21 +511,19 @@ class BroakDangerSoulGame {
     this.player.invulnTimer = 0.42;
     this.player.dashCooldown = 2.0;
     sound.playDash();
-    this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 1, 0)), 0xffaa44, 14);
+    this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 1, 0)), 0xffaa44, 16);
   }
 
   useSkill(idx) {
     if (!this.started || this.modalOpen || this.player.dead) return;
     const skill = SKILLS[idx];
-    if (!skill) return;
-    if (this.player.skillCooldowns[idx] > 0) return;
+    if (!skill || this.player.skillCooldowns[idx] > 0) return;
 
     if (skill.requiresChain && this.player.chainTimer <= 0) {
       this.showBanner('Сначала используйте [2] Пепельный Коготь, чтобы открыть цепочку!');
       return;
     }
 
-    // Self-heal skill [4]
     if (skill.type === 'heal') {
       const healMult = this.player.moralPath === 'light' ? 1.35 : 1.0;
       const healAmount = Math.round(skill.heal * healMult);
@@ -515,15 +531,12 @@ class BroakDangerSoulGame {
       this.player.curse = Math.max(0, this.player.curse + skill.curseDelta);
       this.player.skillCooldowns[idx] = skill.cooldown;
       sound.playHeal();
-      this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), skill.color, 22);
+      this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), skill.color, 24);
       this.spawnFloatingText(this.player.pos, `+${healAmount}`, 'heal');
       return;
     }
 
-    // Auto-select nearest alive enemy if none selected
-    if (!this.selectedTarget || !this.selectedTarget.alive) {
-      this.cycleTarget();
-    }
+    if (!this.selectedTarget || !this.selectedTarget.alive) this.cycleTarget();
     const target = this.selectedTarget;
     if (!target || !target.alive) {
       this.showBanner('Нет цели поблизости! Нажмите Tab или подойдите к врагу.');
@@ -531,17 +544,16 @@ class BroakDangerSoulGame {
     }
 
     const dist = this.player.pos.distanceTo(target.pos);
-    if (dist > skill.range + (target.isBoss ? 2.6 : 0)) {
+    if (dist > skill.range + (target.isBoss ? 2.8 : 0)) {
       this.showBanner(`Цель слишком далеко для «${skill.name}»!`);
       return;
     }
 
-    // Face target
     this.player.yaw = Math.atan2(target.pos.x - this.player.pos.x, target.pos.z - this.player.pos.z);
-    this.player.attackAnimTimer = 0.32;
+    this.player.attackAnimTimer = 0.48;
+    this.hero.playAnim('Attack', 0.08);
     this.player.skillCooldowns[idx] = skill.cooldown;
 
-    // Curse & damage scaling
     const fireBonus =
       (skill.type === 'fire' || skill.type === 'chain_aoe') && this.player.moralPath === 'dark' ? 1.3 : 1.0;
     const curseBonus = 1 + (this.player.curse / 100) * 0.25;
@@ -550,47 +562,40 @@ class BroakDangerSoulGame {
     const rawDamage = Math.round(skill.damage * fireBonus * curseBonus * levelBonus * (isCrit ? 1.55 : 1.0));
 
     this.player.curse = Math.max(0, Math.min(100, this.player.curse + skill.curseDelta));
-
-    // Overheat self-burn warning if Curse hits 100%
     if (this.player.curse >= 100) {
       this.player.hp = Math.max(1, this.player.hp - 10);
       this.spawnFloatingText(this.player.pos, 'Перегрев -10', 'enemy-hit');
     }
 
-    // Open or consume Aion skill chain
-    if (skill.opensChain) {
-      this.player.chainTimer = skill.chainWindow;
-    } else if (skill.requiresChain) {
-      this.player.chainTimer = 0;
-    }
+    if (skill.opensChain) this.player.chainTimer = skill.chainWindow;
+    else if (skill.requiresChain) this.player.chainTimer = 0;
 
-    // Skill-specific visuals & audio
     if (skill.id === 'staff_strike') {
       sound.playStaffHit();
       this.damageEnemy(target, rawDamage, isCrit, 'normal');
-      this.spawnBurst(target.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), skill.color, 10);
+      this.spawnBurst(target.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), skill.color, 12);
     } else if (skill.id === 'ash_claw') {
       sound.playFireClaw();
       this.damageEnemy(target, rawDamage, isCrit, 'fire');
-      this.spawnBurst(target.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), skill.color, 20);
+      this.spawnBurst(target.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), skill.color, 22);
     } else if (skill.id === 'rift_burst') {
       sound.playRiftBurst();
       this.shakeTimer = 0.22;
       this.spawnShockwave(target.pos, skill.aoeRadius, 0xff451a);
-      this.spawnBurst(target.pos.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xff5a1f, 32);
+      this.spawnBurst(target.pos.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xff5a1f, 34);
       this.enemies.forEach((e) => {
-        if (e.alive && e.pos.distanceTo(target.pos) <= skill.aoeRadius + (e.isBoss ? 2 : 0)) {
+        if (e.alive && e.pos.distanceTo(target.pos) <= skill.aoeRadius + (e.isBoss ? 2.2 : 0)) {
           this.damageEnemy(e, rawDamage, isCrit, 'fire');
         }
       });
     } else if (skill.id === 'archangel_wing') {
       sound.playArchangelWing();
-      this.player.wingsTimer = 2.4;
-      this.shakeTimer = 0.3;
+      this.player.wingsTimer = 2.6;
+      this.shakeTimer = 0.32;
       this.spawnShockwave(target.pos, skill.aoeRadius, 0xffe484);
-      this.spawnBurst(target.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), 0xffe484, 38);
+      this.spawnBurst(target.pos.clone().add(new THREE.Vector3(0, 1.8, 0)), 0xffe484, 42);
       this.enemies.forEach((e) => {
-        if (e.alive && e.pos.distanceTo(target.pos) <= skill.aoeRadius + (e.isBoss ? 2.2 : 0)) {
+        if (e.alive && e.pos.distanceTo(target.pos) <= skill.aoeRadius + (e.isBoss ? 2.4 : 0)) {
           this.damageEnemy(e, rawDamage, true, 'crit');
         }
       });
@@ -602,12 +607,11 @@ class BroakDangerSoulGame {
     enemy.hp = Math.max(0, enemy.hp - amount);
     enemy.hitFlash = 0.14;
     this.spawnFloatingText(
-      enemy.pos.clone().add(new THREE.Vector3(0, enemy.isBoss ? 4.2 : 2.1, 0)),
+      enemy.pos.clone().add(new THREE.Vector3(0, enemy.isBoss ? 4.8 : 2.1, 0)),
       isCrit ? `${amount}!` : `${amount}`,
       isCrit ? 'crit' : style
     );
 
-    // Boss Phase 2 transition (50% HP)
     if (enemy.isBoss && enemy.phase === 1 && enemy.hp > 0 && enemy.hp <= enemy.maxHp * 0.5) {
       enemy.phase = 2;
       enemy.specialTimer = 1.5;
@@ -615,12 +619,10 @@ class BroakDangerSoulGame {
       this.shakeTimer = 0.55;
       this.showBanner('🔥 ФАЗА II: Трёхглавый Чёрный Змей впадает в ярость!');
       this.world.riftLight.color.setHex(0xff2211);
-      this.world.riftLight.intensity = 9.0;
+      this.world.riftLight.intensity = 12.0;
     }
 
-    if (enemy.hp <= 0) {
-      this.killEnemy(enemy);
-    }
+    if (enemy.hp <= 0) this.killEnemy(enemy);
   }
 
   killEnemy(enemy) {
@@ -630,10 +632,9 @@ class BroakDangerSoulGame {
     enemy.respawnTimer = enemy.isBoss ? 9999 : 18;
     if (this.selectedTarget === enemy) this.selectedTarget = null;
 
-    this.spawnBurst(enemy.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xff8833, enemy.isBoss ? 55 : 22);
+    this.spawnBurst(enemy.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xff8833, enemy.isBoss ? 60 : 24);
     this.gainXp(enemy.xp);
 
-    // Quest progress updates
     if (enemy.id === 'imp' && this.questStage === 'KILL_IMPS') {
       this.progress.impsKilled = Math.min(3, this.progress.impsKilled + 1);
       this.updateQuestUI();
@@ -650,9 +651,7 @@ class BroakDangerSoulGame {
       this.clearTelegraphs();
       sound.playQuestComplete();
       this.showBanner('⚔️ Трёхглавый Чёрный Змей повержен!');
-      setTimeout(() => {
-        this.openDialogue('devil_vision');
-      }, 1200);
+      setTimeout(() => this.openDialogue('devil_vision'), 1200);
     }
   }
 
@@ -686,7 +685,6 @@ class BroakDangerSoulGame {
     this.player.pos.set(0, getTerrainHeight(0, 17), 17);
     this.hero.root.position.copy(this.player.pos);
     this.clearTelegraphs();
-    // Reset boss if alive
     const boss = this.enemies.find((e) => e.isBoss);
     if (boss && boss.alive) {
       boss.hp = boss.maxHp;
@@ -706,60 +704,47 @@ class BroakDangerSoulGame {
       this.player.maxHp += 30;
       this.player.hp = this.player.maxHp;
       sound.playQuestComplete();
-      this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xffe484, 30);
+      this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xffe484, 34);
       this.showBanner(`✦ НОВЫЙ УРОВЕНЬ ${this.player.level}! Здоровье и сила возросли!`);
     }
   }
 
-  // Boss telegraphed AOE circles (Mushoku Tensei tactical dodge feel)
   spawnTelegraph(x, z, radius, duration, damage, label) {
-    const y = getTerrainHeight(x, z) + 0.3;
+    const y = getTerrainHeight(x, z) + 0.14;
     const outer = new THREE.Mesh(
-      new THREE.RingGeometry(radius - 0.25, radius, 32),
-      new THREE.MeshBasicMaterial({ color: 0xff2e1f, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+      new THREE.RingGeometry(radius - 0.28, radius, 36),
+      new THREE.MeshBasicMaterial({ color: 0xff2e1f, side: THREE.DoubleSide, transparent: true, opacity: 0.95 })
     );
     outer.rotation.x = -Math.PI / 2;
     outer.position.set(x, y, z);
 
     const inner = new THREE.Mesh(
-      new THREE.CircleGeometry(radius, 32),
-      new THREE.MeshBasicMaterial({ color: 0xff451a, side: THREE.DoubleSide, transparent: true, opacity: 0.28 })
+      new THREE.CircleGeometry(radius, 36),
+      new THREE.MeshBasicMaterial({ color: 0xff451a, side: THREE.DoubleSide, transparent: true, opacity: 0.32 })
     );
     inner.rotation.x = -Math.PI / 2;
     inner.position.set(x, y - 0.02, z);
     inner.scale.setScalar(0.05);
 
     this.scene.add(outer, inner);
-    this.telegraphs.push({
-      x,
-      z,
-      radius,
-      duration,
-      elapsed: 0,
-      damage,
-      label,
-      outer,
-      inner
-    });
+    this.telegraphs.push({ x, z, radius, duration, elapsed: 0, damage, label, outer, inner });
   }
 
   clearTelegraphs() {
-    this.telegraphs.forEach((tg) => {
-      this.scene.remove(tg.outer, tg.inner);
-    });
+    this.telegraphs.forEach((tg) => this.scene.remove(tg.outer, tg.inner));
     this.telegraphs = [];
   }
 
   spawnBurst(pos, colorHex, count = 16) {
-    const geo = new THREE.SphereGeometry(0.11, 5, 5);
+    const geo = new THREE.SphereGeometry(0.11, 6, 6);
     const mat = new THREE.MeshBasicMaterial({ color: colorHex });
     for (let i = 0; i < count; i++) {
       const m = new THREE.Mesh(geo, mat);
       m.position.copy(pos);
       const vel = new THREE.Vector3(
-        (Math.random() - 0.5) * 8,
-        2 + Math.random() * 6,
-        (Math.random() - 0.5) * 8
+        (Math.random() - 0.5) * 8.5,
+        2.2 + Math.random() * 6,
+        (Math.random() - 0.5) * 8.5
       );
       this.scene.add(m);
       this.vfxList.push({ mesh: m, vel, life: 0.45 + Math.random() * 0.35, maxLife: 0.8, type: 'particle' });
@@ -768,11 +753,11 @@ class BroakDangerSoulGame {
 
   spawnShockwave(pos, radius, colorHex) {
     const mesh = new THREE.Mesh(
-      new THREE.RingGeometry(0.3, 0.85, 28),
-      new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+      new THREE.RingGeometry(0.3, 0.85, 32),
+      new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.95 })
     );
     mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(pos.x, pos.y + 0.35, pos.z);
+    mesh.position.set(pos.x, pos.y + 0.25, pos.z);
     this.scene.add(mesh);
     this.vfxList.push({ mesh, life: 0.42, maxLife: 0.42, targetScale: radius * 1.4, type: 'ring' });
   }
@@ -796,9 +781,7 @@ class BroakDangerSoulGame {
     this.ui.bannerToast.textContent = text;
     this.ui.bannerToast.classList.remove('hidden');
     clearTimeout(this.bannerTimeout);
-    this.bannerTimeout = setTimeout(() => {
-      this.ui.bannerToast.classList.add('hidden');
-    }, 3600);
+    this.bannerTimeout = setTimeout(() => this.ui.bannerToast.classList.add('hidden'), 3600);
   }
 
   updateQuestUI() {
@@ -810,9 +793,9 @@ class BroakDangerSoulGame {
   }
 
   updatePlayer(dt) {
+    if (this.hero.mixer) this.hero.mixer.update(dt);
     if (!this.started || this.modalOpen || this.player.dead) return;
 
-    // Cooldowns & passive curse decay
     for (let i = 0; i < this.player.skillCooldowns.length; i++) {
       if (this.player.skillCooldowns[i] > 0) {
         this.player.skillCooldowns[i] = Math.max(0, this.player.skillCooldowns[i] - dt);
@@ -826,10 +809,8 @@ class BroakDangerSoulGame {
 
     this.player.curse = Math.max(0, this.player.curse - dt * 2.2);
 
-    // Optional keyboard camera rotate with Q/E
     if (this.keys.KeyQ) this.camYaw += dt * 2.1;
 
-    // Movement
     let moving = false;
     if (this.player.dashTimer > 0) {
       this.player.dashTimer -= dt;
@@ -846,8 +827,7 @@ class BroakDangerSoulGame {
 
       if (move.lengthSq() > 0.001) {
         move.normalize();
-        const speed = 8.4;
-        this.player.pos.addScaledVector(move, speed * dt);
+        this.player.pos.addScaledVector(move, 8.6 * dt);
         const targetYaw = Math.atan2(move.x, move.z);
         let diff = targetYaw - this.player.yaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
@@ -857,11 +837,9 @@ class BroakDangerSoulGame {
       }
     }
 
-    // World boundaries
     this.player.pos.x = Math.max(-78, Math.min(78, this.player.pos.x));
     this.player.pos.z = Math.max(-76, Math.min(40, this.player.pos.z));
 
-    // Jump & gravity
     if (this.keys.Space && this.player.onGround) {
       this.player.velY = 8.8;
       this.player.onGround = false;
@@ -875,23 +853,35 @@ class BroakDangerSoulGame {
       this.player.onGround = true;
     }
 
-    // Apply transform & lively animations to Hero
     this.hero.root.position.copy(this.player.pos);
     this.hero.root.rotation.y = this.player.yaw;
+    this.hero.handGlow.intensity = 2.6 + (this.player.curse / 100) * 4.0 + Math.sin(this.elapsed * 9) * 0.5;
 
-    const bob = moving ? Math.sin(this.elapsed * 11) * 0.1 : Math.sin(this.elapsed * 2.6) * 0.03;
-    this.hero.root.position.y += Math.max(0, bob);
-    this.hero.handGlow.intensity = 1.8 + (this.player.curse / 100) * 3.0 + Math.sin(this.elapsed * 9) * 0.4;
+    // Drive Blender Skeletal Animations
+    if (this.player.attackAnimTimer <= 0) {
+      this.hero.playAnim(moving ? 'Run' : 'Idle', 0.14);
+    }
 
-    if (this.player.attackAnimTimer > 0) {
-      this.hero.rightArm.rotation.x = -1.65;
-      this.hero.leftArm.rotation.x = -0.8;
-    } else if (moving) {
-      this.hero.rightArm.rotation.x = Math.sin(this.elapsed * 11) * 0.55;
-      this.hero.leftArm.rotation.x = -Math.sin(this.elapsed * 11) * 0.45;
-    } else {
-      this.hero.rightArm.rotation.x = Math.sin(this.elapsed * 2.5) * 0.08;
-      this.hero.leftArm.rotation.x = -0.15;
+    // Rising ember sparks from Hero's Burned Hand
+    this.emberTimer -= dt;
+    if (this.emberTimer <= 0) {
+      this.emberTimer = 0.12;
+      const handPos = new THREE.Vector3(0.55, 1.05, 0.25)
+        .applyAxisAngle(new THREE.Vector3(0, 1, 0), this.player.yaw)
+        .add(this.player.pos);
+      const ember = new THREE.Mesh(
+        new THREE.SphereGeometry(0.045, 4, 4),
+        new THREE.MeshBasicMaterial({ color: 0xff6b22 })
+      );
+      ember.position.copy(handPos);
+      this.scene.add(ember);
+      this.vfxList.push({
+        mesh: ember,
+        vel: new THREE.Vector3((Math.random() - 0.5) * 0.9, 1.5 + Math.random() * 1.2, (Math.random() - 0.5) * 0.9),
+        life: 0.45,
+        maxLife: 0.45,
+        type: 'ember'
+      });
     }
 
     // Spectral Archangel Wings visual
@@ -919,32 +909,23 @@ class BroakDangerSoulGame {
         return;
       }
 
-      // Hit flash decay
+      const baseScale = e.isBoss ? 1.15 : 1.0;
       if (e.hitFlash > 0) {
         e.hitFlash -= dt;
-        e.model.hitMeshes.forEach((m) => m.scale.setScalar(1.08));
+        e.model.meshRoot.scale.setScalar(baseScale * 1.07);
       } else {
-        e.model.hitMeshes.forEach((m) => m.scale.setScalar(1.0));
-      }
-
-      // Boss 3-head sway animation
-      if (e.isBoss && e.model.heads) {
-        e.model.heads.forEach((h, i) => {
-          h.rotation.x = Math.sin(this.elapsed * (e.phase === 2 ? 5.2 : 2.8) + i * 1.4) * 0.2;
-        });
+        const breathe = Math.sin(this.elapsed * (e.isBoss && e.phase === 2 ? 5.0 : 2.5) + e.uid) * 0.025;
+        e.model.meshRoot.scale.set(baseScale, baseScale * (1 + breathe), baseScale);
       }
 
       if (this.modalOpen || this.player.dead) return;
 
       const distToPlayer = e.pos.distanceTo(this.player.pos);
 
-      // Boss Special Casts (Mushoku Tensei telegraphed patterns!)
       if (e.isBoss && distToPlayer < e.aggroRange + 4) {
         if (e.casting) {
           e.casting.elapsed += dt;
-          if (e.casting.elapsed >= e.casting.duration) {
-            e.casting = null;
-          }
+          if (e.casting.elapsed >= e.casting.duration) e.casting = null;
           return;
         }
 
@@ -957,25 +938,26 @@ class BroakDangerSoulGame {
           e.specialTimer = isPhase2 ? 3.8 : 5.4;
           sound.playBossRoar();
 
-          // Target player's current position + extra flanking rings in Phase 2
           this.spawnTelegraph(this.player.pos.x, this.player.pos.z, 4.4, castDuration, isPhase2 ? 38 : 28, castName);
           if (isPhase2) {
             for (let k = 0; k < 2; k++) {
               const ang = Math.random() * Math.PI * 2;
-              const rx = this.player.pos.x + Math.cos(ang) * 6.2;
-              const rz = this.player.pos.z + Math.sin(ang) * 6.2;
-              this.spawnTelegraph(rx, rz, 3.8, castDuration + 0.35, 32, castName);
+              this.spawnTelegraph(
+                this.player.pos.x + Math.cos(ang) * 6.2,
+                this.player.pos.z + Math.sin(ang) * 6.2,
+                3.8,
+                castDuration + 0.35,
+                32,
+                castName
+              );
             }
           }
           return;
         }
       }
 
-      // Standard aggro, chase & melee attack
       if (distToPlayer < e.aggroRange) {
-        const yaw = Math.atan2(this.player.pos.x - e.pos.x, this.player.pos.z - e.pos.z);
-        e.model.root.rotation.y = yaw;
-
+        e.model.root.rotation.y = Math.atan2(this.player.pos.x - e.pos.x, this.player.pos.z - e.pos.z);
         if (distToPlayer > e.attackRange) {
           const dir = this.player.pos.clone().sub(e.pos).setY(0).normalize();
           const spd = e.speed * (e.isBoss && e.phase === 2 ? 1.25 : 1.0);
@@ -990,7 +972,6 @@ class BroakDangerSoulGame {
           }
         }
       } else if (e.pos.distanceTo(e.home) > 1.0) {
-        // Return home smoothly
         const dir = e.home.clone().sub(e.pos).setY(0).normalize();
         e.pos.addScaledVector(dir, e.speed * 0.7 * dt);
         e.pos.y = getTerrainHeight(e.pos.x, e.pos.z);
@@ -1000,22 +981,19 @@ class BroakDangerSoulGame {
   }
 
   updateTelegraphsAndVFX(dt) {
-    // Update boss AOE telegraphs
     for (let i = this.telegraphs.length - 1; i >= 0; i--) {
       const tg = this.telegraphs[i];
       tg.elapsed += dt;
-      const p = Math.min(1, tg.elapsed / tg.duration);
-      tg.inner.scale.setScalar(Math.max(0.05, p));
+      tg.inner.scale.setScalar(Math.max(0.05, Math.min(1, tg.elapsed / tg.duration)));
 
       if (tg.elapsed >= tg.duration) {
         const pos = new THREE.Vector3(tg.x, getTerrainHeight(tg.x, tg.z) + 0.5, tg.z);
         sound.playRiftBurst();
         this.shakeTimer = 0.25;
-        this.spawnBurst(pos, 0xff3b1f, 26);
+        this.spawnBurst(pos, 0xff3b1f, 28);
         this.spawnShockwave(pos, tg.radius, 0xff451a);
 
-        const d = Math.hypot(this.player.pos.x - tg.x, this.player.pos.z - tg.z);
-        if (d <= tg.radius + 0.4) {
+        if (Math.hypot(this.player.pos.x - tg.x, this.player.pos.z - tg.z) <= tg.radius + 0.4) {
           this.damagePlayer(tg.damage);
         }
 
@@ -1024,7 +1002,6 @@ class BroakDangerSoulGame {
       }
     }
 
-    // Update particles & shockwaves
     for (let i = this.vfxList.length - 1; i >= 0; i--) {
       const v = this.vfxList[i];
       v.life -= dt;
@@ -1038,16 +1015,18 @@ class BroakDangerSoulGame {
         v.vel.y -= 14 * dt;
         v.mesh.position.addScaledVector(v.vel, dt);
         v.mesh.scale.setScalar(ratio);
+      } else if (v.type === 'ember') {
+        v.mesh.position.addScaledVector(v.vel, dt);
+        v.mesh.scale.setScalar(ratio);
       } else if (v.type === 'ring') {
-        const s = 1 + (1 - ratio) * v.targetScale;
-        v.mesh.scale.setScalar(s);
-        v.mesh.material.opacity = ratio * 0.85;
+        v.mesh.scale.setScalar(1 + (1 - ratio) * v.targetScale);
+        v.mesh.material.opacity = ratio * 0.9;
       }
     }
   }
 
   updateCamera(dt) {
-    const lookTarget = this.player.pos.clone().add(new THREE.Vector3(0, 1.85, 0));
+    const lookTarget = this.player.pos.clone().add(new THREE.Vector3(0, 1.9, 0));
     const horiz = Math.cos(this.camPitch) * this.camDistance;
     const vert = Math.sin(this.camPitch) * this.camDistance;
 
@@ -1073,7 +1052,6 @@ class BroakDangerSoulGame {
   updateHUD() {
     if (!this.started) return;
 
-    // Player frame
     this.ui.playerLevel.textContent = String(this.player.level);
     this.ui.playerHpBar.style.width = `${(this.player.hp / this.player.maxHp) * 100}%`;
     this.ui.playerHpText.textContent = `${Math.ceil(this.player.hp)} / ${this.player.maxHp}`;
@@ -1081,7 +1059,6 @@ class BroakDangerSoulGame {
     this.ui.playerCurseText.textContent = `Проклятие: ${Math.round(this.player.curse)}%`;
     this.ui.playerXpBar.style.width = `${(this.player.xp / this.player.xpToNext) * 100}%`;
 
-    // Target frame & ground ring
     if (this.selectedTarget && this.selectedTarget.alive) {
       const t = this.selectedTarget;
       this.ui.targetFrame.classList.remove('hidden');
@@ -1100,14 +1077,13 @@ class BroakDangerSoulGame {
       }
 
       this.targetRing.visible = true;
-      this.targetRing.position.set(t.pos.x, t.pos.y + 0.16, t.pos.z);
-      this.targetRing.scale.setScalar(t.isBoss ? 2.6 : 1.0);
+      this.targetRing.position.set(t.pos.x, t.pos.y + 0.14, t.pos.z);
+      this.targetRing.scale.setScalar(t.isBoss ? 2.8 : 1.0);
     } else {
       this.ui.targetFrame.classList.add('hidden');
       this.targetRing.visible = false;
     }
 
-    // Action Bar cooldowns & Aion Chain highlight
     this.ui.chainHint.classList.toggle('hidden', this.player.chainTimer <= 0);
     this.ui.skillSlots.forEach((slot, idx) => {
       const skill = SKILLS[idx];
@@ -1136,7 +1112,6 @@ class BroakDangerSoulGame {
       dashCdEl.classList.remove('active');
     }
 
-    // Interact prompt
     if (this.player.pos.distanceTo(this.hermit.root.position) < 6.5) {
       this.ui.interactPrompt.classList.remove('hidden');
       this.ui.interactLabel.textContent = 'Поговорить с Отшельником';
@@ -1147,7 +1122,6 @@ class BroakDangerSoulGame {
       this.ui.interactPrompt.classList.add('hidden');
     }
 
-    // Zone name detection
     let closestZone = 'Чёрный Бор';
     let bestDist = 22;
     Object.values(WORLD_LOCATIONS).forEach((loc) => {
@@ -1159,7 +1133,6 @@ class BroakDangerSoulGame {
     });
     this.ui.zoneName.textContent = closestZone;
 
-    // Update circular minimap
     this.drawMinimap();
   }
 
@@ -1167,13 +1140,12 @@ class BroakDangerSoulGame {
     const ctx = this.ui.minimapCtx;
     const s = 150;
     const half = s / 2;
-    const scale = 1.1; // world units to minimap pixels
+    const scale = 1.1;
 
     ctx.clearRect(0, 0, s, s);
     ctx.fillStyle = '#18241b';
     ctx.fillRect(0, 0, s, s);
 
-    // Subtle radar rings
     ctx.strokeStyle = 'rgba(212, 166, 82, 0.16)';
     ctx.lineWidth = 1;
     [28, 56].forEach((r) => {
@@ -1187,7 +1159,6 @@ class BroakDangerSoulGame {
       y: half + (wz - this.player.pos.z) * scale
     });
 
-    // Landmarks
     const drawDot = (wx, wz, color, r, label = '') => {
       const p = toMap(wx, wz);
       if (Math.hypot(p.x - half, p.y - half) > half - 5) return;
@@ -1202,21 +1173,15 @@ class BroakDangerSoulGame {
       }
     };
 
-    // Hermit (Golden Quest !)
     drawDot(this.hermit.root.position.x, this.hermit.root.position.z, '#ffd740', 4.5, '!');
-
-    // Captive Spirit (Cyan)
     if (!this.progress.spiritResolved) {
       drawDot(this.spirit.root.position.x, this.spirit.root.position.z, '#5ce6ff', 4.5, '✦');
     }
-
-    // Enemies & Boss
     this.enemies.forEach((e) => {
       if (!e.alive) return;
       drawDot(e.pos.x, e.pos.z, e.isBoss ? '#ff2e1f' : '#ff6b4a', e.isBoss ? 6 : 3.2, e.isBoss ? '☠' : '');
     });
 
-    // Player arrow at center
     ctx.save();
     ctx.translate(half, half);
     ctx.rotate(-this.player.yaw + Math.PI);
@@ -1235,15 +1200,14 @@ class BroakDangerSoulGame {
     const dt = Math.min(0.05, this.clock.getDelta());
     this.elapsed += dt;
 
-    // World props animation
     this.world.animatedProps.forEach((fn) => fn(this.elapsed));
 
-    // Hermit quest marker bounce & Spirit float
-    this.hermit.questMarker.position.y = 3.1 + Math.sin(this.elapsed * 3.5) * 0.16;
+    this.hermit.questMarker.position.y = 3.2 + Math.sin(this.elapsed * 3.5) * 0.16;
     this.hermit.questMarker.rotation.y = this.elapsed * 1.6;
     if (this.spirit.root.visible) {
-      this.spirit.core.position.y = 2.1 + Math.sin(this.elapsed * 2.5) * 0.22;
+      this.spirit.core.position.y = 2.2 + Math.sin(this.elapsed * 2.5) * 0.22;
       this.spirit.core.rotation.y = this.elapsed * 1.2;
+      this.spirit.halo.rotation.x = this.elapsed * 0.8;
       this.spirit.chains.rotation.z = -this.elapsed * 1.1;
     }
 
@@ -1253,7 +1217,7 @@ class BroakDangerSoulGame {
     this.updateCamera(dt);
     this.updateHUD();
 
-    this.renderer.render(this.scene, this.camera);
+    this.composer.render();
   }
 }
 
