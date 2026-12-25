@@ -390,67 +390,23 @@ export function buildWorld(scene, textures, models) {
     scene.add(peak);
   }
 
-  // 8. 50 COLLECTIBLE BIBLE PAGES (9 inside the 3 Castles [3 each!] + 41 Secret Caches across the whole map!)
-  const pageCoords = [];
-  // 3 Pages in West Outpost Castle
+  // 8. CASTLE RELIQUARIES & TREASURE CHESTS (No ugly floating markers scattered on the grass!)
+  // Each of the 3 Castles holds a Reliquary Chest granting up to 3 Bible Pages (9 Castle Pages total);
+  // the rest of the 50 Bible Pages are earned through Elite/Boss drops and repeatable RPG Contracts!
+  const biblePages = [];
   const wc = WORLD_LOCATIONS.westCastle;
-  pageCoords.push({ x: wc.x - 10, z: wc.z + 4, castle: true }, { x: wc.x + 9, z: wc.z - 6, castle: true }, { x: wc.x - 2, z: wc.z - 11, castle: true });
-  // 3 Pages in Old Pogost Castle
   const pc = WORLD_LOCATIONS.pogostCastle;
-  pageCoords.push({ x: pc.x - 10, z: pc.z + 5, castle: true }, { x: pc.x + 10, z: pc.z + 4, castle: true }, { x: pc.x, z: pc.z - 11, castle: true });
-  // 3 Pages in Northern Boss Citadel
   const bc = WORLD_LOCATIONS.bossCastle;
-  pageCoords.push({ x: bc.x - 13, z: bc.z + 5, castle: true }, { x: bc.x + 13, z: bc.z + 5, castle: true }, { x: bc.x, z: bc.z - 13, castle: true });
 
-  // 41 Secret Cache Pages ("нычки") across the Chapel, Shrine, Wolf's Den, roads, hills & forest!
-  pageCoords.push(
-    { x: WORLD_LOCATIONS.chapel.x, z: WORLD_LOCATIONS.chapel.z - 2.5 },
-    { x: WORLD_LOCATIONS.ancientShrine.x + 5, z: WORLD_LOCATIONS.ancientShrine.z - 5 },
-    { x: WORLD_LOCATIONS.wolfDen.x + 6, z: WORLD_LOCATIONS.wolfDen.z - 6 },
-    { x: WORLD_LOCATIONS.hermitHut.x + 8, z: WORLD_LOCATIONS.hermitHut.z - 6 },
-    { x: pondX + 6, z: pondZ + 4 }
-  );
-  let pSeed = 9001;
-  const pRand = () => { pSeed = (pSeed * 16807) % 2147483647; return (pSeed - 1) / 2147483646; };
-  while (pageCoords.length < 50) {
-    const x = (pRand() - 0.5) * 195;
-    const z = -98 + pRand() * 155;
-    if (pageCoords.some((p) => Math.hypot(p.x - x, p.z - z) < 13)) continue;
-    pageCoords.push({ x, z, castle: false });
-  }
-
-  const pageGeo = new THREE.BoxGeometry(0.5, 0.66, 0.04);
-  const ringGeo = new THREE.TorusGeometry(0.58, 0.04, 6, 18);
-  const pageMat = new THREE.MeshBasicMaterial({ color: 0xfff099 });
-  const castleRingMat = new THREE.MeshBasicMaterial({ color: 0xff6229 });
-  const cacheRingMat = new THREE.MeshBasicMaterial({ color: 0xffd24d });
-
-  const biblePages = pageCoords.map((pt, idx) => {
-    const y = getTerrainHeight(pt.x, pt.z);
-    const g = new THREE.Group();
-    g.position.set(pt.x, y + 1.45, pt.z);
-    g.add(new THREE.Mesh(pageGeo, pageMat), new THREE.Mesh(ringGeo, pt.castle ? castleRingMat : cacheRingMat));
-    scene.add(g);
-    return { id: idx + 1, pos: new THREE.Vector3(pt.x, y, pt.z), group: g, castle: Boolean(pt.castle), collected: false };
-  });
-
-  animatedProps.push((t) => {
-    for (let i = 0; i < biblePages.length; i++) {
-      const p = biblePages[i];
-      if (p.collected) continue;
-      p.group.rotation.y = t * 1.5 + i;
-      p.group.position.y = p.pos.y + 1.45 + Math.sin(t * 2.8 + i) * 0.16;
-    }
-  });
-
-  // 9. Interactive Treasure Chests
+  // 9. Interactive Treasure Chests & Castle Reliquaries
   const chestConfigs = [
-    { id: 'c_west', x: wc.x + 7, z: wc.z + 6, gold: 55, potions: 2, item: null, label: 'Сундук Западного Замка' },
-    { id: 'c_shrine', x: WORLD_LOCATIONS.ancientShrine.x + 4, z: WORLD_LOCATIONS.ancientShrine.z + 4, gold: 65, potions: 2, item: 'perun_seal', label: 'Сундук Капища' },
-    { id: 'c_pogost', x: pc.x - 5, z: pc.z - 5, gold: 90, potions: 3, item: 'guard_mantle', label: 'Сундук Крепости Погоста' },
-    { id: 'c_wolf', x: WORLD_LOCATIONS.wolfDen.x + 5, z: WORLD_LOCATIONS.wolfDen.z - 5, gold: 95, potions: 3, item: 'dawn_blade', label: 'Сундук Волчьей Чащи' },
-    { id: 'c_grove', x: gg.x + 4, z: gg.z - 5, gold: 110, potions: 3, item: 'vityaz_axe', label: 'Сундук Золотой Рощи' },
-    { id: 'c_frost', x: fp.x - 4, z: fp.z - 5, gold: 135, potions: 3, item: 'archangel_shard', label: 'Сундук Ледяного Перевала' }
+    { id: 'c_west', x: wc.x + 7, z: wc.z + 6, gold: 65, potions: 2, pages: 3, item: null, label: 'Реликварий Западного Замка (3 листа Библии!)' },
+    { id: 'c_shrine', x: WORLD_LOCATIONS.ancientShrine.x + 4, z: WORLD_LOCATIONS.ancientShrine.z + 4, gold: 65, potions: 2, pages: 1, item: 'perun_seal', label: 'Сундук Капища' },
+    { id: 'c_pogost', x: pc.x - 5, z: pc.z - 5, gold: 95, potions: 3, pages: 3, item: 'guard_mantle', label: 'Реликварий Крепости Погоста (3 листа Библии!)' },
+    { id: 'c_wolf', x: WORLD_LOCATIONS.wolfDen.x + 5, z: WORLD_LOCATIONS.wolfDen.z - 5, gold: 95, potions: 3, pages: 1, item: 'dawn_blade', label: 'Сундук Волчьей Чащи' },
+    { id: 'c_grove', x: gg.x + 4, z: gg.z - 5, gold: 110, potions: 3, pages: 1, item: 'vityaz_axe', label: 'Сундук Золотой Рощи' },
+    { id: 'c_frost', x: fp.x - 4, z: fp.z - 5, gold: 135, potions: 3, pages: 2, item: 'archangel_shard', label: 'Сундук Ледяного Перевала' },
+    { id: 'c_boss_castle', x: bc.x + 11, z: bc.z - 6, gold: 160, potions: 3, pages: 3, item: null, label: 'Реликварий Северной Цитадели (3 листа Библии!)' }
   ];
   const chests = [];
   chestConfigs.forEach((cfg) => {

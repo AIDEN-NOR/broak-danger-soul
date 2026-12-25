@@ -472,6 +472,17 @@ class BroakDangerSoulGame {
       else if (code === 'KeyE') this.tryInteract();
       else if (code === 'KeyF') this.usePotion();
       else if (code === 'KeyR') this.useDivineStoneSkill();
+      else if (code === 'KeyV') {
+        this.camYaw += Math.PI;
+        this.showBanner('🔄 Разворот камеры на 180°');
+      } else if (code === 'KeyC') {
+        if (document.pointerLockElement === this.renderer.domElement) {
+          document.exitPointerLock();
+        } else {
+          this.renderer.domElement.requestPointerLock?.();
+          this.showBanner('🎥 Свободный обзор трекпадом включён (ESC или C — выключить)');
+        }
+      }
       else if (code === 'Digit8') this.activateDarkEntity();
       else if (code === 'ShiftLeft' || code === 'ShiftRight') this.triggerDash();
       else if (code === 'Digit1') this.useSkill(0);
@@ -491,19 +502,37 @@ class BroakDangerSoulGame {
 
     const dom = this.renderer.domElement;
     dom.addEventListener('contextmenu', (e) => e.preventDefault());
+    // Laptop-friendly 360 camera: BOTH Left-Click Drag (trackpad!) and Right-Click Drag rotate camera!
+    // Short click (<6px drag) selects enemy/NPC.
+    this.dragDist = 0;
     dom.addEventListener('mousedown', (e) => {
       if (!this.started || this.modalOpen) return;
       sound.init();
-      if (e.button === 2) { this.isOrbiting = true; this.lastMouse = { x: e.clientX, y: e.clientY }; }
-      else if (e.button === 0) this.handleWorldClick(e);
+      if (e.button === 0 || e.button === 2) {
+        this.isOrbiting = true;
+        this.dragDist = 0;
+        this.lastMouse = { x: e.clientX, y: e.clientY };
+      }
     });
-    window.addEventListener('mouseup', (e) => { if (e.button === 2) this.isOrbiting = false; });
+    window.addEventListener('mouseup', (e) => {
+      if (this.isOrbiting && e.button === 0 && this.dragDist < 6) {
+        this.handleWorldClick(e);
+      }
+      if (e.button === 0 || e.button === 2) this.isOrbiting = false;
+    });
     window.addEventListener('mousemove', (e) => {
+      if (!this.started || this.modalOpen) return;
+      if (document.pointerLockElement === dom) {
+        this.camYaw -= e.movementX * 0.0045;
+        this.camPitch = Math.max(0.10, Math.min(1.15, this.camPitch + e.movementY * 0.004));
+        return;
+      }
       if (!this.isOrbiting) return;
       const dx = e.clientX - this.lastMouse.x, dy = e.clientY - this.lastMouse.y;
+      this.dragDist += Math.hypot(dx, dy);
       this.lastMouse = { x: e.clientX, y: e.clientY };
-      this.camYaw -= dx * 0.0065;
-      this.camPitch = Math.max(0.12, Math.min(1.15, this.camPitch + dy * 0.0055));
+      this.camYaw -= dx * 0.0075;
+      this.camPitch = Math.max(0.10, Math.min(1.15, this.camPitch + dy * 0.006));
     });
     dom.addEventListener('wheel', (e) => {
       if (!this.started || this.modalOpen) return;
@@ -893,6 +922,10 @@ class BroakDangerSoulGame {
         this.player.gold += ch.gold;
         this.player.potions += ch.potions;
         let msg = `🪙 ${ch.label}: +${ch.gold} золота, +${ch.potions} зелья`;
+        if (ch.pages) {
+          this.awardBiblePages(ch.pages, ch.label);
+          msg += `, +${ch.pages} лист(а) Библии!`;
+        }
         if (ch.item && !this.player.inventory.includes(ch.item)) {
           this.player.inventory.push(ch.item);
           msg += ` и «${ITEMS[ch.item].name}» [I]!`;
@@ -900,6 +933,7 @@ class BroakDangerSoulGame {
         sound.playQuestComplete();
         this.spawnBurst(ch.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xffe466, 28);
         this.showBanner(msg);
+        this.saveGame();
         return;
       }
     }
@@ -1111,6 +1145,18 @@ class BroakDangerSoulGame {
     return amount;
   }
 
+  awardBiblePages(count, sourceLabel = '') {
+    if (count <= 0) return;
+    const prev = this.player.pagesCount;
+    this.player.pagesCount = Math.min(50, this.player.pagesCount + count);
+    this.getHeroStats();
+    this.spawnFloatingText(this.player.pos.clone().add(new THREE.Vector3(0, 2.5, 0)), `+${count} 📜 (${this.player.pagesCount}/50)`, 'crit');
+    if (prev < 50 && this.player.pagesCount >= 50) {
+      this.showBanner('😈 ВСЕ 50 ЛИСТОВ БИБЛИИ СОБРАНЫ! ОТКРЫТА ФОРМА ТЁМНОЙ СУЩНОСТИ [8]!');
+    }
+    this.saveGame();
+  }
+
   killEnemy(enemy) {
     enemy.alive = false; enemy.casting = null; enemy.model.root.visible = false;
     enemy.respawnTimer = enemy.isBoss ? 9999 : enemy.isElite ? 45 : 18;
@@ -1120,6 +1166,11 @@ class BroakDangerSoulGame {
     const goldDrop = Math.floor(enemy.goldMin + Math.random() * (enemy.goldMax - enemy.goldMin + 1));
     this.player.gold += goldDrop;
     this.spawnFloatingText(enemy.pos.clone().add(new THREE.Vector3(0, 1.6, 0)), `+${goldDrop} 🪙`, 'crit');
+
+    // Long-form RPG Bible Page drops: Bosses drop 3, Elites drop 2, regular enemies have 35% chance to drop 1!
+    if (enemy.isBoss) this.awardBiblePages(3, enemy.name);
+    else if (enemy.isElite) this.awardBiblePages(2, enemy.name);
+    else if (Math.random() < 0.35) this.awardBiblePages(1, enemy.name);
 
     if (enemy.dropItem && !this.player.inventory.includes(enemy.dropItem)) {
       this.player.inventory.push(enemy.dropItem);
@@ -1296,7 +1347,9 @@ class BroakDangerSoulGame {
     if (this.player.wingsTimer > 0) this.player.wingsTimer = Math.max(0, this.player.wingsTimer - dt);
 
     this.player.curse = Math.max(0, this.player.curse - dt * 2.2);
-    if (this.keys.KeyQ) this.camYaw += dt * 2.1;
+    // Laptop keyboard 360 camera rotation with ArrowLeft / ArrowRight or Q!
+    if (this.keys.ArrowLeft || this.keys.KeyQ) this.camYaw += dt * 2.4;
+    if (this.keys.ArrowRight) this.camYaw -= dt * 2.4;
 
     const stats = this.getHeroStats();
     let moving = false;
@@ -1310,8 +1363,8 @@ class BroakDangerSoulGame {
       const move = new THREE.Vector3();
       if (this.keys.KeyW || this.keys.ArrowUp) move.add(forward);
       if (this.keys.KeyS || this.keys.ArrowDown) move.sub(forward);
-      if (this.keys.KeyD || this.keys.ArrowRight) move.add(right);
-      if (this.keys.KeyA || this.keys.ArrowLeft) move.sub(right);
+      if (this.keys.KeyD) move.add(right);
+      if (this.keys.KeyA) move.sub(right);
       if (move.lengthSq() > 0.001) {
         move.normalize();
         this.player.pos.addScaledVector(move, stats.speed * dt);

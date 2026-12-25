@@ -30,50 +30,19 @@ function buildAnimController(meshRoot, gltf) {
 }
 
 function createWeaponVisual(style, stoneColorHex = 0xffe484) {
+  // KayKit Mage already holds a built-in staff & spellbook!
+  // Attach a sleek floating Divine Stone Crystal Aura & Elemental Ring instead of a duplicate stick.
   const g = new THREE.Group();
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xe6b84c, metalness: 0.78, roughness: 0.28 });
-  const steelMat = new THREE.MeshStandardMaterial({ color: 0xc8d4e6, metalness: 0.85, roughness: 0.22 });
-  const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c381c, roughness: 0.8 });
   const stoneMat = new THREE.MeshBasicMaterial({ color: stoneColorHex });
-
-  if (style === 'sword') {
-    const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.35, 8), woodMat);
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.07, 0.09), goldMat);
-    guard.position.y = 0.18;
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.25, 0.04), steelMat);
-    blade.position.y = 0.82;
-    const edgeGlow = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.15, 0.05), stoneMat);
-    edgeGlow.position.y = 0.82;
-    g.add(hilt, guard, blade, edgeGlow);
-    g.rotation.x = Math.PI / 2;
-  } else if (style === 'axe') {
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.65, 8), woodMat);
-    shaft.position.y = 0.55;
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.42, 0.08), steelMat);
-    head.position.set(0.18, 1.22, 0);
-    const trim = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.44, 0.1), stoneMat);
-    trim.position.set(0, 1.22, 0);
-    g.add(shaft, head, trim);
-    g.rotation.x = Math.PI / 2;
-  } else if (style === 'grimoire') {
-    const cover = new THREE.Mesh(
-      new THREE.BoxGeometry(0.46, 0.56, 0.12),
-      new THREE.MeshStandardMaterial({ color: 0x6b1824, roughness: 0.5, emissive: stoneColorHex, emissiveIntensity: 0.9 })
-    );
-    const pages = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.50, 0.14), stoneMat);
-    g.add(cover, pages);
-    g.position.set(0, 0.18, 0.25);
-    g.rotation.set(0.4, 0.2, 0);
-  } else {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 1.85, 8), woodMat);
-    pole.position.y = 0.65;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.038, 8, 18), goldMat);
-    ring.position.y = 1.65;
-    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), stoneMat);
-    gem.position.y = 1.65;
-    g.add(pole, ring, gem);
-    g.rotation.x = Math.PI / 2;
-  }
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), stoneMat);
+  gem.position.set(0, 0.35, 0.15);
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.24, 0.025, 8, 20),
+    new THREE.MeshBasicMaterial({ color: stoneColorHex, transparent: true, opacity: 0.75 })
+  );
+  ring.position.set(0, 0.35, 0.15);
+  ring.rotation.x = Math.PI / 3;
+  g.add(gem, ring);
   return g;
 }
 
