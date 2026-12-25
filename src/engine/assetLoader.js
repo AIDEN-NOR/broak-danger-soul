@@ -15,8 +15,13 @@ const MODEL_PATHS = {
   lantern_post: './assets/models/lantern_post.glb',
   torch_lit: './assets/models/torch_lit.glb',
   banner_red: './assets/models/banner_red.glb',
+  banner_blue: './assets/models/banner_blue.glb',
   chest_gold: './assets/models/chest_gold.glb',
-  barrel: './assets/models/barrel.glb'
+  barrel: './assets/models/barrel.glb',
+  blacksmith: './assets/models/blacksmith.glb',
+  elite_knight: './assets/models/elite_knight.glb',
+  ruin_arch: './assets/models/ruin_arch.glb',
+  smith_table: './assets/models/smith_table.glb'
 };
 
 export async function loadAllModels(onProgress) {

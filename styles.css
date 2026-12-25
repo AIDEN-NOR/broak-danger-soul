@@ -148,10 +148,16 @@ html, body {
 }
 
 /* Player Unit Frame (WoW/Aion Style) */
-.unit-frame {
+#top-left-stack {
   position: absolute;
   top: 16px;
   left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.unit-frame {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -161,6 +167,151 @@ html, body {
   border-radius: 10px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
   min-width: 280px;
+}
+
+.currency-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.currency-pill {
+  padding: 5px 10px;
+  background: rgba(18, 14, 24, 0.9);
+  border: 1px solid #a87f3b;
+  border-radius: 6px;
+  font-family: system-ui, sans-serif;
+  font-size: 12px;
+  color: #ffe299;
+}
+
+.hud-mini-btn {
+  cursor: pointer;
+  padding: 5px 12px;
+  background: linear-gradient(180deg, #4b382a, #2c1f17);
+  border: 1px solid #d4a652;
+  border-radius: 6px;
+  color: #fff2d6;
+  font-family: system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.hud-mini-btn:hover {
+  filter: brightness(1.18);
+}
+
+.wide-box {
+  max-width: 760px;
+}
+
+.modal-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(212, 166, 82, 0.35);
+}
+
+.modal-title {
+  font-size: 22px;
+  color: #ffe3a3;
+}
+
+.small-btn {
+  padding: 7px 14px;
+  font-size: 13px;
+}
+
+.inv-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 18px;
+}
+
+.section-label {
+  font-family: system-ui, sans-serif;
+  font-size: 11px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: #e6b85c;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.slot-list, .item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 310px;
+  overflow-y: auto;
+}
+
+.shop-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.item-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  background: rgba(12, 9, 16, 0.72);
+  border: 1.5px solid #5c4b32;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+
+.item-card:hover {
+  transform: translateY(-1px);
+  border-color: #f0c265;
+}
+
+.item-card.rarity-common { border-left: 4px solid #a8a8a8; }
+.item-card.rarity-rare { border-left: 4px solid #4da6ff; }
+.item-card.rarity-epic { border-left: 4px solid #b866ff; }
+.item-card.rarity-legendary { border-left: 4px solid #ffaa22; }
+
+.item-icon {
+  font-size: 24px;
+  width: 34px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.item-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.item-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff2d6;
+}
+
+.item-meta {
+  font-family: system-ui, sans-serif;
+  font-size: 11px;
+  color: #bba98b;
+  margin-top: 2px;
+}
+
+.stats-box {
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(201, 156, 78, 0.35);
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-family: system-ui, sans-serif;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #e8dcc6;
 }
 
 .portrait-ring {

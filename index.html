@@ -20,50 +20,59 @@
   <!-- Title Screen -->
   <div id="title-screen" class="overlay-screen">
     <div class="title-card">
-      <div class="title-crest">✦ ГЛАВА I · ПРОЛОГ · v0.4 PRO 3D CHARACTERS ✦</div>
+      <div class="title-crest">✦ ГЛАВА I · v0.5 РАСШИРЕННЫЙ МИР, ЭКИПИРОВКА И СТИГМЫ ✦</div>
       <h1 class="game-title">BROAK DANGER SOUL</h1>
-      <p class="game-subtitle">Пепел и Свет · Эпическая сказка Старинной Руси</p>
+      <p class="game-subtitle">Пепел и Свет · Эпическая RPG Старинной Руси</p>
       <div class="title-lore">
         Простодушный служитель храма мечтал написать великую икону, но был обманут Дьяволом.
-        Его душа раскололась: проклятие оставило ему <strong>один рог</strong> и <strong>обгоревшую руку</strong>,
-        но тьма не смогла забрать душу целиком…
+        Его душа раскололась: проклятие оставило ему <strong>один рог</strong> и <strong>обгоревшую руку</strong>.
+        Исследуйте Чёрный Бор, Старый Погост и Кузницу Добрыни, куйте оружие и раскройте тайну своей крови!
       </div>
       <button id="btn-start" class="fantasy-btn primary" disabled>Загрузка 3D-мира…</button>
       <div class="title-controls">
         <span><b>WASD</b> — Ходьба</span>
         <span><b>ПКМ</b> — Камера</span>
         <span><b>Shift</b> — Рывок</span>
-        <span><b>Tab / ЛКМ</b> — Цель</span>
-        <span><b>1–5</b> — Умения</span>
-        <span><b>E</b> — Диалог</span>
+        <span><b>1–7</b> — Цепочки скиллов</span>
+        <span><b>I</b> — Снаряжение</span>
+        <span><b>F</b> — Зелье</span>
+        <span><b>E</b> — Диалог / Сундук</span>
       </div>
     </div>
   </div>
 
   <!-- In-Game HUD (Aion / WoW Style) -->
   <div id="hud" class="hidden">
-    <!-- Top Left: Player Unit Frame -->
-    <div id="player-frame" class="unit-frame">
-      <div class="portrait-ring">
-        <div class="portrait-icon">🔥</div>
-        <div id="player-level" class="level-badge">1</div>
+    <!-- Top Left: Player Unit Frame + Currency & Inventory Button -->
+    <div id="top-left-stack">
+      <div id="player-frame" class="unit-frame">
+        <div class="portrait-ring">
+          <div class="portrait-icon">🔥</div>
+          <div id="player-level" class="level-badge">1</div>
+        </div>
+        <div class="unit-bars">
+          <div class="unit-header">
+            <span class="unit-name">Иконописец</span>
+            <span id="moral-badge" class="moral-badge hidden"></span>
+          </div>
+          <div class="bar-wrap hp-wrap">
+            <div id="player-hp-bar" class="bar-fill hp-fill" style="width: 100%"></div>
+            <span id="player-hp-text" class="bar-text">160 / 160</span>
+          </div>
+          <div class="bar-wrap curse-wrap" title="Жар Проклятия (Обгоревшая рука)">
+            <div id="player-curse-bar" class="bar-fill curse-fill" style="width: 0%"></div>
+            <span id="player-curse-text" class="bar-text">Проклятие: 0%</span>
+          </div>
+          <div class="bar-wrap xp-wrap">
+            <div id="player-xp-bar" class="bar-fill xp-fill" style="width: 0%"></div>
+          </div>
+        </div>
       </div>
-      <div class="unit-bars">
-        <div class="unit-header">
-          <span class="unit-name">Иконописец</span>
-          <span id="moral-badge" class="moral-badge hidden"></span>
-        </div>
-        <div class="bar-wrap hp-wrap">
-          <div id="player-hp-bar" class="bar-fill hp-fill" style="width: 100%"></div>
-          <span id="player-hp-text" class="bar-text">140 / 140</span>
-        </div>
-        <div class="bar-wrap curse-wrap" title="Жар Проклятия (Обгоревшая рука)">
-          <div id="player-curse-bar" class="bar-fill curse-fill" style="width: 0%"></div>
-          <span id="player-curse-text" class="bar-text">Проклятие: 0%</span>
-        </div>
-        <div class="bar-wrap xp-wrap">
-          <div id="player-xp-bar" class="bar-fill xp-fill" style="width: 0%"></div>
-        </div>
+
+      <div class="currency-bar">
+        <span class="currency-pill">🪙 <b id="gold-count">30</b></span>
+        <span class="currency-pill">🧪 <b id="potion-count">3</b></span>
+        <button id="btn-open-inv" class="hud-mini-btn">🎒 Снаряжение [I]</button>
       </div>
     </div>
 
@@ -109,41 +118,59 @@
     <!-- Floating Damage Numbers Layer -->
     <div id="floating-text-layer"></div>
 
-    <!-- Bottom Center: Aion/WoW Action Bar -->
+    <!-- Bottom Center: Expanded 7-Skill Dual-Chain Action Bar -->
     <div id="action-bar-container">
-      <div id="chain-hint" class="chain-hint hidden">✦ ЦЕПОЧКА ГОТОВА: НАЖМИТЕ [3] ✦</div>
+      <div id="chain-hint" class="chain-hint hidden">✦ ЦЕПОЧКА ГОТОВА! ✦</div>
       <div id="action-bar" class="action-bar">
-        <div class="skill-slot" data-skill="0" title="Удар посохом [1]">
+        <div class="skill-slot" data-skill="0" title="Удар оружием [1]">
           <span class="skill-key">1</span>
-          <span class="skill-icon">🪄</span>
-          <span class="skill-name">Посох</span>
+          <span class="skill-icon">⚔️</span>
+          <span class="skill-name">Удар</span>
           <div class="skill-cd"></div>
         </div>
-        <div class="skill-slot" data-skill="1" title="Пепельный Коготь [2] — Обгоревшая рука, открывает цепочку [3]">
+        <div class="skill-slot" data-skill="1" title="Пепельный Коготь [2] — Открывает Цепочку I [3]">
           <span class="skill-key">2</span>
           <span class="skill-icon">🔥</span>
           <span class="skill-name">Коготь</span>
           <div class="skill-cd"></div>
         </div>
-        <div class="skill-slot chain-slot" data-skill="2" title="Вспышка Разлома [3] — Цепочка после [2]! Урон по площади">
+        <div class="skill-slot chain-slot" data-skill="2" title="Вспышка Разлома [3] — Цепочка I после [2]! AOE взрыв">
           <span class="skill-key">3</span>
           <span class="skill-icon">💥</span>
           <span class="skill-name">Разлом</span>
           <div class="skill-cd"></div>
         </div>
-        <div class="skill-slot" data-skill="3" title="Печать Света [4] — Лечение и сброс Проклятия">
+        <div class="skill-slot" data-skill="3" title="Копьё Света [4] — Дальнобойный свет, открывает Цепочку II [5]">
           <span class="skill-key">4</span>
+          <span class="skill-icon">🔱</span>
+          <span class="skill-name">Копьё</span>
+          <div class="skill-cd"></div>
+        </div>
+        <div class="skill-slot chain-slot" data-skill="4" title="Суд Архангела [5] — Цепочка II после [4]! Урон + Оглушение 2.2с">
+          <span class="skill-key">5</span>
+          <span class="skill-icon">⚡</span>
+          <span class="skill-name">Суд</span>
+          <div class="skill-cd"></div>
+        </div>
+        <div class="skill-slot" data-skill="5" title="Печать Исцеления [6] — Лечение и сброс Проклятия">
+          <span class="skill-key">6</span>
           <span class="skill-icon">✨</span>
           <span class="skill-name">Свет</span>
           <div class="skill-cd"></div>
         </div>
-        <div class="skill-slot" data-skill="4" title="Крыло Архангела [5] — Призрачные крылья и мощный удар">
-          <span class="skill-key">5</span>
+        <div class="skill-slot" data-skill="6" title="Крылья Архангела [7] — Ульта: крылья, ускорение и мощный удар">
+          <span class="skill-key">7</span>
           <span class="skill-icon">🪽</span>
-          <span class="skill-name">Крыло</span>
+          <span class="skill-name">Крылья</span>
           <div class="skill-cd"></div>
         </div>
         <div class="skill-divider"></div>
+        <div class="skill-slot potion-slot" id="potion-slot" title="Зелье лечения [F] (+75 HP)">
+          <span class="skill-key">F</span>
+          <span class="skill-icon">🧪</span>
+          <span class="skill-name" id="potion-slot-count">x3</span>
+          <div class="skill-cd"></div>
+        </div>
         <div class="skill-slot dash-slot" id="dash-slot" title="Рывок / Уклонение [Shift]">
           <span class="skill-key">Shift</span>
           <span class="skill-icon">💨</span>
@@ -152,8 +179,54 @@
         </div>
       </div>
       <div class="mini-controls-hint">
-        WASD — движение · ПКМ — камера · Tab — цель · E — разговор · M — звук
+        WASD — движение · ПКМ — камера · Tab — цель · I — экипировка · F — зелье · E — разговор/сундук · M — звук
       </div>
+    </div>
+  </div>
+
+  <!-- Inventory & Equipment Modal [I] -->
+  <div id="inventory-modal" class="modal-backdrop hidden">
+    <div class="parchment-box wide-box">
+      <div class="modal-top-row">
+        <div>
+          <div class="title-crest" style="margin-bottom:2px">✦ ЭКИПИРОВКА И СТИГМЫ ✦</div>
+          <h2 class="modal-title">Снаряжение Иконописца</h2>
+        </div>
+        <button id="btn-close-inv" class="fantasy-btn small-btn">✕ Закрыть [I]</button>
+      </div>
+
+      <div class="inv-grid">
+        <div class="inv-col">
+          <div class="section-label">Надето на герое</div>
+          <div id="equipped-slots" class="slot-list"></div>
+          <div class="section-label" style="margin-top:14px">Характеристики</div>
+          <div id="hero-stats-box" class="stats-box"></div>
+        </div>
+        <div class="inv-col">
+          <div class="section-label">Рюкзак (нажмите, чтобы надеть)</div>
+          <div id="backpack-list" class="item-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Blacksmith Forge & Shop Modal -->
+  <div id="shop-modal" class="modal-backdrop hidden">
+    <div class="parchment-box wide-box">
+      <div class="modal-top-row">
+        <div class="dialogue-speaker-row" style="margin:0;padding:0;border:none">
+          <span class="dialogue-avatar">⚒️</span>
+          <div>
+            <div class="dialogue-speaker">Кузнец Добрыня</div>
+            <div class="dialogue-role">Оружейник Забытого Острога · Ваше золото: <b id="shop-gold">0</b> 🪙</div>
+          </div>
+        </div>
+        <button id="btn-close-shop" class="fantasy-btn small-btn">✕ Уйти</button>
+      </div>
+      <div class="dialogue-text" style="margin:12px 0">
+        «Здравствуй, меченый! Хороший клинок и крепкая стигма спасут тебя и от бесов, и от Владыки Пепла. Выбирай!»
+      </div>
+      <div id="shop-list" class="item-list shop-grid"></div>
     </div>
   </div>
 
@@ -180,7 +253,7 @@
       <div id="finale-text" class="dialogue-text"></div>
       <div id="finale-summary" class="finale-summary"></div>
       <div class="dialogue-choices">
-        <button id="btn-continue-world" class="fantasy-btn primary">Продолжить исследовать Чёрный Бор</button>
+        <button id="btn-continue-world" class="fantasy-btn primary">Продолжить исследовать мир</button>
         <button id="btn-restart" class="fantasy-btn">Начать Главу I заново</button>
       </div>
     </div>

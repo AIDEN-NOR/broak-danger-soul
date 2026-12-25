@@ -5,6 +5,8 @@ import { cloneModelScene } from '../engine/assetLoader.js';
 // Smooth stylized terrain height function (flat at Izba, Shrine, and Boss Arena)
 export function getTerrainHeight(x, z) {
   const distHut = Math.hypot(x - WORLD_LOCATIONS.hermitHut.x, z - WORLD_LOCATIONS.hermitHut.z);
+  const distOutpost = Math.hypot(x - WORLD_LOCATIONS.outpost.x, z - WORLD_LOCATIONS.outpost.z);
+  const distPogost = Math.hypot(x - WORLD_LOCATIONS.oldPogost.x, z - WORLD_LOCATIONS.oldPogost.z);
   const distShrine = Math.hypot(x - WORLD_LOCATIONS.ancientShrine.x, z - WORLD_LOCATIONS.ancientShrine.z);
   const distBoss = Math.hypot(x - WORLD_LOCATIONS.bossArena.x, z - WORLD_LOCATIONS.bossArena.z);
 
@@ -21,33 +23,32 @@ export function getTerrainHeight(x, z) {
     }
   };
   flatten(distHut, 15, 0.2);
+  flatten(distOutpost, 14, 0.35);
+  flatten(distPogost, 15, 0.3);
   flatten(distShrine, 11, 0.45);
   flatten(distBoss, 21, 0.5);
 
   return h;
 }
 
-// Compute distance to main winding dirt trail & branch path to Ancient Shrine
+// Compute distance to main winding dirt trail & branch paths to Shrine, Outpost, and Old Pogost
 function getPathFactor(x, z) {
-  // Main trail: z from 24 down to -36
   let dMain = 999;
-  if (z <= 25 && z >= -37) {
+  if (z <= 25 && z >= -39) {
     const pathX = Math.sin(z * 0.09) * 3.5;
     dMain = Math.abs(x - pathX);
   }
-  // Branch path from (-2, -4) to (24, -18)
-  const ax = -2, az = -4, bx = 24, bz = -18;
-  const vx = bx - ax, vz = bz - az;
-  const lenSq = vx * vx + vz * vz;
-  const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / lenSq));
-  const px = ax + t * vx;
-  const pz = az + t * vz;
-  const dBranch = Math.hypot(x - px, z - pz);
-
-  // Clearing around Hermit's campfire
+  const segDist = (ax, az, bx, bz) => {
+    const vx = bx - ax, vz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
+    return Math.hypot(x - (ax + t * vx), z - (az + t * vz));
+  };
+  const dShrine = segDist(-2, -4, WORLD_LOCATIONS.ancientShrine.x, WORLD_LOCATIONS.ancientShrine.z);
+  const dOutpost = segDist(0, 18, WORLD_LOCATIONS.outpost.x, WORLD_LOCATIONS.outpost.z);
+  const dPogost = segDist(WORLD_LOCATIONS.outpost.x, WORLD_LOCATIONS.outpost.z, WORLD_LOCATIONS.oldPogost.x, WORLD_LOCATIONS.oldPogost.z);
   const dHutYard = Math.hypot(x - (WORLD_LOCATIONS.hermitHut.x + 1), z - (WORLD_LOCATIONS.hermitHut.z - 1)) * 0.55;
 
-  const d = Math.min(dMain, dBranch, dHutYard);
+  const d = Math.min(dMain, dShrine, dOutpost, dPogost, dHutYard);
   return Math.max(0, Math.min(1, 1 - (d - 2.1) / 2.8));
 }
 
@@ -155,10 +156,14 @@ export function buildWorld(scene, textures, models) {
     posAttr.setY(i, y);
 
     const wDirt = getPathFactor(x, z);
+    const dOutpost = Math.hypot(x - WORLD_LOCATIONS.outpost.x, z - WORLD_LOCATIONS.outpost.z);
+    const dPogost = Math.hypot(x - WORLD_LOCATIONS.oldPogost.x, z - WORLD_LOCATIONS.oldPogost.z);
     const dShrine = Math.hypot(x - WORLD_LOCATIONS.ancientShrine.x, z - WORLD_LOCATIONS.ancientShrine.z);
     const dBoss = Math.hypot(x - WORLD_LOCATIONS.bossArena.x, z - WORLD_LOCATIONS.bossArena.z);
 
     let wStone = 0;
+    if (dOutpost < 10.5) wStone = Math.max(wStone, Math.min(1, 1 - (dOutpost - 7.0) / 3.5));
+    if (dPogost < 12.5) wStone = Math.max(wStone, Math.min(1, 1 - (dPogost - 8.5) / 4.0));
     if (dShrine < 9.5) wStone = Math.max(wStone, Math.min(1, 1 - (dShrine - 6.2) / 3.3));
     if (dBoss < 19.5) wStone = Math.max(wStone, Math.min(1, 1 - (dBoss - 15.5) / 4.0));
 
@@ -510,6 +515,8 @@ export function buildWorld(scene, textures, models) {
   const isClearForProp = (x, z) => {
     if (getPathFactor(x, z) > 0.12) return false;
     if (Math.hypot(x - WORLD_LOCATIONS.hermitHut.x, z - WORLD_LOCATIONS.hermitHut.z) < 13.5) return false;
+    if (Math.hypot(x - WORLD_LOCATIONS.outpost.x, z - WORLD_LOCATIONS.outpost.z) < 14.5) return false;
+    if (Math.hypot(x - WORLD_LOCATIONS.oldPogost.x, z - WORLD_LOCATIONS.oldPogost.z) < 15.5) return false;
     if (Math.hypot(x - WORLD_LOCATIONS.ancientShrine.x, z - WORLD_LOCATIONS.ancientShrine.z) < 11.5) return false;
     if (Math.hypot(x - WORLD_LOCATIONS.bossArena.x, z - WORLD_LOCATIONS.bossArena.z) < 22) return false;
     return true;
@@ -696,5 +703,53 @@ export function buildWorld(scene, textures, models) {
   mushInst.instanceMatrix.needsUpdate = true;
   scene.add(mushInst);
 
-  return { animatedProps, riftLight };
+  // 13. NEW ZONE 1: FORGOTTEN OUTPOST & BLACKSMITH FORGE (West)
+  const ox = WORLD_LOCATIONS.outpost.x;
+  const oz = WORLD_LOCATIONS.outpost.z;
+  const oy = getTerrainHeight(ox, oz);
+  addProp('smith_table', ox - 3.2, oz - 2.2, 0.35, 1.35);
+  addProp('banner_blue', ox - 6.5, oz + 2.5, 0.8, 1.4);
+  addProp('banner_blue', ox + 5.5, oz - 4.2, -0.8, 1.4);
+  addProp('barrel', ox - 5.2, oz - 1.5, 0.5, 1.15);
+  addProp('torch_lit', ox - 2.2, oz - 3.8, 0.2, 1.3);
+  addProp('torch_lit', ox + 3.4, oz + 2.8, -0.4, 1.3);
+  const forgeLight = new THREE.PointLight(0xff8c2b, 6.5, 22);
+  forgeLight.position.set(ox - 2.5, oy + 3.2, oz - 2.0);
+  scene.add(forgeLight);
+
+  // 14. NEW ZONE 2: OLD POGOST / ANCIENT RUINS (North-West, guarded by Elite Knight!)
+  const px0 = WORLD_LOCATIONS.oldPogost.x;
+  const pz0 = WORLD_LOCATIONS.oldPogost.z;
+  const py0 = getTerrainHeight(px0, pz0);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    addProp(i % 2 === 0 ? 'ruin_arch' : 'shrine_pillar', px0 + Math.cos(a) * 10.5, pz0 + Math.sin(a) * 10.5, a + Math.PI / 2, 1.25);
+  }
+  const pogostLight = new THREE.PointLight(0x9b4dff, 6.0, 26);
+  pogostLight.position.set(px0, py0 + 4.0, pz0);
+  scene.add(pogostLight);
+
+  // 15. INTERACTIVE LOOT CHESTS (Press E to open for Gold, Potions & Rare Gear!)
+  const chestConfigs = [
+    { id: 'chest_outpost', x: ox + 5.2, z: oz + 3.4, gold: 45, potions: 2, item: null, label: 'Сундук Острога' },
+    { id: 'chest_shrine', x: WORLD_LOCATIONS.ancientShrine.x + 3.8, z: WORLD_LOCATIONS.ancientShrine.z + 3.5, gold: 55, potions: 2, item: 'perun_seal', label: 'Сундук Капища' },
+    { id: 'chest_pogost', x: px0 - 3.5, z: pz0 - 4.2, gold: 85, potions: 3, item: 'guard_mantle', label: 'Сундук Старого Погоста' }
+  ];
+  const chests = [];
+  chestConfigs.forEach((cfg) => {
+    const mesh = cloneModelScene(models.chest_gold);
+    if (!mesh) return;
+    const cy = getTerrainHeight(cfg.x, cfg.z);
+    mesh.position.set(cfg.x, cy - 0.04, cfg.z);
+    mesh.scale.setScalar(1.2);
+    scene.add(mesh);
+
+    const glow = new THREE.PointLight(0xffd24d, 3.2, 9);
+    glow.position.set(cfg.x, cy + 1.4, cfg.z);
+    scene.add(glow);
+
+    chests.push({ ...cfg, pos: new THREE.Vector3(cfg.x, cy, cfg.z), mesh, glow, opened: false });
+  });
+
+  return { animatedProps, riftLight, chests };
 }
