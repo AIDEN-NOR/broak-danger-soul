@@ -1,5 +1,5 @@
 // Stable ids are used in saves. Each prop is [model, dx, dz, yaw, scale].
-export const WORLD_RADIUS = 768;
+export const WORLD_RADIUS = 1180;
 export const TILE_SIZE = 96;
 export const FRONTIER = [
   { id: 'cedar', name: 'Кедровый дозор', x: 254, z: 62, gold: 80,

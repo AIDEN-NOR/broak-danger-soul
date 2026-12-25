@@ -1,0 +1,327 @@
+import * as THREE from 'three';
+import { CONTINENTS, SKY_GOD_QUESTS } from '../data/continents.js';
+
+// Builds:
+// 1. Shimmering Animated 3D Ocean separating the 4 Continents
+// 2. Continent II: Great Ice Kingdom Castle (Severograd)
+// 3. Continent III: Great Golden Empire Castle (Solntsegrad)
+// 4. Continent IV: Devil's Obsidian Citadel & Gate of 3 Hard Moral Trials
+// 5. Floating Sky Islands (Kingdom of God, y = +85) with Light Bridges, 3 Altars & Throne of God
+// 6. 3D Animated Airships at all 5 Docks + 1 Cinematic Flying Airship
+
+export function createAirshipMesh(accentColor = 0xffd24d) {
+  const ship = new THREE.Group();
+  const hullMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.78 });
+  const balloonMat = new THREE.MeshStandardMaterial({ color: 0xe6dcc8, roughness: 0.65 });
+  const stripeMat = new THREE.MeshStandardMaterial({ color: accentColor, emissive: accentColor, emissiveIntensity: 0.35, roughness: 0.4 });
+  const metalMat = new THREE.MeshStandardMaterial({ color: 0x3b3d4a, metalness: 0.6, roughness: 0.35 });
+
+  // Huge dirigible envelope (balloon)
+  const balloon = new THREE.Mesh(new THREE.CapsuleGeometry(3.8, 10.5, 10, 20), balloonMat);
+  balloon.rotation.x = Math.PI / 2;
+  balloon.position.y = 8.8;
+  ship.add(balloon);
+
+  // Decorative Kingdom bands around balloon
+  for (const bz of [-3.5, 0, 3.5]) {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(3.85, 0.22, 8, 24), stripeMat);
+    band.position.set(0, 8.8, bz);
+    ship.add(band);
+  }
+
+  // Tail fins
+  for (const sy of [-1, 1]) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.2, 3.5), stripeMat);
+    fin.position.set(0, 8.8 + sy * 2.4, -7.2);
+    ship.add(fin);
+  }
+  for (const sx of [-1, 1]) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.18, 3.5), stripeMat);
+    fin.position.set(sx * 2.4, 8.8, -7.2);
+    ship.add(fin);
+  }
+
+  // Wooden Gondola Hull
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(3.6, 2.2, 9.2), hullMat);
+  hull.position.y = 2.4;
+  ship.add(hull);
+  const prow = new THREE.Mesh(new THREE.ConeGeometry(2.1, 3.2, 4), hullMat);
+  prow.rotation.x = Math.PI / 2;
+  prow.rotation.y = Math.PI / 4;
+  prow.position.set(0, 2.4, 6.2);
+  ship.add(prow);
+
+  // Suspension ropes
+  for (const sx of [-1.5, 1.5]) {
+    for (const sz of [-3.2, 3.2]) {
+      const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 5.2, 6), metalMat);
+      rope.position.set(sx, 5.4, sz);
+      ship.add(rope);
+    }
+  }
+
+  // Spinning Rear Propeller
+  const propGroup = new THREE.Group();
+  propGroup.position.set(0, 2.4, -5.0);
+  const blade1 = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.35, 0.12), metalMat);
+  const blade2 = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.8, 0.12), metalMat);
+  propGroup.add(blade1, blade2);
+  ship.add(propGroup);
+
+  // Warm lantern glow
+  const glow = new THREE.PointLight(accentColor, 4.0, 24);
+  glow.position.set(0, 3.8, 5.5);
+  ship.add(glow);
+
+  return { group: ship, propGroup };
+}
+
+export function buildContinentsAndOcean(scene, textures, addProp, getTerrainHeight, animatedProps) {
+  // 1. ANIMATED SHIMMERING 3D OCEAN PLANE (y = -1.9)
+  const oceanUniforms = { uTime: { value: 0 } };
+  const oceanGeo = new THREE.PlaneGeometry(3200, 3200, 64, 64);
+  oceanGeo.rotateX(-Math.PI / 2);
+  const oceanMat = new THREE.ShaderMaterial({
+    transparent: true,
+    uniforms: oceanUniforms,
+    vertexShader: `
+      uniform float uTime;
+      varying vec3 vWorld;
+      void main() {
+        vec3 p = position;
+        p.y += sin(p.x * 0.025 + uTime * 1.4) * 0.45 + cos(p.z * 0.028 + uTime * 1.1) * 0.45;
+        vec4 wp = modelMatrix * vec4(p, 1.0);
+        vWorld = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      varying vec3 vWorld;
+      void main() {
+        float wave = sin(vWorld.x * 0.08 + uTime * 1.8) * cos(vWorld.z * 0.08 - uTime * 1.3);
+        vec3 deep = vec3(0.05, 0.18, 0.32);
+        vec3 shallow = vec3(0.11, 0.42, 0.56);
+        vec3 col = mix(deep, shallow, clamp(wave * 0.35 + 0.45, 0.0, 1.0));
+        float sparkle = pow(max(0.0, sin(vWorld.x * 0.16 + uTime * 2.4) * cos(vWorld.z * 0.14 + uTime * 2.0)), 8.0);
+        col += vec3(0.75, 0.9, 1.0) * sparkle * 0.32;
+        gl_FragColor = vec4(col, 0.92);
+      }
+    `
+  });
+  const ocean = new THREE.Mesh(oceanGeo, oceanMat);
+  ocean.position.y = -1.9;
+  scene.add(ocean);
+  animatedProps.push((t) => { oceanUniforms.uTime.value = t; });
+
+  // Helper to build a grand walled Kingdom Castle City on Continent II / III
+  const buildKingdomCastle = (cx, cz, bannerKey, lightColor, plazaColor) => {
+    const cy = getTerrainHeight(cx, cz);
+    const plaza = new THREE.Mesh(
+      new THREE.CircleGeometry(56, 48),
+      new THREE.MeshStandardMaterial({ map: textures.stone, color: plazaColor, roughness: 0.85 })
+    );
+    plaza.rotation.x = -Math.PI / 2;
+    plaza.position.set(cx, cy + 0.08, cz);
+    plaza.receiveShadow = true;
+    scene.add(plaza);
+
+    const wallR = 52;
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      if (Math.cos(a) > 0.86 || Math.cos(a) < -0.86) continue; // open East/West gates
+      const wx = cx + Math.cos(a) * wallR;
+      const wz = cz + Math.sin(a) * wallR;
+      addProp(i % 2 === 0 ? 'city_tower' : 'ruin_arch', wx, wz, a + Math.PI / 2, i % 2 === 0 ? 5.6 : 2.15);
+    }
+    // Grand Palace Keep
+    addProp('castle_keep', cx, cz - 26, 0, 8.4);
+    addProp(bannerKey, cx - 10, cz - 14, 0, 2.0);
+    addProp(bannerKey, cx + 10, cz - 14, 0, 2.0);
+    // Streets: Tavern, Market & Houses
+    addProp('city_tavern', cx - 26, cz + 12, Math.PI / 2, 5.8);
+    addProp('city_market', cx + 26, cz + 12, -Math.PI / 2, 5.8);
+    addProp('city_house_a', cx - 28, cz - 8, Math.PI / 2, 5.4);
+    addProp('city_house_b', cx + 28, cz - 8, -Math.PI / 2, 5.4);
+    addProp('city_house_a', cx - 18, cz + 28, 0, 5.2);
+    addProp('city_house_b', cx + 18, cz + 28, 0, 5.2);
+    addProp('castle_church', cx + 26, cz - 24, -Math.PI / 2, 6.2);
+
+    const l = new THREE.PointLight(lightColor, 8.0, 75);
+    l.position.set(cx, cy + 16, cz);
+    scene.add(l);
+  };
+
+  // 2. CONTINENT II: GREAT ICE KINGDOM CASTLE (SEVEROGRAD)
+  buildKingdomCastle(CONTINENTS.ice.castle.x, CONTINENTS.ice.castle.z, 'banner_blue', 0x7ce8ff, 0x99d6ff);
+
+  // 3. CONTINENT III: GREAT GOLDEN EMPIRE CASTLE (SOLNTSEGRAD)
+  buildKingdomCastle(CONTINENTS.gold.castle.x, CONTINENTS.gold.castle.z, 'banner_red', 0xffd24d, 0xf2d28b);
+
+  // 4. CONTINENT IV: DEVIL'S OBSIDIAN CITADEL & GATE OF 3 HARD MORAL TRIALS
+  const dc = CONTINENTS.devil.castle;
+  const dcy = getTerrainHeight(dc.x, dc.z);
+  const devilPlaza = new THREE.Mesh(
+    new THREE.CircleGeometry(48, 40),
+    new THREE.MeshStandardMaterial({ map: textures.ash, color: 0x33121b, roughness: 0.9 })
+  );
+  devilPlaza.rotation.x = -Math.PI / 2;
+  devilPlaza.position.set(dc.x, dcy + 0.08, dc.z);
+  scene.add(devilPlaza);
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    if (Math.sin(a) > 0.8 || Math.sin(a) < -0.8) continue;
+    addProp(i % 2 === 0 ? 'city_tower' : 'shrine_pillar', dc.x + Math.cos(a) * 44, dc.z + Math.sin(a) * 44, a, i % 2 === 0 ? 5.5 : 2.3);
+  }
+  // Altar of the 3 Hard Moral Trials right in front of Devil's Dungeon!
+  const devilAltarPos = new THREE.Vector3(dc.x, dcy, dc.z - 22);
+  const devilAltarRing = new THREE.Mesh(
+    new THREE.TorusGeometry(3.4, 0.25, 10, 32),
+    new THREE.MeshBasicMaterial({ color: 0xff2244 })
+  );
+  devilAltarRing.rotation.x = Math.PI / 2;
+  devilAltarRing.position.set(devilAltarPos.x, dcy + 0.5, devilAltarPos.z);
+  scene.add(devilAltarRing);
+  const devilGateLight = new THREE.PointLight(0xff2244, 8.5, 45);
+  devilGateLight.position.set(devilAltarPos.x, dcy + 6, devilAltarPos.z);
+  scene.add(devilGateLight);
+  animatedProps.push((t) => { devilAltarRing.rotation.z = t * 1.1; });
+
+  // 5. FLOATING SKY ISLANDS (KINGDOM OF GOD, y = +85!)
+  const skyC = CONTINENTS.sky;
+  const skyY = skyC.baseY;
+  const marbleMat = new THREE.MeshStandardMaterial({ color: 0xf7f2e4, roughness: 0.45, metalness: 0.15 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd75e, emissive: 0xd99b1e, emissiveIntensity: 0.45, roughness: 0.3, metalness: 0.65 });
+  const bridgeMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.72 });
+
+  const makeFloatingIsland = (x, z, r) => {
+    const g = new THREE.Group();
+    g.position.set(x, skyY, z);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.85, 2.2, 24), marbleMat);
+    top.position.y = -1.1;
+    top.receiveShadow = true;
+    const under = new THREE.Mesh(new THREE.ConeGeometry(r * 0.82, r * 0.65, 12), new THREE.MeshStandardMaterial({ color: 0xc2b8a3, roughness: 0.9 }));
+    under.rotation.x = Math.PI;
+    under.position.y = -2.2 - r * 0.32;
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.35, 8, 32), goldMat);
+    rim.rotation.x = Math.PI / 2;
+    g.add(top, under, rim);
+    scene.add(g);
+  };
+
+  // Main Heavenly Sanctuary Island + Dock Island + 3 Quest Altar Islands
+  makeFloatingIsland(skyC.cx, skyC.cz, 42);
+  makeFloatingIsland(skyC.dock.x, skyC.dock.z, 20);
+  makeFloatingIsland(-58, 715, 18);
+  makeFloatingIsland(58, 715, 18);
+  makeFloatingIsland(0, 785, 18);
+
+  // Glowing Golden Light Bridges connecting Sky Islands
+  const addBridge = (x, z, w, l) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, 0.45, l), bridgeMat);
+    b.position.set(x, skyY - 0.15, z);
+    scene.add(b);
+  };
+  addBridge(0, 662, 7.5, 42);    // Dock -> Main Island
+  addBridge(-42, 715, 28, 6.5);  // Main -> West Altar
+  addBridge(42, 715, 28, 6.5);   // Main -> East Altar
+  addBridge(0, 760, 6.5, 28);    // Main -> North Spring
+
+  // Throne of God (Престол Всевышнего) at center of Sky Islands!
+  const godThronePos = new THREE.Vector3(skyC.cx, skyY, skyC.cz);
+  const throneBase = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 8.2, 1.8, 16), goldMat);
+  throneBase.position.set(skyC.cx, skyY + 0.9, skyC.cz);
+  scene.add(throneBase);
+  const godHalo = new THREE.Mesh(
+    new THREE.TorusGeometry(5.5, 0.35, 12, 36),
+    new THREE.MeshBasicMaterial({ color: 0xfff4ad })
+  );
+  godHalo.position.set(skyC.cx, skyY + 9.5, skyC.cz);
+  scene.add(godHalo);
+  const godBeam = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.2, 5.2, 42, 16, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xffe885, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
+  );
+  godBeam.position.set(skyC.cx, skyY + 21, skyC.cz);
+  scene.add(godBeam);
+  const godLight = new THREE.PointLight(0xfff1a8, 10.0, 95);
+  godLight.position.set(skyC.cx, skyY + 14, skyC.cz);
+  scene.add(godLight);
+  animatedProps.push((t) => {
+    godHalo.rotation.y = t * 0.7;
+    godHalo.position.y = skyY + 9.5 + Math.sin(t * 1.8) * 0.5;
+  });
+
+  // 3 Interactive Sky Quest Altars
+  const skyAltars = SKY_GOD_QUESTS.slice(0, 3).map((q) => {
+    const pos = new THREE.Vector3(q.target.x, skyY, q.target.z);
+    const orb = new THREE.Mesh(
+      new THREE.OctahedronGeometry(1.5, 1),
+      new THREE.MeshBasicMaterial({ color: 0x7ce8ff })
+    );
+    orb.position.set(pos.x, skyY + 2.8, pos.z);
+    scene.add(orb);
+    const aLight = new THREE.PointLight(0x7ce8ff, 5.0, 22);
+    aLight.position.set(pos.x, skyY + 3.2, pos.z);
+    scene.add(aLight);
+    animatedProps.push((t) => {
+      orb.rotation.y = t * 1.6;
+      orb.position.y = skyY + 2.8 + Math.sin(t * 2.5 + q.index) * 0.35;
+    });
+    return { ...q, pos, orb, aLight, completed: false };
+  });
+
+  // 6. 5 AIRSHIP DOCKS + ANIMATED 3D AIRSHIPS!
+  const airshipDocks = [];
+  Object.values(CONTINENTS).forEach((c) => {
+    const dx = c.dock.x;
+    const dz = c.dock.z;
+    const dy = c.isSky ? c.baseY : getTerrainHeight(dx, dz);
+
+    // Wooden Pier / Boarding Platform
+    const pier = new THREE.Mesh(
+      new THREE.BoxGeometry(12, 1.0, 12),
+      new THREE.MeshStandardMaterial({ color: 0x6b4728, roughness: 0.85 })
+    );
+    pier.position.set(dx, dy + 0.4, dz);
+    scene.add(pier);
+
+    // Glowing Boarding Beacon
+    const beacon = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.35, 0.35, 5.5, 8),
+      new THREE.MeshBasicMaterial({ color: c.color })
+    );
+    beacon.position.set(dx + 4.8, dy + 3.0, dz + 4.8);
+    scene.add(beacon);
+
+    // Hovering 3D Airship right beside the dock!
+    const ship = createAirshipMesh(new THREE.Color(c.color).getHex());
+    ship.group.position.set(dx - 11, dy + 4.5, dz);
+    scene.add(ship.group);
+    animatedProps.push((t) => {
+      ship.group.position.y = dy + 4.5 + Math.sin(t * 1.4 + dx) * 0.85;
+      ship.propGroup.rotation.z = t * 7.5;
+    });
+
+    airshipDocks.push({
+      continentId: c.id,
+      name: c.dock.name,
+      continentName: c.name,
+      isSky: !!c.isSky,
+      pos: new THREE.Vector3(dx, dy, dz)
+    });
+  });
+
+  // Cinematic Flying Airship (visible during live continent-to-continent flight!)
+  const flyingAirship = createAirshipMesh(0xffd740);
+  flyingAirship.group.visible = false;
+  scene.add(flyingAirship.group);
+
+  return {
+    airshipDocks,
+    flyingAirship,
+    devilAltarPos,
+    godThronePos,
+    skyAltars
+  };
+}

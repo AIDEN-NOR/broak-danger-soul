@@ -1,6 +1,7 @@
 import { Spells } from './spells.js';
 import { WORLD_RADIUS, FRONTIER } from '../data/frontier.js';
 import { DUNGEONS } from '../data/dungeons.js';
+import { CONTINENTS, TALENT_TREE, DEVIL_TRIALS, SKY_GOD_QUESTS } from '../data/continents.js';
 import { buildDungeonInstance } from '../world/dungeonBuilder.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -49,8 +50,11 @@ class BroakDangerSoulGame {
     // Start looking FORWARD (-Z) from behind the hero's back toward the Hermit & open world!
     this.camYaw = 0;
     this.camPitch = 0.34;
+    this.targetCamYaw = 0;
+    this.targetCamPitch = 0.34;
     this.camDistance = 10.5;
     this.shakeTimer = 0;
+    this.airshipFlight = null;
 
     this.player = {
       pos: new THREE.Vector3(0, getTerrainHeight(0, 42), 42),
@@ -69,6 +73,9 @@ class BroakDangerSoulGame {
       potionCooldown: 0,
       moralPath: null,
       pagesCount: 0, // 0..50 Bible Pages -> Unlocks Dark Entity [8] at 50!
+      talentPoints: 1, // +1 per level-up, Devil Trials & God Quests!
+      talents: {},
+      trialBuffs: { damage: 0, maxHp: 0, defense: 0, crit: 0, lifesteal: 0, bossDamageMult: 0, hpPenaltyPct: 0 },
       unlockedStones: [], // 'fire', 'lightning', 'water', 'air'
       activeStone: null,
       stoneCooldown: 0,
@@ -107,7 +114,12 @@ class BroakDangerSoulGame {
       kingRewardClaimed: false,
       hermitPageClaimed: false,
       clearedDungeons: [],
-      dungeonMinibosses: []
+      dungeonMinibosses: [],
+      devilTrialsDone: 0,
+      devilDefeated: false,
+      skyQuestStep: 0,
+      skyEchoKilled: false,
+      soulRestored: false
     };
 
     this.activeDungeon = null;
@@ -137,12 +149,36 @@ class BroakDangerSoulGame {
     ].filter(Boolean);
 
     const isDarkEntity = this.player.darkEntityTimer > 0;
-    let bonusDamage = Math.floor(this.player.pagesCount * 1.2);
-    let bonusHp = this.player.pagesCount * 3;
-    let crit = 0.18;
-    let defense = this.player.moralPath === 'light' ? 0.30 : 0.0;
-    let lifesteal = isDarkEntity ? 0.25 : 0;
+    const tb = this.player.trialBuffs || {};
+    let bonusDamage = Math.floor(this.player.pagesCount * 1.2) + (tb.damage || 0);
+    let bonusHp = this.player.pagesCount * 3 + (tb.maxHp || 0);
+    let crit = 0.18 + (tb.crit || 0);
+    let defense = (this.player.moralPath === 'light' ? 0.30 : 0.0) + (tb.defense || 0);
+    let lifesteal = (isDarkEntity ? 0.25 : 0) + (tb.lifesteal || 0);
     let speed = isDarkEntity ? 12.2 : 9.2;
+    let cdr = 0;
+    let healMult = 1.0;
+    let bossDamageMult = 1.0 + (tb.bossDamageMult || 0);
+    let xpGoldMult = 1.0;
+    let darkBonusSec = 0;
+
+    // Apply all unlocked Talent Tree ranks!
+    for (const tal of TALENT_TREE) {
+      const r = (this.player.talents && this.player.talents[tal.id]) || 0;
+      if (r <= 0) continue;
+      const eff = tal.effect(r);
+      if (eff.maxHp) bonusHp += eff.maxHp;
+      if (eff.defense) defense += eff.defense;
+      if (eff.damage) bonusDamage += eff.damage;
+      if (eff.crit) crit += eff.crit;
+      if (eff.lifesteal) lifesteal += eff.lifesteal;
+      if (eff.speed) speed += eff.speed;
+      if (eff.cdr) cdr += eff.cdr;
+      if (eff.healMult) healMult += eff.healMult;
+      if (eff.bossDamageMult) bossDamageMult += eff.bossDamageMult;
+      if (eff.xpGoldMult) xpGoldMult += eff.xpGoldMult;
+      if (eff.darkBonusSec) darkBonusSec += eff.darkBonusSec;
+    }
 
     eq.forEach((item) => {
       if (!item.stats) return;
@@ -154,7 +190,8 @@ class BroakDangerSoulGame {
       speed += item.stats.speed || 0;
     });
 
-    const maxHp = this.player.baseMaxHp + (this.player.level - 1) * 32 + bonusHp;
+    const rawMaxHp = this.player.baseMaxHp + (this.player.level - 1) * 32 + bonusHp;
+    const maxHp = Math.max(80, Math.round(rawMaxHp * (1 - (tb.hpPenaltyPct || 0))));
     this.player.maxHp = maxHp;
     if (this.player.hp > maxHp) this.player.hp = maxHp;
 
@@ -162,10 +199,15 @@ class BroakDangerSoulGame {
       bonusDamage,
       damageMult: isDarkEntity ? 1.8 : 1.0,
       maxHp,
-      crit: Math.min(0.8, crit + (isDarkEntity ? 0.2 : 0)),
-      defense: Math.min(0.7, defense),
+      crit: Math.min(0.85, crit + (isDarkEntity ? 0.2 : 0)),
+      defense: Math.min(0.75, defense),
       lifesteal,
-      speed: speed + (this.player.wingsTimer > 0 ? 3.0 : 0)
+      speed: speed + (this.player.wingsTimer > 0 ? 3.0 : 0),
+      cdr: Math.min(0.45, cdr),
+      healMult,
+      bossDamageMult,
+      xpGoldMult,
+      darkBonusSec
     };
   }
 
@@ -228,6 +270,9 @@ class BroakDangerSoulGame {
         potions: this.player.potions,
         moralPath: this.player.moralPath,
         pagesCount: this.player.pagesCount,
+        talentPoints: this.player.talentPoints,
+        talents: this.player.talents,
+        trialBuffs: this.player.trialBuffs,
         openedChests: this.world.chests.filter(c => c.opened).map(c => c.id),
         collectedPageIds: Array.from(this.collectedPageIds),
         unlockedStones: this.player.unlockedStones,
@@ -252,6 +297,9 @@ class BroakDangerSoulGame {
       this.player.gold = d.gold ?? 30;
       this.player.potions = d.potions ?? 3;
       this.player.moralPath = d.moralPath || null;
+      this.player.talentPoints = d.talentPoints ?? 1;
+      this.player.talents = d.talents || {};
+      this.player.trialBuffs = { damage: 0, maxHp: 0, defense: 0, crit: 0, lifesteal: 0, bossDamageMult: 0, hpPenaltyPct: 0, ...(d.trialBuffs || {}) };
       this.player.unlockedStones = d.unlockedStones || [];
       this.player.inventory = d.inventory || ['temple_staff', 'birch_amulet', 'novice_robe'];
       this.player.equipped = d.equipped || { weapon: 'temple_staff', stigma: 'birch_amulet', relic: 'novice_robe' };
@@ -540,10 +588,13 @@ class BroakDangerSoulGame {
       }
       if (code === 'KeyI') return this.toggleInventory();
       if (code === 'KeyM') return this.toggleWorldMap();
+      if (code === 'KeyT') return this.toggleTalents();
       if (code === 'Escape' && this.modalOpen) {
         this.ui.inventoryModal.classList.add('hidden');
         this.ui.mapModal.classList.add('hidden');
         this.ui.shopModal.classList.add('hidden');
+        document.getElementById('talent-modal')?.classList.add('hidden');
+        document.getElementById('airship-modal')?.classList.add('hidden');
         this.modalOpen = false;
         return;
       }
@@ -554,7 +605,7 @@ class BroakDangerSoulGame {
       else if (code === 'KeyF') this.usePotion();
       else if (code === 'KeyR') this.useDivineStoneSkill();
       else if (code === 'KeyV') {
-        this.camYaw += Math.PI;
+        this.targetCamYaw += Math.PI;
         this.showBanner('🔄 Разворот камеры на 180°');
       } else if (code === 'KeyC') {
         if (document.pointerLockElement === this.renderer.domElement) {
@@ -604,21 +655,33 @@ class BroakDangerSoulGame {
     window.addEventListener('mousemove', (e) => {
       if (!this.started || this.modalOpen) return;
       if (document.pointerLockElement === dom) {
-        this.camYaw -= e.movementX * 0.0045;
-        this.camPitch = Math.max(0.10, Math.min(1.15, this.camPitch + e.movementY * 0.004));
+        this.targetCamYaw -= e.movementX * 0.0048;
+        this.targetCamPitch = Math.max(0.10, Math.min(1.18, this.targetCamPitch + e.movementY * 0.004));
         return;
       }
       if (!this.isOrbiting) return;
       const dx = e.clientX - this.lastMouse.x, dy = e.clientY - this.lastMouse.y;
       this.dragDist += Math.hypot(dx, dy);
       this.lastMouse = { x: e.clientX, y: e.clientY };
-      this.camYaw -= dx * 0.0075;
-      this.camPitch = Math.max(0.10, Math.min(1.15, this.camPitch + dy * 0.006));
+      this.targetCamYaw -= dx * 0.008;
+      this.targetCamPitch = Math.max(0.10, Math.min(1.18, this.targetCamPitch + dy * 0.006));
     });
+    // Two-finger trackpad horizontal swipe smoothly rotates camera 360°; vertical scroll zooms!
     dom.addEventListener('wheel', (e) => {
       if (!this.started || this.modalOpen) return;
-      this.camDistance = Math.max(5.5, Math.min(22, this.camDistance + e.deltaY * 0.01));
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 0.65 && Math.abs(e.deltaX) > 1) {
+        this.targetCamYaw -= e.deltaX * 0.006;
+      } else {
+        this.camDistance = Math.max(5.5, Math.min(24, this.camDistance + e.deltaY * 0.01));
+      }
     }, { passive: true });
+
+    document.getElementById('btn-open-talents')?.addEventListener('click', () => this.toggleTalents());
+    document.getElementById('btn-close-talents')?.addEventListener('click', () => this.toggleTalents(false));
+    document.getElementById('btn-close-airship')?.addEventListener('click', () => {
+      document.getElementById('airship-modal')?.classList.add('hidden');
+      this.modalOpen = false;
+    });
   }
 
   // ===== DIVINE STAFF STONES (Lightning, Fire, Water, Air) =====
@@ -841,7 +904,35 @@ class BroakDangerSoulGame {
       ctx.fillText(title, Math.min(s-ctx.measureText(title).width-3, Math.max(3,pt.x-14)), pt.y-7);
     });
 
-    // 8 Epic Dungeons on World Map
+    // Draw 4 Continents + Sky Islands on World Map
+    Object.values(CONTINENTS).forEach((c) => {
+      const pt = toW(c.cx, c.cz);
+      ctx.save();
+      ctx.fillStyle = c.color + '22';
+      ctx.strokeStyle = c.color + 'aa';
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, Math.max(8, c.radius * scale), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    });
+
+    // 8+ Epic Dungeons on World Map
+    // Airship Docks in World Map list
+    (this.world.airshipDocks || []).forEach((dock) => {
+      if (dock.isSky && !this.progress.devilDefeated) return;
+      const div = document.createElement('div');
+      div.className = 'item-card rarity-rare';
+      div.innerHTML = `<div class="item-icon">🎈</div><div class="item-info"><div class="item-name">${dock.name}</div><div class="item-meta">Пристань Дирижаблей (${dock.continentName})</div></div>`;
+      div.addEventListener('click', () => {
+        if (this.activeDungeon) this.exitDungeon(true);
+        this.destination = null;
+        this.spells.clear();
+        this.player.pos.set(dock.pos.x, dock.pos.y + 0.5, dock.pos.z + 5);
+        this.hero.root.position.copy(this.player.pos);
+        this.toggleWorldMap(false);
+        sound.playHeal();
+        this.showBanner(`🎈 ${dock.name} — нажми [E], чтобы улететь на Дирижабле!`);
+      });
+      this.ui.fastTravelList.appendChild(div);
+    });
     DUNGEONS.forEach((d) => {
       const pt = toW(d.portal.x, d.portal.z);
       const cleared = (this.progress.clearedDungeons || []).includes(d.id);
@@ -869,6 +960,24 @@ class BroakDangerSoulGame {
       });
       this.ui.fastTravelList.appendChild(leaveDiv);
     }
+    // Airship Docks in World Map list
+    (this.world.airshipDocks || []).forEach((dock) => {
+      if (dock.isSky && !this.progress.devilDefeated) return;
+      const div = document.createElement('div');
+      div.className = 'item-card rarity-rare';
+      div.innerHTML = `<div class="item-icon">🎈</div><div class="item-info"><div class="item-name">${dock.name}</div><div class="item-meta">Пристань Дирижаблей (${dock.continentName})</div></div>`;
+      div.addEventListener('click', () => {
+        if (this.activeDungeon) this.exitDungeon(true);
+        this.destination = null;
+        this.spells.clear();
+        this.player.pos.set(dock.pos.x, dock.pos.y + 0.5, dock.pos.z + 5);
+        this.hero.root.position.copy(this.player.pos);
+        this.toggleWorldMap(false);
+        sound.playHeal();
+        this.showBanner(`🎈 ${dock.name} — нажми [E], чтобы улететь на Дирижабле!`);
+      });
+      this.ui.fastTravelList.appendChild(div);
+    });
     DUNGEONS.forEach((d) => {
       const cleared = (this.progress.clearedDungeons || []).includes(d.id);
       const div = document.createElement('div');
@@ -1086,7 +1195,33 @@ class BroakDangerSoulGame {
     }
     for (const dp of this.world.dungeonPortals || []) {
       if (this.player.pos.distanceTo(dp.pos) < 7.0) {
+        if (dp.requiresDevilTrials && (this.progress.devilTrialsDone || 0) < DEVIL_TRIALS.length) {
+          return this.openDevilTrial(this.progress.devilTrialsDone || 0);
+        }
         return this.enterDungeon(dp);
+      }
+    }
+    // Airship Docks (Continent-to-Continent & Sky Islands Flight!)
+    for (const dock of this.world.airshipDocks || []) {
+      if (this.player.pos.distanceTo(dock.pos) < 9.5) {
+        return this.openAirshipModal(dock.continentId);
+      }
+    }
+    // Devil's Gate Altar of 3 Hard Moral Trials
+    if (this.world.devilAltarPos && this.player.pos.distanceTo(this.world.devilAltarPos) < 8.5) {
+      if ((this.progress.devilTrialsDone || 0) < DEVIL_TRIALS.length) {
+        return this.openDevilTrial(this.progress.devilTrialsDone || 0);
+      }
+      this.showBanner('😈 Все 3 тяжёлых выбора сделаны! Входи в Чертоги Дьявола позади алтаря!');
+      return;
+    }
+    // Floating Sky Islands: Throne of God & 3 Sacred Altars!
+    if (this.world.godThronePos && this.player.pos.distanceTo(this.world.godThronePos) < 11.0) {
+      return this.interactGodThrone();
+    }
+    for (const alt of this.world.skyAltars || []) {
+      if (this.player.pos.distanceTo(alt.pos) < 7.0) {
+        return this.interactSkyAltar(alt);
       }
     }
     if (this.player.pos.distanceTo(this.king.root.position) < 7.0) {
@@ -1435,6 +1570,15 @@ class BroakDangerSoulGame {
       if (this.storyIndex < 7) this.storyIndex = 7;
       this.showBanner('🌪️ Проклятый Витязь повержен! Вы обрели Камень Воздуха! Путь в Северную Цитадель открыт!');
     }
+    if (enemy.isSkyEcho && !this.progress.skyEchoKilled) {
+      this.progress.skyEchoKilled = true;
+      this.progress.skyQuestStep = 5;
+      this.player.talentPoints = (this.player.talentPoints || 0) + 2;
+      sound.playQuestComplete();
+      this.showBanner('🕊️ Страж Небесного Суда повержен! +2 Таланта · Вернись к Престолу Всевышнего!');
+      this.saveGame();
+      return;
+    }
     if (enemy.isPriestBoss && !this.progress.priestDefeated) {
       this.progress.priestDefeated = true;
       this.clearTelegraphs();
@@ -1731,8 +1875,15 @@ class BroakDangerSoulGame {
       sound.playQuestComplete();
       if (!this.progress.clearedDungeons.includes(d.id)) {
         this.progress.clearedDungeons.push(d.id);
-        this.awardBiblePages(4, d.boss.name);
-        this.showBanner(`🏆 ПОБЕДА В ДАНЖЕ «${d.shortName}»! +4 листа Библии! Портал Выхода открыт в глубине зала!`);
+        const pagesAward = d.isDevilDungeon ? 1 : 3;
+        this.awardBiblePages(pagesAward, d.boss.name);
+        if (d.isDevilDungeon) {
+          this.progress.devilDefeated = true;
+          this.player.talentPoints = (this.player.talentPoints || 0) + 3;
+          this.showBanner('😈🔥 ТЫ ПОВЕРГ САМОГО ДЬЯВОЛА! +3 Очка Таланта · ОТКРЫТ ПЕРЕЛЁТ НА ДИРИЖАБЛЕ НА НЕБЕСНЫЕ ОСТРОВА К БОГУ!');
+        } else {
+          this.showBanner(`🏆 ПОБЕДА В ДАНЖЕ «${d.shortName}»! +${pagesAward} листа Библии! Портал Выхода открыт!`);
+        }
       } else {
         this.showBanner(`🏆 ${d.boss.name} вновь повержен! Портал Выхода открыт!`);
       }
@@ -1761,19 +1912,313 @@ class BroakDangerSoulGame {
   }
 
   gainXp(amount) {
-    this.player.xp += amount;
+    const stats = this.getHeroStats();
+    this.player.xp += Math.round(amount * (stats.xpGoldMult || 1));
     while (this.player.xp >= this.player.xpToNext) {
       this.player.xp -= this.player.xpToNext;
       this.player.level += 1;
+      this.player.talentPoints = (this.player.talentPoints || 0) + 1;
       this.player.xpToNext = Math.round(this.player.xpToNext * 1.4);
       this.getHeroStats();
       this.player.hp = this.player.maxHp;
       sound.playQuestComplete();
       this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xffe484, 36);
       const unlocked = SKILLS.filter((s) => s.unlockLevel === this.player.level);
-      if (unlocked.length > 0) this.showBanner(`✦ УРОВЕНЬ ${this.player.level}! ОТКРЫТО УМЕНИЕ: ${unlocked.map((s) => `[${s.key}] ${s.name}`).join(', ')}!`);
-      else this.showBanner(`✦ НОВЫЙ УРОВЕНЬ ${this.player.level}!`);
+      if (unlocked.length > 0) this.showBanner(`✦ УРОВЕНЬ ${this.player.level}! +1 Очко Таланта [T] · ОТКРЫТО: ${unlocked.map((s) => `[${s.key}] ${s.name}`).join(', ')}!`);
+      else this.showBanner(`✦ НОВЫЙ УРОВЕНЬ ${this.player.level}! +1 Очко Таланта [T]!`);
     }
+  }
+
+  // ===== TALENT TREE MODAL [T] =====
+  toggleTalents(force) {
+    const modal = document.getElementById('talent-modal');
+    if (!modal) return;
+    const open = typeof force === 'boolean' ? force : modal.classList.contains('hidden');
+    if (open) {
+      this.ui.inventoryModal.classList.add('hidden');
+      this.ui.mapModal.classList.add('hidden');
+      this.ui.shopModal.classList.add('hidden');
+      document.getElementById('airship-modal')?.classList.add('hidden');
+      this.renderTalentTree();
+      modal.classList.remove('hidden');
+      this.modalOpen = true;
+    } else {
+      modal.classList.add('hidden');
+      this.modalOpen = false;
+    }
+  }
+
+  renderTalentTree() {
+    const ptsEl = document.getElementById('talent-points-count');
+    const grid = document.getElementById('talent-grid');
+    if (!grid) return;
+    if (ptsEl) ptsEl.textContent = String(this.player.talentPoints || 0);
+    grid.innerHTML = '';
+
+    const branches = ['Свет Архангела', 'Пламя Пепла', 'Воля Странника'];
+    branches.forEach((bName) => {
+      const col = document.createElement('div');
+      col.style.cssText = 'background:rgba(18,16,28,0.72);border:1px solid rgba(255,215,120,0.22);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px';
+      const title = document.createElement('div');
+      title.className = 'section-label';
+      title.textContent = bName;
+      col.appendChild(title);
+
+      TALENT_TREE.filter((t) => t.branch === bName).forEach((tal) => {
+        const rank = (this.player.talents && this.player.talents[tal.id]) || 0;
+        const canBuy = (this.player.talentPoints || 0) > 0 && rank < tal.maxRank;
+        const card = document.createElement('div');
+        card.className = `item-card ${rank >= tal.maxRank ? 'rarity-legendary' : rank > 0 ? 'rarity-rare' : ''}`;
+        card.style.cursor = canBuy ? 'pointer' : 'default';
+        card.innerHTML = `
+          <div class="item-icon">${tal.icon}</div>
+          <div class="item-info">
+            <div class="item-name">${tal.name} <span style="color:#ffd740">(${rank}/${tal.maxRank})</span></div>
+            <div class="item-meta">${tal.desc}</div>
+          </div>
+        `;
+        if (canBuy) {
+          card.addEventListener('click', () => {
+            if ((this.player.talentPoints || 0) <= 0) return;
+            this.player.talentPoints -= 1;
+            this.player.talents[tal.id] = rank + 1;
+            this.getHeroStats();
+            sound.playQuestComplete();
+            this.saveGame();
+            this.renderTalentTree();
+          });
+        }
+        col.appendChild(card);
+      });
+      grid.appendChild(col);
+    });
+  }
+
+  // ===== AIRSHIP TRAVEL MODAL & LIVE 3D FLIGHT OVER THE OCEAN =====
+  openAirshipModal(fromContinentId) {
+    const modal = document.getElementById('airship-modal');
+    const list = document.getElementById('airship-routes');
+    if (!modal || !list) return;
+    list.innerHTML = '';
+
+    Object.values(CONTINENTS).forEach((c) => {
+      if (c.id === fromContinentId) return;
+      const locked = c.isSky && !this.progress.devilDefeated;
+      const div = document.createElement('div');
+      div.className = `item-card ${c.isSky ? 'rarity-legendary' : c.id === 'devil' ? 'rarity-epic' : 'rarity-rare'}`;
+      div.innerHTML = `
+        <div class="item-icon">${c.isSky ? '☁️' : c.id === 'devil' ? '😈' : c.id === 'ice' ? '❄️' : c.id === 'gold' ? '☀️' : '⛵'}</div>
+        <div class="item-info">
+          <div class="item-name">${c.name}${locked ? ' 🔒' : ''}</div>
+          <div class="item-meta">${locked ? 'Победите Дьявола на 4-м континенте, чтобы подняться на Небесные Острова!' : c.desc}</div>
+        </div>
+      `;
+      div.addEventListener('click', () => {
+        if (locked) {
+          this.showBanner('🔒 Небесные Острова откроются только после победы над Дьяволом на 4-м континенте!');
+          return;
+        }
+        modal.classList.add('hidden');
+        this.modalOpen = false;
+        this.startAirshipFlight(c.id);
+      });
+      list.appendChild(div);
+    });
+
+    modal.classList.remove('hidden');
+    this.modalOpen = true;
+  }
+
+  startAirshipFlight(targetContinentId) {
+    const dest = CONTINENTS[targetContinentId];
+    if (!dest) return;
+    const startPos = this.player.pos.clone();
+    const endY = dest.isSky ? dest.baseY + 0.5 : getTerrainHeight(dest.dock.x, dest.dock.z) + 0.5;
+    const endPos = new THREE.Vector3(dest.dock.x, endY, dest.dock.z + 5);
+    this.spells.clear();
+    this.clearTelegraphs();
+    this.world.flyingAirship.group.visible = true;
+    this.airshipFlight = {
+      start: startPos,
+      end: endPos,
+      elapsed: 0,
+      duration: 4.5,
+      destName: dest.name,
+      peakY: Math.max(startPos.y, endPos.y) + 42
+    };
+    sound.playQuestComplete();
+    this.showBanner(`🎈 Полёт на Дирижабле → ${dest.name}!`);
+  }
+
+  // ===== DEVIL'S GATE: 3 HARD MORAL TRIALS =====
+  openDevilTrial(stepIdx) {
+    const trial = DEVIL_TRIALS[stepIdx];
+    if (!trial) return;
+    this.modalOpen = true;
+    this.ui.dialogueAvatar.textContent = trial.avatar;
+    this.ui.dialogueSpeaker.textContent = trial.speaker;
+    this.ui.dialogueRole.textContent = trial.title;
+    this.ui.dialogueText.textContent = trial.text;
+    this.ui.dialogueChoices.innerHTML = '';
+
+    trial.choices.forEach((ch) => {
+      const btn = document.createElement('button');
+      btn.className = 'fantasy-btn primary';
+      btn.textContent = ch.label;
+      btn.addEventListener('click', () => {
+        const tb = this.player.trialBuffs;
+        if (ch.effect === 'blood_pact') { tb.damage += 35; tb.hpPenaltyPct += 0.15; }
+        else if (ch.effect === 'gold_tithe') { this.player.gold = Math.floor(this.player.gold / 2); this.player.potions = Math.max(0, this.player.potions - 2); tb.defense += 0.12; }
+        else if (ch.effect === 'confess_pride') { tb.crit += 0.15; this.player.talentPoints += 1; }
+        else if (ch.effect === 'confess_mercy') { tb.maxHp += 120; this.player.talentPoints += 1; }
+        else if (ch.effect === 'oath_wrath') { tb.bossDamageMult += 0.25; }
+        else if (ch.effect === 'oath_redemption') { tb.lifesteal += 0.15; tb.defense += 0.15; }
+
+        this.progress.devilTrialsDone = stepIdx + 1;
+        this.getHeroStats();
+        sound.playBossRoar();
+        this.saveGame();
+        this.ui.dialogueModal.classList.add('hidden');
+        this.modalOpen = false;
+        this.showBanner(`⚖️ Выбор принят: ${ch.summary}`);
+        if (this.progress.devilTrialsDone < DEVIL_TRIALS.length) {
+          setTimeout(() => this.openDevilTrial(this.progress.devilTrialsDone), 600);
+        } else {
+          this.showBanner('😈 Все 3 печати сломаны! Входи в Данж X · Чертоги Дьявола!');
+        }
+      });
+      this.ui.dialogueChoices.appendChild(btn);
+    });
+    this.ui.dialogueModal.classList.remove('hidden');
+  }
+
+  // ===== FLOATING SKY ISLANDS: 5 GOD QUESTS -> SOUL RESTORED! =====
+  interactGodThrone() {
+    const step = this.progress.skyQuestStep || 0;
+    if (this.progress.soulRestored) {
+      this.showBanner('🕊️ Твоя душа полностью восстановлена Всевышним! Ты — Хранитель Миров!');
+      return;
+    }
+    this.modalOpen = true;
+    this.ui.dialogueAvatar.textContent = '🕊️';
+    this.ui.dialogueSpeaker.textContent = 'Глас Всевышнего';
+    this.ui.dialogueRole.textContent = 'Престол Небесных Островов';
+    this.ui.dialogueChoices.innerHTML = '';
+
+    const q = SKY_GOD_QUESTS[Math.min(step, SKY_GOD_QUESTS.length - 1)];
+    if (step === 0) {
+      this.ui.dialogueText.textContent =
+        'Ты одолел Дьявола и поднялся выше облаков, потомок Архангела. Но чтобы я соединил твою расколотую душу, ты должен пройти 5 Небесных Испытаний здесь, на парящих островах.\n\n' +
+        `Первое испытание: ${q.desc}`;
+      const b = document.createElement('button');
+      b.className = 'fantasy-btn primary';
+      b.textContent = '✨ Принять Испытания Всевышнего!';
+      b.onclick = () => {
+        this.progress.skyQuestStep = 1;
+        this.ui.dialogueModal.classList.add('hidden');
+        this.modalOpen = false;
+        this.showBanner(`🕊️ Небесный Квест 1/5: ${SKY_GOD_QUESTS[0].desc}`);
+        this.saveGame();
+      };
+      this.ui.dialogueChoices.appendChild(b);
+    } else if (step === 4 && !this.progress.skyEchoKilled) {
+      this.ui.dialogueText.textContent =
+        'Три небесных алтаря зажжены! Осталось предпоследнее испытание: срази Эхо собственной проклятой тени, которое я призываю прямо сейчас!';
+      const b = document.createElement('button');
+      b.className = 'fantasy-btn primary';
+      b.textContent = '⚔️ Призвать Стража Небесного Суда!';
+      b.onclick = () => {
+        this.ui.dialogueModal.classList.add('hidden');
+        this.modalOpen = false;
+        const skyY = CONTINENTS.sky.baseY;
+        const model = createEnemyModel('boss_serpent', this.models, 'boss_serpent');
+        model.root.position.set(0, skyY, 745);
+        this.scene.add(model.root);
+        this.enemies.push({
+          id: 'sky_echo_boss',
+          name: 'Страж Небесного Суда (Твоя Тень)',
+          level: 32,
+          maxHp: 4200,
+          hp: 4200,
+          damage: 85,
+          speed: 5.0,
+          aggroRange: 35,
+          attackRange: 4.5,
+          attackCooldown: 1.5,
+          xp: 1200,
+          goldMin: 500,
+          goldMax: 700,
+          isBoss: true,
+          isSkyEcho: true,
+          model,
+          pos: new THREE.Vector3(0, skyY, 745),
+          home: new THREE.Vector3(0, skyY, 745),
+          alive: true,
+          stunTimer: 0,
+          attackTimer: 1.0,
+          specialTimer: 3.5,
+          casting: null,
+          phase: 1,
+          hitFlash: 0,
+          respawnTimer: 99999
+        });
+        sound.playBossRoar();
+        this.showBanner('⚔️ Страж Небесного Суда явился перед Престолом!');
+      };
+      this.ui.dialogueChoices.appendChild(b);
+    } else if (step >= 5 || (step === 4 && this.progress.skyEchoKilled)) {
+      this.ui.dialogueText.textContent =
+        'Ты выдержал все испытания — от Избы Отшельника до Чертогов Дьявола и Небесных Островов. Проклятие обгоревшей руки снято, а две половины твоей души навеки едины!\n\n' +
+        'Отныне ты — Вознесённый Хранитель Старинной Руси!';
+      const b = document.createElement('button');
+      b.className = 'fantasy-btn primary';
+      b.textContent = '🕊️ Восстановить Душу (+3 Очка Таланта · Истинный Финал!)';
+      b.onclick = () => {
+        this.progress.soulRestored = true;
+        this.progress.skyQuestStep = 5;
+        this.player.talentPoints += 3;
+        this.gainXp(1500);
+        this.hero.auraRing.material.color.setHex(0xfff4ad);
+        this.hero.auraRing.material.opacity = 0.9;
+        this.ui.dialogueModal.classList.add('hidden');
+        this.modalOpen = false;
+        sound.playQuestComplete();
+        this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 2, 0)), 0xfff4ad, 75);
+        this.showBanner('🕊️✨ ТВОЯ ДУША ВОССТАНОВЛЕНА! ИСТИННЫЙ ФИНАЛ BROAK DANGER SOUL!');
+        this.saveGame();
+      };
+      this.ui.dialogueChoices.appendChild(b);
+    } else {
+      const curQ = SKY_GOD_QUESTS[step - 1];
+      this.ui.dialogueText.textContent = `Текущее Небесное Испытание (${step}/5): ${curQ.title}\n\n${curQ.desc}`;
+      const b = document.createElement('button');
+      b.className = 'fantasy-btn';
+      b.textContent = 'Продолжить испытание';
+      b.onclick = () => { this.ui.dialogueModal.classList.add('hidden'); this.modalOpen = false; };
+      this.ui.dialogueChoices.appendChild(b);
+    }
+    this.ui.dialogueModal.classList.remove('hidden');
+  }
+
+  interactSkyAltar(altar) {
+    if (altar.completed) {
+      this.showBanner('✨ Этот Небесный Алтарь уже зажжён!');
+      return;
+    }
+    altar.completed = true;
+    altar.orb.material.color.setHex(0xffe875);
+    altar.aLight.color.setHex(0xffe875);
+    this.progress.skyQuestStep = Math.min(4, Math.max((this.progress.skyQuestStep || 1), altar.index + 1));
+    this.player.talentPoints += altar.rewardTalent;
+    this.gainXp(altar.rewardXp);
+    sound.playQuestComplete();
+    this.spawnBurst(altar.pos.clone().add(new THREE.Vector3(0, 2.5, 0)), 0xffe875, 45);
+    this.showBanner(`✨ ${altar.title} выполнено! +${altar.rewardTalent} Талант · Прогресс: ${Math.min(3, (this.world.skyAltars || []).filter(a => a.completed).length)}/3 алтарей!`);
+    if ((this.world.skyAltars || []).every((a) => a.completed)) {
+      this.progress.skyQuestStep = 4;
+      this.showBanner('🕊️ Все 3 Небесных Алтаря зажжены! Вернись к Престолу Всевышнего для 4-го испытания!');
+    }
+    this.saveGame();
   }
 
   spawnLightningBolt(fromPos, toPos, colorHex) {
@@ -1890,9 +2335,34 @@ class BroakDangerSoulGame {
       if (nearby(this.selectedTarget)) this.useSkill(0);
     }
     this.player.curse = Math.max(0, this.player.curse - dt * 2.2);
+    // Handle live cinematic 3D Airship Flight over the ocean & clouds!
+    if (this.airshipFlight) {
+      const f = this.airshipFlight;
+      f.elapsed += dt;
+      const t = Math.min(1, f.elapsed / f.duration);
+      const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      const pos = new THREE.Vector3().lerpVectors(f.start, f.end, ease);
+      const arc = Math.sin(t * Math.PI) * (f.peakY - Math.max(f.start.y, f.end.y) + 28);
+      pos.y += arc;
+      this.world.flyingAirship.group.position.set(pos.x, pos.y - 2.2, pos.z);
+      this.world.flyingAirship.group.rotation.y = Math.atan2(f.end.x - f.start.x, f.end.z - f.start.z);
+      this.world.flyingAirship.propGroup.rotation.z = this.elapsed * 14;
+      this.player.pos.copy(pos);
+      this.hero.root.position.copy(pos);
+      if (t >= 1) {
+        this.world.flyingAirship.group.visible = false;
+        this.airshipFlight = null;
+        this.player.pos.copy(f.end);
+        this.hero.root.position.copy(f.end);
+        sound.playHeal();
+        this.showBanner(`⚓ Прибыли: ${f.destName}!`);
+      }
+      return;
+    }
+
     // Laptop keyboard 360 camera rotation with ArrowLeft / ArrowRight or Q!
-    if (this.keys.ArrowLeft || this.keys.KeyQ) this.camYaw += dt * 2.4;
-    if (this.keys.ArrowRight) this.camYaw -= dt * 2.4;
+    if (this.keys.ArrowLeft || this.keys.KeyQ) this.targetCamYaw += dt * 2.5;
+    if (this.keys.ArrowRight) this.targetCamYaw -= dt * 2.5;
 
     const stats = this.getHeroStats();
     let moving = false;
@@ -1940,6 +2410,14 @@ class BroakDangerSoulGame {
     this.player.velY -= 22 * dt;
     this.player.pos.y += this.player.velY * dt;
     const groundY = this.getGroundY(this.player.pos.x, this.player.pos.z);
+    if (!this.activeDungeon && groundY < -1.6) {
+      // Prevent walking into deep ocean — nudge back toward shore & hint about Airships!
+      this.player.pos.addScaledVector(new THREE.Vector3(-Math.sin(this.player.yaw), 0, -Math.cos(this.player.yaw)), 1.6);
+      if (!this.oceanWarnTimer || this.elapsed > this.oceanWarnTimer) {
+        this.oceanWarnTimer = this.elapsed + 4;
+        this.showBanner('🌊 Глубокий океан! Отправляйтесь к Пристани Дирижаблей, чтобы перелететь на другой континент!');
+      }
+    }
     if (this.player.pos.y <= groundY) { this.player.pos.y = groundY; this.player.velY = 0; this.player.onGround = true; }
 
     if (this.destination && Math.hypot(this.destination.x-this.player.pos.x, this.destination.z-this.player.pos.z)<9) this.destination = null;
@@ -2142,11 +2620,14 @@ class BroakDangerSoulGame {
       this.camera.lookAt(0, getTerrainHeight(0, 31) + 2.2, 26);
       return;
     }
+    // Smooth interpolated 360° camera yaw & pitch!
+    this.camYaw += (this.targetCamYaw - this.camYaw) * Math.min(1, dt * 14);
+    this.camPitch += (this.targetCamPitch - this.camPitch) * Math.min(1, dt * 14);
     const lookTarget = this.player.pos.clone().add(new THREE.Vector3(0, 1.9, 0));
     const horiz = Math.cos(this.camPitch) * this.camDistance;
     const vert = Math.sin(this.camPitch) * this.camDistance;
     const desired = new THREE.Vector3(lookTarget.x + Math.sin(this.camYaw) * horiz, lookTarget.y + vert, lookTarget.z + Math.cos(this.camYaw) * horiz);
-    const minG = getTerrainHeight(desired.x, desired.z) + 0.9;
+    const minG = this.getGroundY(desired.x, desired.z) + 0.9;
     if (desired.y < minG) desired.y = minG;
     if (this.shakeTimer > 0) { this.shakeTimer -= dt; desired.x += (Math.random() - 0.5) * 0.4; desired.y += (Math.random() - 0.5) * 0.4; }
     this.camera.position.lerp(desired, this.camera.position.distanceTo(desired) > 40 ? 1 : Math.min(1, dt * 14));
@@ -2267,6 +2748,9 @@ class BroakDangerSoulGame {
     potCdEl.classList.toggle('active', this.player.potionCooldown > 0);
     potCdEl.textContent = this.player.potionCooldown > 0 ? this.player.potionCooldown.toFixed(1) : '';
 
+    const tBadge = document.getElementById('talent-badge');
+    if (tBadge) tBadge.textContent = (this.player.talentPoints || 0) > 0 ? `+${this.player.talentPoints}` : '';
+
     // Context Interact Prompt
     let label = '';
     if (this.activeDungeon) {
@@ -2276,8 +2760,16 @@ class BroakDangerSoulGame {
         label = 'Вернуться в открытый мир';
       }
     } else {
+      const dock = (this.world.airshipDocks || []).find((d) => this.player.pos.distanceTo(d.pos) < 9.5);
       const dp = (this.world.dungeonPortals || []).find((p) => this.player.pos.distanceTo(p.pos) < 7.0);
-      if (dp) label = `Войти в ${dp.shortName} (Ур. ${dp.recLevel} · 5 залов · 6 листов)`;
+      const skyAlt = (this.world.skyAltars || []).find((a) => !a.completed && this.player.pos.distanceTo(a.pos) < 7.0);
+      if (dock) label = `🎈 ${dock.name} — Перелёт на Дирижабле`;
+      else if (this.world.godThronePos && this.player.pos.distanceTo(this.world.godThronePos) < 11.0) label = '🕊️ Говорить с Всевышним (Небесные Квесты)';
+      else if (skyAlt) label = `✨ Зажечь: ${skyAlt.title}`;
+      else if (this.world.devilAltarPos && this.player.pos.distanceTo(this.world.devilAltarPos) < 8.5) label = '⚖️ Алтарь 3 Тяжёлых Выборов (Врата Дьявола)';
+      else if (dp) label = dp.requiresDevilTrials && (this.progress.devilTrialsDone || 0) < DEVIL_TRIALS.length
+        ? '⚖️ Пройти 3 тяжёлых выбора перед Чертогами Дьявола'
+        : `Войти в ${dp.shortName} (Ур. ${dp.recLevel} · 5 залов)`;
       else if (this.player.pos.distanceTo(this.king.root.position) < 7.0) label = 'Поговорить с Королём Всеволодом (Княжий Форт)';
       else if ((this.villagers || []).some((v) => this.player.pos.distanceTo(v.pos) < 5.0)) label = 'Поговорить с Жителем Форта';
       else if (this.player.pos.distanceTo(this.hermit.root.position) < 6.5) label = 'Поговорить с Отшельником';

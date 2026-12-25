@@ -3,12 +3,39 @@ import { TILE_SIZE } from '../data/frontier.js';
 import * as THREE from 'three';
 import { WORLD_LOCATIONS } from '../data/gameData.js';
 import { DUNGEONS } from '../data/dungeons.js';
+import { CONTINENTS } from '../data/continents.js';
+import { buildContinentsAndOcean } from './continentsBuilder.js';
 import { cloneModelScene } from '../engine/assetLoader.js';
 
-// Streamed Stylized Slavic RPG World: Long Journey to Large Knyazhy Fort + 8 Epic Dungeons
+// Multi-Continent Stylized Slavic RPG World: Ocean + 4 Continents + Floating Sky Islands!
 export function getTerrainHeight(x, z) {
+  // Floating Sky Islands (Kingdom of God, y = +85!)
+  const sky = CONTINENTS.sky;
+  if (Math.hypot(x - sky.cx, z - sky.cz) < sky.radius) {
+    return sky.baseY;
+  }
+
+  // Compute island elevation mask across the 4 sea continents (ocean surface is y = -1.9)
+  let islandMask = 0;
+  for (const key of ['rus', 'ice', 'gold', 'devil']) {
+    const c = CONTINENTS[key];
+    const dist = Math.hypot(x - c.cx, z - c.cz);
+    if (dist < c.radius) {
+      const edge = Math.max(0, Math.min(1, (c.radius - dist) / 48));
+      islandMask = Math.max(islandMask, edge * edge * (3 - 2 * edge));
+    }
+  }
+  if (islandMask <= 0.001) return -6.5;
+
   const locs = [
     [WORLD_LOCATIONS.royalCity, 62, 0.3],
+    [CONTINENTS.ice.castle, 60, 0.4],
+    [CONTINENTS.gold.castle, 60, 0.4],
+    [CONTINENTS.devil.castle, 52, 0.5],
+    [CONTINENTS.rus.dock, 16, 0.4],
+    [CONTINENTS.ice.dock, 16, 0.4],
+    [CONTINENTS.gold.dock, 16, 0.4],
+    [CONTINENTS.devil.dock, 16, 0.4],
     [WORLD_LOCATIONS.hermitHut, 16, 0.2],
     [WORLD_LOCATIONS.chapel, 15, 0.35],
     [WORLD_LOCATIONS.westCastle, 22, 0.4],
@@ -36,7 +63,7 @@ export function getTerrainHeight(x, z) {
       h = targetH * (1 - smooth) + h * smooth;
     }
   }
-  return h;
+  return -6.5 * (1 - islandMask) + Math.max(0.15, h + 1.2) * islandMask;
 }
 
 function getPathFactor(x, z) {
@@ -604,5 +631,12 @@ export function buildWorld(scene, textures, models) {
     new THREE.Vector3(WORLD_LOCATIONS.chapel.x, getTerrainHeight(WORLD_LOCATIONS.chapel.x, WORLD_LOCATIONS.chapel.z + 3), WORLD_LOCATIONS.chapel.z + 3)
   ];
 
-  return { follow, stream, animatedProps, riftLight, chests, biblePages, campfires, skyUniforms: skyMat.uniforms, churchDarkLight, dungeonPortals };
+  // Build Ocean + Continents II/III/IV Castles + Floating Sky Islands + 5 Airship Docks!
+  const multiWorld = buildContinentsAndOcean(scene, textures, addProp, getTerrainHeight, animatedProps);
+
+  return {
+    follow, stream, animatedProps, riftLight, chests, biblePages, campfires,
+    skyUniforms: skyMat.uniforms, churchDarkLight, dungeonPortals,
+    ...multiWorld
+  };
 }

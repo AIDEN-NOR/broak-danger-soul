@@ -43,7 +43,8 @@
       </div>
       <div class="title-controls">
         <span><b>WASD</b> — Ходьба</span>
-        <span><b>ЛКМ / ← → / C</b> — Камера 360°</span>
+        <span><b>ЛКМ / ПКМ / Трекпад / Q-E / ← →</b> — Поворот камеры 360°</span>
+        <span><b>T</b> — Таланты</span>
         <span><b>V</b> — Разворот 180°</span>
         <span><b>1</b> — Удерживать для атаки</span>
         <span><b>Shift</b> — Уклонение · затем 1 для контрудара</span>
@@ -104,6 +105,7 @@
         <span class="stat-chip">✚ <b id="potion-count">3</b></span>
         <button id="btn-open-map" class="modern-btn">Карта <kbd>M</kbd></button>
         <button id="btn-open-inv" class="modern-btn">Посох <kbd>I</kbd></button>
+        <button id="btn-open-talents" class="modern-btn">Таланты <kbd>T</kbd> <span id="talent-badge" style="color:#ffd740;font-weight:700"></span></button>
       </div>
     </div>
 
@@ -363,6 +365,34 @@
         <button id="btn-continue-world" class="fantasy-btn primary">Продолжить собирать 50 листов</button>
         <button id="btn-restart" class="fantasy-btn">Начать заново</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Talent Tree Modal [T] -->
+  <div id="talent-modal" class="modal-backdrop hidden">
+    <div class="glass-modal wide-box">
+      <div class="modal-top-row">
+        <div>
+          <div class="title-crest" style="margin-bottom:2px">✦ 3 ВЕТВИ ПРОКАЧКИ · СВЕТ · ПЕПЕЛ · ВОЛЯ ✦</div>
+          <h2 class="modal-title">Древо Талантов · Свободных очков: <span id="talent-points-count" style="color:#ffd740">0</span></h2>
+        </div>
+        <button id="btn-close-talents" class="fantasy-btn small-btn">✕ Закрыть [T]</button>
+      </div>
+      <div id="talent-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:12px;max-height:64vh;overflow-y:auto"></div>
+    </div>
+  </div>
+
+  <!-- Airship Continent Travel Modal -->
+  <div id="airship-modal" class="modal-backdrop hidden">
+    <div class="glass-modal wide-box">
+      <div class="modal-top-row">
+        <div>
+          <div class="title-crest" style="margin-bottom:2px">✦ ВОЗДУШНЫЙ ФЛОТ · ПЕРЕЛЁТ МЕЖДУ КОНТИНЕНТАМИ ✦</div>
+          <h2 class="modal-title">Дирижабль · Выберите пункт назначения</h2>
+        </div>
+        <button id="btn-close-airship" class="fantasy-btn small-btn">✕ Сойти</button>
+      </div>
+      <div id="airship-routes" class="item-list" style="margin-top:12px"></div>
     </div>
   </div>
 
