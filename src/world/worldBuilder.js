@@ -229,18 +229,46 @@ export function buildWorld(scene, textures, models) {
   terrain.receiveShadow = true;
   scene.add(terrain);
 
-  // 3. LIVING FOREST: 4,200+ WIND-SWAYING GRASS TUFTS (InstancedMesh + Custom Wind Shader)
-  const grassBladeGeo = new THREE.PlaneGeometry(0.45, 0.95, 1, 3);
-  grassBladeGeo.translate(0, 0.45, 0);
-  // Taper top vertex into a natural blade tip & slight curve
-  const gPos = grassBladeGeo.attributes.position;
-  for (let i = 0; i < gPos.count; i++) {
-    const y = gPos.getY(i);
-    const t = y / 0.95;
-    gPos.setX(i, gPos.getX(i) * (1.0 - t * 0.88));
-    gPos.setZ(i, t * t * 0.22);
-  }
-  grassBladeGeo.computeVertexNormals();
+  // 3. LIVING FOREST: 4,200+ CROSSED WIND-SWAYING GRASS TUFTS (Full from every angle!)
+  const makeCrossedTuftGeo = () => {
+    const positions = [];
+    const normals = [];
+    const uvs = [];
+    const indices = [];
+    let vOffset = 0;
+    const angles = [0, Math.PI / 3, (2 * Math.PI) / 3];
+    for (const ang of angles) {
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      const w = 0.24;
+      const h = 0.92;
+      const pts = [
+        [-w * ca, 0, -w * sa],
+        [w * ca, 0, w * sa],
+        [-w * 0.5 * ca, h * 0.55, -w * 0.5 * sa + 0.06],
+        [w * 0.5 * ca, h * 0.55, w * 0.5 * sa + 0.06],
+        [0, h, 0.16]
+      ];
+      pts.forEach((p, idx) => {
+        positions.push(p[0], p[1], p[2]);
+        normals.push(0, 1, 0);
+        uvs.push(idx % 2, p[1] / h);
+      });
+      indices.push(
+        vOffset + 0, vOffset + 1, vOffset + 2,
+        vOffset + 1, vOffset + 3, vOffset + 2,
+        vOffset + 2, vOffset + 3, vOffset + 4
+      );
+      vOffset += 5;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    return geo;
+  };
+  const grassBladeGeo = makeCrossedTuftGeo();
 
   const grassUniforms = { uTime: { value: 0 } };
   const grassMat = new THREE.MeshStandardMaterial({
@@ -547,6 +575,108 @@ export function buildWorld(scene, textures, models) {
     spores.position.y = Math.sin(t * 0.7) * 0.65;
     spores.rotation.y = t * 0.014;
   });
+
+  // 9. EPIC DISTANT MOUNTAIN RANGE SILHOUETTE (Endless WoW/Aion Horizon!)
+  const mtnGroup = new THREE.Group();
+  const mtnMat = new THREE.MeshStandardMaterial({
+    color: 0x262138,
+    roughness: 0.95,
+    metalness: 0.05
+  });
+  for (let i = 0; i < 28; i++) {
+    const ang = (i / 28) * Math.PI * 2;
+    const dist = 128 + (i % 3) * 14;
+    const h = 34 + ((i * 19) % 32);
+    const r = 24 + ((i * 11) % 16);
+    const peak = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6), mtnMat);
+    peak.position.set(Math.cos(ang) * dist, h * 0.42 - 4, Math.sin(ang) * dist - 16);
+    peak.rotation.y = i * 0.7;
+    mtnGroup.add(peak);
+  }
+  scene.add(mtnGroup);
+
+  // 10. SLAVIC WOODEN ROAD LANTERN POSTS ALONG THE TRAIL (Environmental Storytelling!)
+  const lanternCoords = [
+    { x: 4.5, z: 14, rot: -1.4 },
+    { x: -5.2, z: 4, rot: 1.4 },
+    { x: 4.8, z: -9, rot: -1.6 },
+    { x: 13.5, z: -13.5, rot: 0.6 },
+    { x: -5.4, z: -24, rot: 1.5 },
+    { x: 5.4, z: -34, rot: -1.5 }
+  ];
+  lanternCoords.forEach((lc) => {
+    const post = cloneModelScene(models.lantern_post);
+    if (!post) return;
+    const py = getTerrainHeight(lc.x, lc.z);
+    post.position.set(lc.x, py - 0.05, lc.z);
+    post.rotation.y = lc.rot;
+    scene.add(post);
+
+    const pLight = new THREE.PointLight(0xffaa44, 4.2, 16);
+    pLight.position.set(lc.x, py + 3.2, lc.z);
+    scene.add(pLight);
+  });
+
+  // 11. SHIMMERING SPIRIT POND NEAR ANCIENT SHRINE
+  const pondX = WORLD_LOCATIONS.ancientShrine.x - 10;
+  const pondZ = WORLD_LOCATIONS.ancientShrine.z + 9;
+  const pondY = getTerrainHeight(pondX, pondZ) + 0.15;
+  const waterUniforms = { uTime: { value: 0 } };
+  const pondMat = new THREE.ShaderMaterial({
+    transparent: true,
+    uniforms: waterUniforms,
+    vertexShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec3 p = position;
+        p.z += sin(p.x * 1.4 + uTime * 2.2) * 0.06 + cos(p.y * 1.6 - uTime * 1.8) * 0.05;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      void main() {
+        float dist = length(vUv - 0.5) * 2.0;
+        float ripple = sin(dist * 14.0 - uTime * 3.0) * 0.5 + 0.5;
+        vec3 deep = vec3(0.08, 0.28, 0.42);
+        vec3 gleam = vec3(0.42, 0.85, 0.95);
+        vec3 col = mix(deep, gleam, ripple * 0.35 + (1.0 - dist) * 0.25);
+        float alpha = smoothstep(1.0, 0.72, dist) * 0.84;
+        gl_FragColor = vec4(col, alpha);
+      }
+    `
+  });
+  const pond = new THREE.Mesh(new THREE.CircleGeometry(7.2, 32), pondMat);
+  pond.rotation.x = -Math.PI / 2;
+  pond.position.set(pondX, pondY, pondZ);
+  scene.add(pond);
+  animatedProps.push((t) => {
+    waterUniforms.uTime.value = t;
+  });
+
+  // 12. GLOWING FOREST MUSHROOMS & WILDFLOWERS (InstancedMesh)
+  const mushGeo = new THREE.ConeGeometry(0.18, 0.28, 7);
+  mushGeo.translate(0, 0.18, 0);
+  const mushMat = new THREE.MeshBasicMaterial({ color: 0x55f0ff });
+  const mushInst = new THREE.InstancedMesh(mushGeo, mushMat, 65);
+  let mPlaced = 0;
+  for (let i = 0; i < 160 && mPlaced < 65; i++) {
+    const x = (rand() - 0.5) * 95;
+    const z = -60 + rand() * 88;
+    if (getPathFactor(x, z) > 0.2) continue;
+    const y = getTerrainHeight(x, z);
+    dummy.position.set(x, y, z);
+    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+    dummy.scale.setScalar(0.6 + rand() * 0.9);
+    dummy.updateMatrix();
+    mushInst.setMatrixAt(mPlaced++, dummy.matrix);
+  }
+  mushInst.count = mPlaced;
+  mushInst.instanceMatrix.needsUpdate = true;
+  scene.add(mushInst);
 
   return { animatedProps, riftLight };
 }

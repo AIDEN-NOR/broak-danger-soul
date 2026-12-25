@@ -11,7 +11,8 @@ const MODEL_PATHS = {
   tree_pine: './assets/models/tree_pine.glb',
   tree_birch: './assets/models/tree_birch.glb',
   rock_mossy: './assets/models/rock_mossy.glb',
-  shrine_pillar: './assets/models/shrine_pillar.glb'
+  shrine_pillar: './assets/models/shrine_pillar.glb',
+  lantern_post: './assets/models/lantern_post.glb'
 };
 
 export async function loadAllModels() {
