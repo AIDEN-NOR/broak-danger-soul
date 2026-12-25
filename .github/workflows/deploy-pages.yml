@@ -33,7 +33,11 @@ jobs:
                 const p = path.join(dir, f);
                 if (fs.statSync(p).isDirectory()) walk(p);
                 else if (p.endsWith('.js')) {
-                  require('vm').compileFunction(fs.readFileSync(p, 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, ''), [], { filename: p });
+                  const code = fs.readFileSync(p, 'utf8')
+                    .replace(/^import[\s\S]*?from\s+['"][^'"]+['"];?/gm, '')
+                    .replace(/^import\s+['"][^'"]+['"];?/gm, '')
+                    .replace(/^export\s+(default\s+)?/gm, '');
+                  require('vm').compileFunction(code, [], { filename: p });
                   console.log('OK:', p);
                 }
               }
