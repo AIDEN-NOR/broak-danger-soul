@@ -277,6 +277,8 @@ export const ITEMS = {
 
 // Large 360x360 World Map with 3 Castles, Dynamic Zone Moods & Fast-Travel Points
 export const WORLD_LOCATIONS = {
+  royalCity: { x: 0, z: 86, name: 'Королевский Замок (Княжий Град)', mood: { fog: 0x3b3145, fogDensity: 0.0052, skyTop: 0x162246, skyHorizon: 0xf5b05c } },
+  royalChurch: { x: 18, z: 90, name: 'Церковь внутри Замка', mood: { fog: 0x2d1a38, fogDensity: 0.0068, skyTop: 0x120b24, skyHorizon: 0xa848c9 } },
   hermitHut: { x: 0, z: 36, name: 'Избушка Отшельника', mood: { fog: 0x3a2a3e, fogDensity: 0.0060, skyTop: 0x0f1833, skyHorizon: 0xe68b45 } },
   chapel: { x: 48, z: 26, name: 'Заброшенная Часовня', mood: { fog: 0x453238, fogDensity: 0.0062, skyTop: 0x161d3a, skyHorizon: 0xf09b52 } },
   westCastle: { x: -54, z: 18, name: 'Замок Западного Острога', mood: { fog: 0x352c3f, fogDensity: 0.0064, skyTop: 0x101830, skyHorizon: 0xd98448 } },
@@ -418,6 +420,23 @@ export const ENEMY_TEMPLATES = {
     isElite: true,
     dropItem: 'nav_cloak'
   },
+  possessed_priest: {
+    id: 'possessed_priest',
+    name: 'Одержимый Священник · Отец Мефодий',
+    level: 4,
+    maxHp: 440,
+    damage: 22,
+    speed: 4.1,
+    aggroRange: 14,
+    attackRange: 3.4,
+    attackCooldown: 1.65,
+    xp: 220,
+    goldMin: 110,
+    goldMax: 150,
+    isBoss: true,
+    isPriestBoss: true,
+    modelKey: 'boss_serpent'
+  },
   boss_serpent: {
     id: 'boss_serpent',
     name: 'Владыка Пепла (Страж Цитадели)',
@@ -510,6 +529,50 @@ export const DIALOGUES = {
       'Вставляй их в посох в окне [I] — и помни: собрав все 50 листов Библии, ты сможешь на миг слиться со своей Тёмной Сущностью [8] и сокрушить любого врага!',
     choices: [
       { label: 'Благодарю за мудрость, Ведунья! (+50 XP)', action: 'zlata_blessing', style: 'light-choice' }
+    ]
+  },
+  king_quest: {
+    speaker: 'Король Всеволод',
+    role: 'Правитель Княжьего Града',
+    avatar: '👑',
+    text:
+      'Приветствую тебя в Королевском Замке, меченый переписчик! Весь город в страхе: прошлой ночью тьма Дьявола проникла за наши стены и захватила разум настоятеля нашей главной Церкви — Отца Мефодия!\n\n' +
+      'Пройди по восточной улице замка прямо к Церкви и сразись с Одержимым Священником, чтобы изгнать скверну из его разума. За спасение города я дарую тебе 3 священных листа из королевской казны и 200 золотых!',
+    choices: [
+      { label: '⚔️ Принять Королевский Квест — освободить Церковь!', action: 'accept_king_quest', style: 'primary' }
+    ]
+  },
+  king_reward: {
+    speaker: 'Король Всеволод',
+    role: 'Правитель Княжьего Града',
+    avatar: '👑',
+    text:
+      'Слава тебе, герой! Тьма отступила от нашей Церкви, а жители снова могут спать спокойно. Отец Мефодий рассказал мне о твоей разорванной Библии.\n\n' +
+      'Прими обещанную награду из королевского хранилища: 3 листа Библии, 200 золотых и благословение всего Княжьего Града!',
+    choices: [
+      { label: '👑 Принять Королевскую Награду (+3 листа Библии, +200 🪙)', action: 'claim_king_reward', style: 'primary' }
+    ]
+  },
+  priest_freed: {
+    speaker: 'Отец Мефодий (Освобождён)',
+    role: 'Настоятель Замковой Церкви',
+    avatar: '⛪',
+    text:
+      'Ах… голова раскалывается… Голос Дьявола наконец умолк! Ты спас мою душу, брат!\n\n' +
+      'Когда он говорил моими устами, я слышал, как он боится тебя. Иди к Королю Всеволоду на главную площадь замка — он ждёт тебя с наградой и священными листами!',
+    choices: [
+      { label: 'Вернуться к Королю Всеволоду на площадь!', action: 'close', style: 'light-choice' }
+    ]
+  },
+  villager_rumor: {
+    speaker: 'Житель Княжьего Града',
+    role: 'Горожанин на улице замка',
+    avatar: '🧑',
+    text:
+      'Путник, будь осторожен у Церкви в восточном квартале! Из-за её дверей доносится жуткий смех — Отец Мефодий совсем не похож на себя.\n\n' +
+      'Поговори с Королём Всеволодом у дворца на юге площади, он ищет смельчака, который снимет проклятие с храма!',
+    choices: [
+      { label: 'Спасибо за предупреждение!', action: 'close', style: '' }
     ]
   },
   hermit_finale: {

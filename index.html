@@ -8,8 +8,8 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com/three@0.168.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.168.0/examples/jsm/"
+        "three": "./vendor/three/build/three.module.min.js",
+        "three/addons/": "./vendor/three/examples/jsm/"
       }
     }
   </script>
@@ -21,7 +21,7 @@
   <div id="title-screen" class="overlay-screen">
     <div class="title-aurora"></div>
     <div class="title-card">
-      <div class="title-crest">✦ v0.9 · БЫСТРАЯ ЗАГРУЗКА · 10 ЛОКАЦИЙ · 3 ЗАМКА · 50 ЛИСТОВ ✦</div>
+      <div class="title-crest">✦ ПЕПЕЛ И СВЕТ · 14 ЛОКАЦИЙ · 3 ЗАМКА · 50 ЛИСТОВ ✦</div>
       <h1 class="game-title">BROAK DANGER SOUL</h1>
       <p class="game-subtitle">Пепел и Свет · Эпическая 3D RPG Старинной Руси</p>
 
@@ -45,11 +45,13 @@
         <span><b>WASD</b> — Ходьба</span>
         <span><b>ЛКМ / ← → / C</b> — Камера 360°</span>
         <span><b>V</b> — Разворот 180°</span>
-        <span><b>1–7</b> — Скиллы</span>
+        <span><b>1</b> — Удерживать для атаки</span>
+        <span><b>Shift</b> — Уклонение · затем 1 для контрудара</span>
         <span><b>R</b> — Камень Стихии</span>
         <span><b>8</b> — Тёмная Сущность</span>
         <span><b>M</b> — Карта и Телепорт</span>
         <span><b>I</b> — Посох и Камни</span>
+        <span><b>H</b> — Скрыть интерфейс</span>
       </div>
     </div>
   </div>
@@ -57,10 +59,11 @@
   <!-- Modern Dark-Fantasy Glassmorphic HUD -->
   <div id="hud" class="hidden">
     <!-- Top Center: Modern Compass & Active Story Quest Waypoint -->
+    <div id="combat-cue" hidden></div>
     <div id="compass-bar" class="compass-bar">
       <div class="compass-header">
         <span id="story-step-title" class="compass-title">Глава I · Пробуждение</span>
-        <span id="compass-dist" class="compass-dist">12 м · ⬆</span>
+        <span id="bearing">↑</span><span id="compass-dist" class="compass-dist">12 м · ⬆</span>
       </div>
       <div id="story-step-obj" class="compass-obj">Поговорите с Отшельником у костра (E)</div>
     </div>
@@ -69,7 +72,7 @@
     <div id="top-left-stack">
       <div id="player-frame" class="glass-panel player-panel">
         <div class="avatar-wrap">
-          <div class="avatar-glyph" id="avatar-glyph">🔥</div>
+          <div class="avatar-glyph" id="avatar-glyph"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 1L29 16 16 31 3 16ZM16 7L21 16 16 25 11 16ZM1 9L5 12M31 9L27 12M1 23L5 20M31 23L27 20"/></svg></div>
           <div id="player-level" class="lvl-pill">1</div>
         </div>
         <div class="vitals-col">
@@ -95,12 +98,12 @@
       <!-- 50 Bible Pages Progress + Gold + Buttons -->
       <div class="glass-panel compact-bar">
         <span class="stat-chip pages-chip" title="Соберите 50 листов, чтобы открыть Тёмную Сущность [8]!">
-          📜 <b id="pages-count">0 / 50</b>
+          Листы <b id="pages-count">0 / 50</b>
         </span>
-        <span class="stat-chip">🪙 <b id="gold-count">30</b></span>
-        <span class="stat-chip">🧪 <b id="potion-count">3</b></span>
-        <button id="btn-open-map" class="modern-btn">🗺️ Карта [M]</button>
-        <button id="btn-open-inv" class="modern-btn">🎒 Посох [I]</button>
+        <span class="stat-chip">◈ <b id="gold-count">30</b></span>
+        <span class="stat-chip">✚ <b id="potion-count">3</b></span>
+        <button id="btn-open-map" class="modern-btn">Карта <kbd>M</kbd></button>
+        <button id="btn-open-inv" class="modern-btn">Посох <kbd>I</kbd></button>
       </div>
     </div>
 
@@ -134,7 +137,7 @@
 
     <!-- Context Interact Prompt -->
     <div id="interact-prompt" class="interact-prompt hidden">
-      Нажмите <b>[E]</b> — <span id="interact-label">Поговорить</span>
+      <b>E</b> <span id="interact-label">Поговорить</span>
     </div>
 
     <!-- Floating Damage Numbers -->
@@ -145,31 +148,66 @@
       <div id="chain-hint" class="chain-hint hidden">✦ ЦЕПОЧКА ГОТОВА! ✦</div>
       <div id="action-bar" class="glass-panel modern-action-bar">
         <div class="skill-slot" data-skill="0" title="Удар оружием [1]">
-          <span class="skill-key">1</span><span class="skill-icon">⚔️</span><span class="skill-name">Удар</span>
+          <span class="skill-key">1</span><span class="skill-icon"><svg viewBox="0 0 32 32" aria-hidden="true">
+            <defs><linearGradient id="rune0" x2="25%" y2="100%"><stop stop-color="#fffdd5"/><stop offset=".36" stop-color="#62efff"/><stop offset="1" stop-color="#3551ff"/></linearGradient></defs>
+            <path fill="url(#rune0)" stroke="#fff4cc" stroke-width=".55" d="M6 22L20 4 30 1 27 11 11 25Z"/>
+            <path fill="#fffde1" d="M9 22L27 4 13 22Z"/>
+            <path fill="#ffbf46" d="M3 19L6 17 16 26 13 29 10 25 5 31 1 28 7 23Z"/>
+          </svg></span><span class="skill-name">Удар</span>
           <div class="skill-lock hidden"></div><div class="skill-cd"></div>
         </div>
         <div class="skill-slot" data-skill="1" title="Пепельный Коготь [2] — Открывает Цепочку I [3]">
-          <span class="skill-key">2</span><span class="skill-icon">🔥</span><span class="skill-name">Коготь</span>
+          <span class="skill-key">2</span><span class="skill-icon"><svg viewBox="0 0 32 32" aria-hidden="true">
+            <defs><linearGradient id="rune1" x2="25%" y2="100%"><stop stop-color="#fffdd5"/><stop offset=".36" stop-color="#ffbb22"/><stop offset="1" stop-color="#f21715"/></linearGradient></defs>
+            <path fill="url(#rune1)" stroke="#fff4cc" stroke-width=".55" d="M14 1Q25 6 22 15L27 10C37 31 8 38 4 23Q2 16 10 9L10 17Q18 11 14 1Z"/>
+            <path fill="#fffde1" d="M17 10Q19 17 24 20C24 34 6 31 10 20L13 23Z"/>
+            <path fill="#fffbbb" d="M16 19Q24 29 15 29Q11 26 16 19Z"/>
+          </svg></span><span class="skill-name">Коготь</span>
           <div class="skill-lock hidden"></div><div class="skill-cd"></div>
         </div>
         <div class="skill-slot chain-slot" data-skill="2" title="Вспышка Разлома [3] — Ур. 2 · Цепочка I">
-          <span class="skill-key">3</span><span class="skill-icon">💥</span><span class="skill-name">Разлом</span>
+          <span class="skill-key">3</span><span class="skill-icon"><svg viewBox="0 0 32 32" aria-hidden="true">
+            <defs><linearGradient id="rune2" x2="25%" y2="100%"><stop stop-color="#fffdd5"/><stop offset=".36" stop-color="#ff5d64"/><stop offset="1" stop-color="#ac0cf5"/></linearGradient></defs>
+            <path fill="url(#rune2)" stroke="#fff4cc" stroke-width=".55" d="M16 0L19 10 29 3 23 14 32 17 22 20 24 30 16 23 6 31 10 20 0 16 10 13 5 4 14 10Z"/>
+            <path fill="#fffde1" d="M17 6L18 14 25 12 20 17 23 22 16 20 11 25 13 18 5 16 14 15Z"/>
+            <path fill="#ffffff" d="M16 11L19 17 16 21 13 16Z"/>
+          </svg></span><span class="skill-name">Разлом</span>
           <div class="skill-lock hidden">Ур.2</div><div class="skill-cd"></div>
         </div>
         <div class="skill-slot" data-skill="3" title="Копьё Света [4] — Ур. 3 · Открывает Цепочку II [5]">
-          <span class="skill-key">4</span><span class="skill-icon">🔱</span><span class="skill-name">Копьё</span>
+          <span class="skill-key">4</span><span class="skill-icon"><svg viewBox="0 0 32 32" aria-hidden="true">
+            <defs><linearGradient id="rune3" x2="25%" y2="100%"><stop stop-color="#fffdd5"/><stop offset=".36" stop-color="#38faff"/><stop offset="1" stop-color="#2260fb"/></linearGradient></defs>
+            <path fill="url(#rune3)" stroke="#fff4cc" stroke-width=".55" d="M1 30L15 13 13 9 31 1 23 19 19 17Z"/>
+            <path fill="#fffde1" d="M2 30L28 4 21 15 19 14Z"/>
+            <path fill="#fff79e" d="M4 13L9 12 10 7 11 12 15 13 11 14 10 18 9 14ZM21 23L24 22 25 18 26 22 30 23 26 24 25 28 24 24Z"/>
+          </svg></span><span class="skill-name">Копьё</span>
           <div class="skill-lock hidden">Ур.3</div><div class="skill-cd"></div>
         </div>
         <div class="skill-slot chain-slot" data-skill="4" title="Суд Архангела [5] — Ур. 4 · Цепочка II + Оглушение">
-          <span class="skill-key">5</span><span class="skill-icon">⚡</span><span class="skill-name">Суд</span>
+          <span class="skill-key">5</span><span class="skill-icon"><svg viewBox="0 0 32 32" aria-hidden="true">
+            <defs><linearGradient id="rune4" x2="25%" y2="100%"><stop stop-color="#fffdd5"/><stop offset=".36" stop-color="#fff343"/><stop offset="1" stop-color="#ff6d07"/></linearGradient></defs>
+            <path fill="url(#rune4)" stroke="#fff4cc" stroke-width=".55" d="M13 1H29L19 12H27L5 32 12 19H4Z"/>
+            <path fill="#fffde1" d="M17 3H23L14 15H21L10 26 15 17H9Z"/>
+            <path fill="#ffffff" d="M1 9L6 10 7 15 8 10 12 9 8 8 7 3 6 8Z"/>
+          </svg></span><span class="skill-name">Суд</span>
           <div class="skill-lock hidden">Ур.4</div><div class="skill-cd"></div>
         </div>
         <div class="skill-slot" data-skill="5" title="Печать Исцеления [6]">
-          <span class="skill-key">6</span><span class="skill-icon">✨</span><span class="skill-name">Свет</span>
+          <span class="skill-key">6</span><span class="skill-icon"><svg viewBox="0 0 32 32" aria-hidden="true">
+            <defs><linearGradient id="rune5" x2="25%" y2="100%"><stop stop-color="#fffdd5"/><stop offset=".36" stop-color="#6affab"/><stop offset="1" stop-color="#009e88"/></linearGradient></defs>
+            <path fill="url(#rune5)" stroke="#fff4cc" stroke-width=".55" d="M16 1L29 6V16Q27 26 16 31Q5 26 3 16V6Z"/>
+            <path fill="#fffde1" d="M13 7H19V12H24V18H19V24H13V18H8V12H13Z"/>
+            <path fill="#eeffbd" d="M5 8L16 3 27 8 16 6Z"/>
+          </svg></span><span class="skill-name">Свет</span>
           <div class="skill-lock hidden"></div><div class="skill-cd"></div>
         </div>
         <div class="skill-slot" data-skill="6" title="Крылья Архангела [7] — Ур. 5">
-          <span class="skill-key">7</span><span class="skill-icon">🪽</span><span class="skill-name">Крылья</span>
+          <span class="skill-key">7</span><span class="skill-icon"><svg viewBox="0 0 32 32" aria-hidden="true">
+            <defs><linearGradient id="rune6" x2="25%" y2="100%"><stop stop-color="#fffdd5"/><stop offset=".36" stop-color="#fff8b6"/><stop offset="1" stop-color="#ff992e"/></linearGradient></defs>
+            <path fill="url(#rune6)" stroke="#fff4cc" stroke-width=".55" d="M15 27Q16 12 1 3L3 13 8 16 4 16 8 22ZM17 27Q16 12 31 3L29 13 24 16 28 16 24 22Z"/>
+            <path fill="#fffde1" d="M3 7L13 17 10 12ZM29 7L19 17 22 12ZM16 1L18 6 22 7 18 9 16 14 14 9 10 7 14 6Z"/>
+            <path fill="#ffdf54" d="M16 17L20 23 16 31 12 23Z"/>
+          </svg></span><span class="skill-name">Крылья</span>
           <div class="skill-lock hidden">Ур.5</div><div class="skill-cd"></div>
         </div>
 
@@ -178,7 +216,12 @@
         <!-- Divine Stone Skill Slot [R] -->
         <div class="skill-slot stone-slot" id="stone-slot" title="Умение Божественного Камня в посохе [R]">
           <span class="skill-key">R</span>
-          <span class="skill-icon" id="stone-slot-icon">💎</span>
+          <span class="skill-icon" id="stone-slot-icon"><svg viewBox="0 0 32 32" aria-hidden="true">
+            <defs><linearGradient id="rune7" x2="25%" y2="100%"><stop stop-color="#fffdd5"/><stop offset=".36" stop-color="#62edff"/><stop offset="1" stop-color="#8421ed"/></linearGradient></defs>
+            <path fill="url(#rune7)" stroke="#fff4cc" stroke-width=".55" d="M3 11L10 3H22L29 11 16 30Z"/>
+            <path fill="#fffde1" d="M4 11L11 5 13 11 16 27 9 12ZM16 5L21 11H12Z"/>
+            <path fill="#96ffff" d="M17 26L21 12H27ZM17 5H22L27 10H22Z"/>
+          </svg></span>
           <span class="skill-name" id="stone-slot-name">Камень</span>
           <div class="skill-lock" id="stone-slot-lock">Нет</div>
           <div class="skill-cd"></div>
@@ -187,7 +230,12 @@
         <!-- Dark Entity Ultimate Form [8] (Unlocks at 50 Bible Pages!) -->
         <div class="skill-slot dark-entity-slot" id="dark-entity-slot" title="Тёмная Сущность [8] — Открывается при сборе 50 листов Библии!">
           <span class="skill-key">8</span>
-          <span class="skill-icon">😈</span>
+          <span class="skill-icon"><svg viewBox="0 0 32 32" aria-hidden="true">
+            <defs><linearGradient id="rune8" x2="25%" y2="100%"><stop stop-color="#fffdd5"/><stop offset=".36" stop-color="#ff4999"/><stop offset="1" stop-color="#7821ec"/></linearGradient></defs>
+            <path fill="url(#rune8)" stroke="#fff4cc" stroke-width=".55" d="M2 1L12 10 16 8 20 10 30 1 27 17 22 25 16 31 10 25 5 17Z"/>
+            <path fill="#fffde1" d="M7 14L14 17 13 21 9 19ZM25 14L18 17 19 21 23 19Z"/>
+            <path fill="#ff163a" d="M16 12L19 16 16 22 13 16ZM11 23L16 26 21 23 16 29Z"/>
+          </svg></span>
           <span class="skill-name">Сущность</span>
           <div class="skill-lock" id="dark-entity-lock">0/50</div>
           <div class="skill-cd"></div>
@@ -196,11 +244,21 @@
         <div class="bar-sep"></div>
 
         <div class="skill-slot" id="potion-slot" title="Зелье лечения [F] (+75 HP)">
-          <span class="skill-key">F</span><span class="skill-icon">🧪</span><span class="skill-name" id="potion-slot-count">x3</span>
+          <span class="skill-key">F</span><span class="skill-icon"><svg viewBox="0 0 32 32" aria-hidden="true">
+            <defs><linearGradient id="rune9" x2="25%" y2="100%"><stop stop-color="#fffdd5"/><stop offset=".36" stop-color="#ff5784"/><stop offset="1" stop-color="#c00048"/></linearGradient></defs>
+            <path fill="url(#rune9)" stroke="#fff4cc" stroke-width=".55" d="M11 5H21V12C33 18 27 31 16 31S0 18 11 12Z"/>
+            <path fill="#fffde1" d="M7 18Q14 15 23 18L19 14V8H13V14ZM8 21Q8 26 14 27L11 21Z"/>
+            <path fill="#ffca4b" d="M10 2H22V6H10Z"/>
+          </svg></span><span class="skill-name" id="potion-slot-count">x3</span>
           <div class="skill-cd"></div>
         </div>
         <div class="skill-slot" id="dash-slot" title="Рывок / Уклонение [Shift]">
-          <span class="skill-key">Shift</span><span class="skill-icon">💨</span><span class="skill-name">Рывок</span>
+          <span class="skill-key">Shift</span><span class="skill-icon"><svg viewBox="0 0 32 32" aria-hidden="true">
+            <defs><linearGradient id="rune10" x2="25%" y2="100%"><stop stop-color="#fffdd5"/><stop offset=".36" stop-color="#50fff6"/><stop offset="1" stop-color="#2474ff"/></linearGradient></defs>
+            <path fill="url(#rune10)" stroke="#fff4cc" stroke-width=".55" d="M1 7L15 5 26 16 15 27 1 25 12 16Z"/>
+            <path fill="#fffde1" d="M5 9L14 8 22 16 14 24 5 23 17 16Z"/>
+            <path fill="#bfffff" d="M19 3L31 16 19 29 27 16Z"/>
+          </svg></span><span class="skill-name">Рывок</span>
           <div class="skill-cd"></div>
         </div>
       </div>
@@ -221,11 +279,11 @@
         <div class="inv-col" style="display:flex;flex-direction:column;align-items:center">
           <canvas id="worldmap-canvas" width="320" height="320" class="worldmap-canvas"></canvas>
           <div style="font-size:11px;color:#b8aa94;margin-top:8px">
-            🟡 Листы-нычки · 🟠 Замковые листы · 🟣 Элита · 🔴 Босс
+            Голубые точки — поселения · Золотые — листы и экспедиции
           </div>
         </div>
         <div class="inv-col">
-          <div class="section-label">Быстрое перемещение (телепорт)</div>
+          <div class="section-label">Экспедиции и быстрые переходы</div>
           <div id="fast-travel-list" class="item-list"></div>
         </div>
       </div>

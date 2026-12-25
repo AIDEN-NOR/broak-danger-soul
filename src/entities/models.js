@@ -222,7 +222,6 @@ export function createBlacksmithModel(models) {
     root.add(meshRoot);
   }
 
-  // Glowing forge marker above Blacksmith Dobrynya
   const forgeMarker = new THREE.Mesh(
     new THREE.OctahedronGeometry(0.28, 0),
     new THREE.MeshBasicMaterial({ color: 0xffaa33 })
@@ -231,6 +230,43 @@ export function createBlacksmithModel(models) {
   root.add(forgeMarker);
 
   return { root, mixer, playAnim, forgeMarker };
+}
+
+export function createKingModel(models) {
+  const root = new THREE.Group();
+  const gltf = models.king;
+  const meshRoot = cloneModelScene(gltf, true);
+  const { mixer, playAnim } = buildAnimController(meshRoot, gltf);
+  if (meshRoot) {
+    meshRoot.scale.setScalar(1.28);
+    root.add(meshRoot);
+  }
+  // Golden Royal Crown floating cleanly atop King Vsevolod
+  const crown = new THREE.Mesh(
+    new THREE.TorusGeometry(0.32, 0.08, 8, 18),
+    new THREE.MeshBasicMaterial({ color: 0xffd740 })
+  );
+  crown.rotation.x = Math.PI / 2;
+  crown.position.y = 3.25;
+  root.add(crown);
+
+  const kingLight = new THREE.PointLight(0xffd740, 4.5, 14);
+  kingLight.position.set(0, 3.0, 0.8);
+  root.add(kingLight);
+
+  return { root, mixer, playAnim, crown };
+}
+
+export function createVillagerModel(models) {
+  const root = new THREE.Group();
+  const gltf = models.villager;
+  const meshRoot = cloneModelScene(gltf, true);
+  const { mixer, playAnim } = buildAnimController(meshRoot, gltf);
+  if (meshRoot) {
+    meshRoot.scale.setScalar(1.0);
+    root.add(meshRoot);
+  }
+  return { root, mixer, playAnim };
 }
 
 export function createSpiritModel() {

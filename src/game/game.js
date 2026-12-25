@@ -1,3 +1,5 @@
+import { Spells } from './spells.js';
+import { WORLD_RADIUS, FRONTIER } from '../data/frontier.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -21,6 +23,8 @@ import {
   createHeroModel,
   createHermitModel,
   createBlacksmithModel,
+  createKingModel,
+  createVillagerModel,
   createSpiritModel,
   createEnemyModel
 } from '../entities/models.js';
@@ -30,6 +34,9 @@ class BroakDangerSoulGame {
     this.container = document.getElementById('game-container');
     this.ready = false;
     this.started = false;
+    this.counterTime = 0;
+    this.combatCue = document.getElementById('combat-cue');
+    this.bearing = document.getElementById('bearing');
     this.modalOpen = false;
     this.clock = new THREE.Clock();
     this.elapsed = 0;
@@ -84,13 +91,17 @@ class BroakDangerSoulGame {
 
     this.storyIndex = 0;
     this.progress = {
+      discovered: [],
       impsKilled: 0,
       wolfLeaderKilled: false,
       spiritResolved: false,
       eliteKnightKilled: false,
       bossDefeated: false,
       yaropolkGifted: false,
-      zlataBlessed: false
+      zlataBlessed: false,
+      kingQuestAccepted: false,
+      priestDefeated: false,
+      kingRewardClaimed: false
     };
 
     this.enemies = [];
@@ -150,6 +161,7 @@ class BroakDangerSoulGame {
 
   initRendererAndComposer() {
     this.scene = new THREE.Scene();
+    this.spells = new Spells(this.scene);
     this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.2, 420);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -206,6 +218,7 @@ class BroakDangerSoulGame {
         potions: this.player.potions,
         moralPath: this.player.moralPath,
         pagesCount: this.player.pagesCount,
+        openedChests: this.world.chests.filter(c => c.opened).map(c => c.id),
         collectedPageIds: Array.from(this.collectedPageIds),
         unlockedStones: this.player.unlockedStones,
         activeStone: this.player.activeStone,
@@ -235,6 +248,9 @@ class BroakDangerSoulGame {
       this.storyIndex = d.storyIndex || 0;
       this.progress = { ...this.progress, ...(d.progress || {}) };
 
+      for (const chest of this.world.chests) {
+        if (d.openedChests?.includes(chest.id)) this.markChestOpened(chest);
+      }
       if (Array.isArray(d.collectedPageIds)) {
         this.collectedPageIds = new Set(d.collectedPageIds);
         (this.world.biblePages || []).forEach((p) => {
@@ -243,7 +259,7 @@ class BroakDangerSoulGame {
             p.group.visible = false;
           }
         });
-        this.player.pagesCount = this.collectedPageIds.size;
+        this.player.pagesCount = Math.min(50, Math.max(d.pagesCount || 0, this.collectedPageIds.size));
       }
 
       if (d.activeStone && this.player.unlockedStones.includes(d.activeStone)) {
@@ -318,6 +334,37 @@ class BroakDangerSoulGame {
     this.zlata.root.rotation.y = -0.6;
     this.scene.add(this.zlata.root);
 
+    // NPC 7: King Vsevolod in Royal Castle City!
+    const kx = WORLD_LOCATIONS.royalCity.x, kz = WORLD_LOCATIONS.royalCity.z + 8;
+    this.king = createKingModel(this.models);
+    this.king.root.position.set(kx, getTerrainHeight(kx, kz), kz);
+    this.king.root.rotation.y = Math.PI;
+    this.scene.add(this.king.root);
+
+    // Living Castle Townspeople (5 strolling & standing citizens!)
+    this.villagers = [];
+    const vConfigs = [
+      { x: -7, z: 76, patrolX: -7, patrolZ: 92 },
+      { x: 7, z: 78, patrolX: 7, patrolZ: 90 },
+      { x: -11, z: 86, patrolX: 4, patrolZ: 86 },
+      { x: -12, z: 79, patrolX: -12, patrolZ: 79 },
+      { x: 11, z: 76, patrolX: 11, patrolZ: 76 }
+    ];
+    vConfigs.forEach((vc, idx) => {
+      const vm = createVillagerModel(this.models);
+      const vy = getTerrainHeight(vc.x, vc.z);
+      vm.root.position.set(vc.x, vy, vc.z);
+      this.scene.add(vm.root);
+      this.villagers.push({
+        model: vm,
+        start: new THREE.Vector3(vc.x, vy, vc.z),
+        end: new THREE.Vector3(vc.patrolX, getTerrainHeight(vc.patrolX, vc.patrolZ), vc.patrolZ),
+        pos: new THREE.Vector3(vc.x, vy, vc.z),
+        dir: 1,
+        speed: 2.2 + (idx % 2) * 0.5
+      });
+    });
+
     this.spawnEnemies();
   }
 
@@ -333,6 +380,7 @@ class BroakDangerSoulGame {
       { type: 'wolf', x: WORLD_LOCATIONS.goldenGrove.x - 6, z: WORLD_LOCATIONS.goldenGrove.z + 4 },
       { type: 'elite_knight', x: WORLD_LOCATIONS.pogostCastle.x, z: WORLD_LOCATIONS.pogostCastle.z },
       { type: 'elite_knight', x: WORLD_LOCATIONS.frostPass.x, z: WORLD_LOCATIONS.frostPass.z },
+      { type: 'possessed_priest', x: WORLD_LOCATIONS.royalChurch.x - 2, z: WORLD_LOCATIONS.royalChurch.z },
       { type: 'boss_serpent', x: WORLD_LOCATIONS.bossCastle.x, z: WORLD_LOCATIONS.bossCastle.z - 4 }
     ];
 
@@ -424,7 +472,7 @@ class BroakDangerSoulGame {
       this.started = true;
       this.ui.titleScreen.classList.add('hidden');
       this.ui.hud.classList.remove('hidden');
-      this.showBanner('Следуйте по компасу сверху: поговорите с Отшельником [E]!');
+      this.showBanner('Удерживайте 1 для ударов · Shift перед попаданием открывает контрудар');
     });
 
     document.getElementById('btn-reset-save').addEventListener('click', () => {
@@ -453,10 +501,23 @@ class BroakDangerSoulGame {
       this.composer.setSize(window.innerWidth, window.innerHeight);
     });
 
+    window.addEventListener('blur', () => {
+      this.keys = {};
+      this.isOrbiting = false;
+      if (this.started && !this.modalOpen) this.toggleInventory(true);
+    });
     window.addEventListener('keydown', (e) => {
       const code = e.code;
+      if (code === 'Tab' && this.started && !this.modalOpen) e.preventDefault();
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (this.modalOpen && [this.ui.dialogueModal, this.ui.finaleModal, this.ui.deathModal]
+        .some(el => !el.classList.contains('hidden'))) return;
       this.keys[code] = true;
       if (!this.started || this.player.dead) return;
+      if (code === 'KeyH' && !this.modalOpen) {
+        this.ui.hud.classList.toggle('hidden');
+        return;
+      }
       if (code === 'KeyI') return this.toggleInventory();
       if (code === 'KeyM') return this.toggleWorldMap();
       if (code === 'Escape' && this.modalOpen) {
@@ -558,7 +619,10 @@ class BroakDangerSoulGame {
 
     this.ui.stoneBadge.classList.remove('hidden');
     this.ui.stoneBadge.textContent = `${stone.icon} ${stone.element}`;
-    this.ui.stoneSlotIcon.textContent = stone.icon;
+    this.ui.stoneSlotIcon.style.color = stone.cssColor;
+    this.ui.stoneSlot.style.setProperty("--tone", stone.cssColor);
+    this.ui.stoneSlot.style.setProperty("--shade", stone.cssColor);
+    this.ui.stoneSlotIcon.querySelectorAll("stop")[1].setAttribute("stop-color", stone.cssColor);
     this.ui.stoneSlotName.textContent = stone.element;
     this.ui.stoneSlotLock.classList.add('hidden');
     this.ui.stoneSlot.style.borderColor = stone.cssColor;
@@ -631,10 +695,16 @@ class BroakDangerSoulGame {
     this.hero.playAnim('Spellcast_Shoot', 0.08, true);
 
     const dmg = Math.round((stone.damage + stats.bonusDamage) * stats.damageMult);
+    const type = stone.id === 'fire' ? 'meteor' : 'lightning';
+    this.spells.launch(this.hero.handGlow, target, type, stone.colorHex, () => {
+      this.resolveStone(target, stone, dmg);
+    });
+  }
+
+  resolveStone(target, stone, dmg) {
     this.shakeTimer = 0.25;
     if (stone.id === 'fire') {
       sound.playRiftBurst();
-      this.spawnMeteor(target.pos, stone.colorHex);
       this.spawnShockwave(target.pos, stone.aoeRadius, stone.colorHex);
       this.spawnBurst(target.pos.clone().add(new THREE.Vector3(0, 1.6, 0)), stone.colorHex, 38);
     } else {
@@ -642,9 +712,9 @@ class BroakDangerSoulGame {
       sound.playArchangelWing();
       this.spawnSkyPillar(target.pos, stone.colorHex);
       this.spawnShockwave(target.pos, stone.aoeRadius, stone.colorHex);
-      let prevPos = this.player.pos.clone().add(new THREE.Vector3(0, 1.8, 0));
+      let prevPos = target.pos.clone().add(new THREE.Vector3(0, 1.8, 0));
       this.enemies.forEach((e) => {
-        if (e.alive && e.pos.distanceTo(target.pos) <= stone.aoeRadius + (e.isBoss ? 2.2 : 0)) {
+        if (e !== target && e.alive && e.pos.distanceTo(target.pos) <= stone.aoeRadius + (e.isBoss ? 2.2 : 0)) {
           const ep = e.pos.clone().add(new THREE.Vector3(0, 1.6, 0));
           this.spawnLightningBolt(prevPos, ep, stone.colorHex);
           prevPos = ep;
@@ -711,24 +781,44 @@ class BroakDangerSoulGame {
       ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(s, g); ctx.stroke();
     }
 
-    const toW = (wx, wz) => ({ x: half + wx * 1.15, y: half + (wz + 25) * 1.15 });
+    const extent = Math.max(130, Math.abs(this.player.pos.x), Math.abs(this.player.pos.z),
+      ...(this.destination ? [Math.abs(this.destination.x),Math.abs(this.destination.z)] : []));
+    const scale = 143 / extent;
+    const toW = (wx, wz) => ({ x: half + wx * scale, y: half + wz * scale });
+    const travel = [...FRONTIER, ...Object.values(WORLD_LOCATIONS)];
+
+    if (this.destination) {
+      const start = toW(this.player.pos.x, this.player.pos.z);
+      const end = toW(this.destination.x, this.destination.z);
+      ctx.save();
+      ctx.strokeStyle = '#ffe4a0';
+      ctx.setLineDash([5,4]);
+      ctx.beginPath(); ctx.moveTo(start.x,start.y); ctx.lineTo(end.x,end.y); ctx.stroke();
+      ctx.beginPath(); ctx.arc(end.x,end.y,9,0,Math.PI*2); ctx.stroke();
+      ctx.restore();
+    }
 
     // Remaining 50 Bible Pages
     (this.world.biblePages || []).forEach((p) => {
-      if (p.collected) return;
+      if (p.collected || scale < 0.8 || this.player.pagesCount >= 50) return;
       const pt = toW(p.pos.x, p.pos.z);
       ctx.fillStyle = p.castle ? '#ff7b29' : '#ffe066';
       ctx.beginPath(); ctx.arc(pt.x, pt.y, p.castle ? 3.5 : 2.3, 0, Math.PI * 2); ctx.fill();
     });
 
     // Landmarks
-    Object.values(WORLD_LOCATIONS).forEach((loc) => {
+    travel.forEach((loc) => {
       const pt = toW(loc.x, loc.z);
-      ctx.fillStyle = '#38bdf8';
+      ctx.fillStyle = loc.id ? '#ffcb65' : '#38bdf8';
+      if (scale < 0.8 && !loc.id) {
+        ctx.fillRect(pt.x-1,pt.y-1,3,3);
+        return;
+      }
       ctx.beginPath(); ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#efe5d4';
       ctx.font = 'bold 9px sans-serif';
-      ctx.fillText(loc.name.split(' ')[0], pt.x - 14, pt.y - 7);
+      const title = loc.name.split(' ')[0];
+      ctx.fillText(title, Math.min(s-ctx.measureText(title).width-3, Math.max(3,pt.x-14)), pt.y-7);
     });
 
     // Player marker
@@ -738,12 +828,24 @@ class BroakDangerSoulGame {
 
     // Fast-Travel Buttons
     this.ui.fastTravelList.innerHTML = '';
-    Object.values(WORLD_LOCATIONS).forEach((loc) => {
+    travel.forEach((loc) => {
       const div = document.createElement('div');
       div.className = 'item-card rarity-rare';
       div.innerHTML = `<div class="item-icon">🧭</div><div class="item-info"><div class="item-name">${loc.name}</div><div class="item-meta">Нажмите для быстрого перемещения</div></div>`;
+      if (loc.id && !this.progress.discovered.includes(loc.id)) {
+        const distance = Math.round(Math.hypot(loc.x-this.player.pos.x, loc.z-this.player.pos.z));
+        div.querySelector('.item-meta').textContent = (this.destination === loc ? 'Снять метку' : 'Указать путь') + ' · ' + distance + ' м · +' + loc.gold + ' золота';
+        div.onclick = () => {
+          this.destination = this.destination === loc ? null : loc;
+          this.toggleWorldMap(false);
+        };
+        this.ui.fastTravelList.appendChild(div);
+        return;
+      }
       div.addEventListener('click', () => {
+        this.destination = null;
         const ty = getTerrainHeight(loc.x, loc.z + 5);
+        this.spells.clear();
         this.player.pos.set(loc.x, ty, loc.z + 5);
         this.hero.root.position.copy(this.player.pos);
         this.toggleWorldMap(false);
@@ -906,7 +1008,20 @@ class BroakDangerSoulGame {
     this.selectedTarget = alive[(alive.indexOf(this.selectedTarget) + 1) % alive.length];
   }
 
+  markChestOpened(chest) {
+    chest.opened = true;
+    chest.glow.intensity = 0;
+    chest.mesh.scale.set(1.2, 0.75, 1.2);
+  }
+
   tryInteract() {
+    if (this.player.pos.distanceTo(this.king.root.position) < 7.0) {
+      if (this.progress.priestDefeated && !this.progress.kingRewardClaimed) return this.openDialogue('king_reward');
+      return this.openDialogue('king_quest');
+    }
+    if ((this.villagers || []).some((v) => this.player.pos.distanceTo(v.pos) < 5.0)) {
+      return this.openDialogue('villager_rumor');
+    }
     if (this.player.pos.distanceTo(this.hermit.root.position) < 6.5) return this.openHermitDialogue();
     if (this.player.pos.distanceTo(this.seraphim.root.position) < 6.5) return this.openDialogue('seraphim_story');
     if (this.player.pos.distanceTo(this.blacksmith.root.position) < 7.0) return this.openBlacksmithInteraction();
@@ -916,9 +1031,7 @@ class BroakDangerSoulGame {
 
     for (const ch of this.world.chests || []) {
       if (!ch.opened && this.player.pos.distanceTo(ch.pos) < 5.5) {
-        ch.opened = true;
-        ch.glow.intensity = 0;
-        ch.mesh.scale.set(1.2, 0.75, 1.2);
+        this.markChestOpened(ch);
         this.player.gold += ch.gold;
         this.player.potions += ch.potions;
         let msg = `🪙 ${ch.label}: +${ch.gold} золота, +${ch.potions} зелья`;
@@ -1007,6 +1120,21 @@ class BroakDangerSoulGame {
         this.showBanner('🔮 Благословение Ведуньи Златы (+50 XP)!');
         this.saveGame();
       }
+    } else if (action === 'accept_king_quest') {
+      this.progress.kingQuestAccepted = true;
+      sound.playQuestComplete();
+      this.showBanner('👑 Королевский квест: войдите в Церковь (восток замка) и освободите Отца Мефодия!');
+      this.saveGame();
+    } else if (action === 'claim_king_reward') {
+      if (!this.progress.kingRewardClaimed) {
+        this.progress.kingRewardClaimed = true;
+        this.player.gold += 200;
+        this.gainXp(220);
+        this.awardBiblePages(3, 'Королевская Казна');
+        sound.playQuestComplete();
+        this.showBanner('👑 Королевская награда получена: +3 листа Библии, +200 🪙, +220 XP!');
+        this.saveGame();
+      }
     } else if (action === 'trigger_finale') {
       this.storyIndex = 9;
       this.saveGame();
@@ -1051,6 +1179,12 @@ class BroakDangerSoulGame {
     if (this.keys.KeyA) dir.sub(right);
     if (dir.lengthSq() < 0.01) dir.set(Math.sin(this.player.yaw), 0, Math.cos(this.player.yaw));
     else dir.normalize();
+    if (this.telegraphs.some(t => this.inDanger(t) && t.duration - t.elapsed <= 0.26)) {
+      this.counterTime = 3;
+      this.player.skillCooldowns[0] = 0;
+      this.spawnShockwave(this.player.pos, 4, 0x5fffea);
+      this.spawnFloatingText(this.player.pos, 'ТОЧНОЕ УКЛОНЕНИЕ', 'heal');
+    }
     this.player.dashDir.copy(dir);
     this.player.dashTimer = 0.28;
     this.player.invulnTimer = 0.45;
@@ -1058,6 +1192,11 @@ class BroakDangerSoulGame {
     this.hero.playAnim('Dodge_Forward', 0.06, true);
     sound.playDash();
     this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 1, 0)), 0xffaa44, 16);
+  }
+
+  inDanger(t) {
+    return (!t.owner || (t.owner.alive && t.owner.stunTimer <= 0)) &&
+      Math.hypot(this.player.pos.x - t.x, this.player.pos.z - t.z) <= t.radius;
   }
 
   useSkill(idx) {
@@ -1086,7 +1225,10 @@ class BroakDangerSoulGame {
     if (!this.selectedTarget || !this.selectedTarget.alive) this.cycleTarget();
     const target = this.selectedTarget;
     if (!target || !target.alive) return this.showBanner('Нет цели поблизости! Нажмите Tab.');
-    if (this.player.pos.distanceTo(target.pos) > skill.range + (target.isBoss ? 2.8 : 0)) return this.showBanner('Цель слишком далеко!');
+    const counter = idx === 0 && this.counterTime > 0;
+    const reach = (counter ? 12 : skill.range) + (target.isBoss ? 2.8 : 0);
+    if (this.player.pos.distanceTo(target.pos) > reach) return this.showBanner('Цель слишком далеко!');
+    if (counter) this.counterTime = 0;
 
     this.player.yaw = Math.atan2(target.pos.x - this.player.pos.x, target.pos.z - this.player.pos.z);
     this.player.attackAnimTimer = 0.52;
@@ -1097,7 +1239,7 @@ class BroakDangerSoulGame {
 
     const fireBonus = (skill.type === 'fire' || skill.type === 'chain_aoe') && this.player.moralPath === 'dark' ? 1.3 : 1.0;
     const isCrit = Math.random() < stats.crit;
-    const rawDamage = Math.round((skill.damage + stats.bonusDamage) * fireBonus * stats.damageMult * (1 + (this.player.level - 1) * 0.14) * (isCrit ? 1.55 : 1.0));
+    const rawDamage = Math.round((counter ? 2 : 1) * (skill.damage + stats.bonusDamage) * fireBonus * stats.damageMult * (1 + (this.player.level - 1) * 0.14) * (isCrit ? 1.55 : 1.0));
 
     this.player.curse = Math.max(0, Math.min(100, this.player.curse + skill.curseDelta));
     if (skill.opensChain === 'fire' && this.player.level >= 2) this.player.fireChainTimer = skill.chainWindow;
@@ -1105,27 +1247,40 @@ class BroakDangerSoulGame {
     if (skill.requiresChain === 'fire') this.player.fireChainTimer = 0;
     if (skill.requiresChain === 'light') this.player.lightChainTimer = 0;
 
-    let dealt = 0;
-    if (skill.id === 'staff_strike') { sound.playStaffHit(); dealt += this.damageEnemy(target, rawDamage, isCrit, 'normal'); this.spawnBurst(target.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), skill.color, 12); }
-    else if (skill.id === 'ash_claw') { sound.playFireClaw(); dealt += this.damageEnemy(target, rawDamage, isCrit, 'fire'); this.spawnBurst(target.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), skill.color, 22); }
-    else if (skill.id === 'rift_burst') {
-      sound.playRiftBurst(); this.shakeTimer = 0.22; this.spawnShockwave(target.pos, skill.aoeRadius, 0xff451a);
-      this.enemies.forEach((e) => { if (e.alive && e.pos.distanceTo(target.pos) <= skill.aoeRadius + (e.isBoss ? 2.2 : 0)) dealt += this.damageEnemy(e, rawDamage, isCrit, 'fire'); });
-    } else if (skill.id === 'light_spear') {
-      sound.playHeal();
-      this.spawnProjectile(this.player.pos.clone().add(new THREE.Vector3(0, 1.7, 0)), target.pos.clone().add(new THREE.Vector3(0, 1.4, 0)), 0x7ce8ff);
-      dealt += this.damageEnemy(target, rawDamage, isCrit, 'normal');
-      this.spawnBurst(target.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0x7ce8ff, 22);
-    } else if (skill.id === 'archangel_judgment') {
-      sound.playArchangelWing(); this.shakeTimer = 0.25; this.spawnSkyPillar(target.pos, 0xfff099); this.spawnShockwave(target.pos, skill.aoeRadius, 0xfff099);
-      this.enemies.forEach((e) => { if (e.alive && e.pos.distanceTo(target.pos) <= skill.aoeRadius + (e.isBoss ? 2 : 0)) { dealt += this.damageEnemy(e, rawDamage, true, 'crit'); if (!e.isBoss) e.stunTimer = skill.stunDuration; } });
-    } else if (skill.id === 'archangel_wing') {
-      sound.playArchangelWing(); this.player.wingsTimer = 3.2; this.shakeTimer = 0.32; this.spawnShockwave(target.pos, skill.aoeRadius, 0xffe484);
-      this.enemies.forEach((e) => { if (e.alive && e.pos.distanceTo(target.pos) <= skill.aoeRadius + (e.isBoss ? 2.4 : 0)) dealt += this.damageEnemy(e, rawDamage, true, 'crit'); });
-    }
+    const color = counter ? 0x5fffea : skill.color;
+    if (skill.id === 'archangel_wing') this.player.wingsTimer = 3.2;
+    sound.playNoise(0.13, 0.055, 1900);
+    this.spells.launch(this.hero.handGlow, target, counter ? 'counter' : skill.id, color, point => {
+      if (!target.alive && !skill.aoeRadius) return;
+      this.spawnBurst(point, color, skill.aoeRadius ? 30 : 14);
+      if (counter && !target.isBoss) target.stunTimer = 1.2;
+      this.resolveSkill(target, skill, rawDamage, isCrit, stats.lifesteal);
+    });
+  }
 
-    if (stats.lifesteal > 0 && dealt > 0) {
-      const leech = Math.max(1, Math.round(dealt * stats.lifesteal));
+  resolveSkill(target, skill, damage, critical, lifesteal) {
+    const fire = skill.type === 'fire' || skill.type === 'chain_aoe';
+    const judgment = skill.id === 'archangel_judgment';
+    const wings = skill.id === 'archangel_wing';
+    if (skill.aoeRadius) {
+      this.shakeTimer = wings ? 0.32 : 0.22;
+      this.spawnShockwave(target.pos, skill.aoeRadius, skill.color);
+      if (judgment) this.spawnSkyPillar(target.pos, skill.color);
+    }
+    if (wings || judgment) sound.playArchangelWing();
+    else if (skill.id === 'rift_burst') sound.playRiftBurst();
+    else if (fire) sound.playFireClaw();
+    else sound.playStaffHit();
+
+    let dealt = 0;
+    for (const enemy of skill.aoeRadius ? this.enemies : [target]) {
+      const extra = enemy.isBoss ? (wings ? 2.4 : judgment ? 2 : 2.2) : 0;
+      if (!enemy.alive || (skill.aoeRadius && enemy.pos.distanceTo(target.pos) > skill.aoeRadius + extra)) continue;
+      dealt += this.damageEnemy(enemy, damage, critical || wings || judgment, fire ? 'fire' : 'normal');
+      if (judgment && !enemy.isBoss && enemy.alive) enemy.stunTimer = skill.stunDuration;
+    }
+    if (lifesteal > 0 && dealt > 0) {
+      const leech = Math.max(1, Math.round(dealt * lifesteal));
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + leech);
       this.spawnFloatingText(this.player.pos.clone().add(new THREE.Vector3(0, 2.3, 0)), `+${leech}`, 'heal');
     }
@@ -1146,6 +1301,7 @@ class BroakDangerSoulGame {
   }
 
   awardBiblePages(count, sourceLabel = '') {
+    count = Math.min(count, 50 - this.player.pagesCount);
     if (count <= 0) return;
     const prev = this.player.pagesCount;
     this.player.pagesCount = Math.min(50, this.player.pagesCount + count);
@@ -1195,11 +1351,20 @@ class BroakDangerSoulGame {
       if (this.storyIndex < 7) this.storyIndex = 7;
       this.showBanner('🌪️ Проклятый Витязь повержен! Вы обрели Камень Воздуха! Путь в Северную Цитадель открыт!');
     }
-    if (enemy.isBoss && !this.progress.bossDefeated) {
+    if (enemy.isPriestBoss && !this.progress.priestDefeated) {
+      this.progress.priestDefeated = true;
+      this.clearTelegraphs();
+      if (this.world.churchDarkLight) this.world.churchDarkLight.color.setHex(0xffe484);
+      sound.playQuestComplete();
+      this.showBanner('⛪ Разум Отца Мефодия освобождён! Вернитесь к Королю Всеволоду!');
+      setTimeout(() => this.openDialogue('priest_freed'), 1100);
+    } else if (enemy.isBoss && !enemy.isPriestBoss && !this.progress.bossDefeated) {
       this.progress.bossDefeated = true;
       this.clearTelegraphs();
-      setTimeout(() => this.openDialogue('devil_vision'), 1300);
+      this.visionDelay = 1.3;
+      this.storyIndex = Math.max(8, this.storyIndex);
     }
+    this.saveGame();
   }
 
   damagePlayer(amount) {
@@ -1212,10 +1377,11 @@ class BroakDangerSoulGame {
     this.player.hp = Math.max(0, this.player.hp - dmg);
     sound.playHurt(); this.shakeTimer = 0.16;
     this.spawnFloatingText(this.player.pos.clone().add(new THREE.Vector3(0, 2.2, 0)), `-${dmg}`, 'enemy-hit');
-    if (this.player.hp <= 0) { this.player.dead = true; this.modalOpen = true; this.ui.deathModal.classList.remove('hidden'); }
+    if (this.player.hp <= 0) { this.spells.clear(); this.player.dead = true; this.modalOpen = true; this.ui.deathModal.classList.remove('hidden'); }
   }
 
   respawnPlayer() {
+    this.counterTime = 0;
     this.player.dead = false; this.modalOpen = false; this.ui.deathModal.classList.add('hidden');
     this.player.hp = this.player.maxHp; this.player.curse = 0;
     this.player.pos.set(0, getTerrainHeight(0, 31), 31);
@@ -1237,26 +1403,6 @@ class BroakDangerSoulGame {
       if (unlocked.length > 0) this.showBanner(`✦ УРОВЕНЬ ${this.player.level}! ОТКРЫТО УМЕНИЕ: ${unlocked.map((s) => `[${s.key}] ${s.name}`).join(', ')}!`);
       else this.showBanner(`✦ НОВЫЙ УРОВЕНЬ ${this.player.level}!`);
     }
-  }
-
-  spawnProjectile(fromPos, toPos, colorHex) {
-    const spear = new THREE.Mesh(
-      new THREE.ConeGeometry(0.14, 1.4, 6),
-      new THREE.MeshBasicMaterial({ color: colorHex })
-    );
-    spear.position.copy(fromPos);
-    spear.lookAt(toPos);
-    spear.rotateX(Math.PI / 2);
-    this.scene.add(spear);
-    this.vfxList.push({ mesh: spear, from: fromPos.clone(), to: toPos.clone(), life: 0.22, maxLife: 0.22, type: 'projectile' });
-  }
-
-  spawnMeteor(targetPos, colorHex) {
-    const start = targetPos.clone().add(new THREE.Vector3(4, 18, -4));
-    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.1, 1), new THREE.MeshBasicMaterial({ color: colorHex }));
-    rock.position.copy(start);
-    this.scene.add(rock);
-    this.vfxList.push({ mesh: rock, from: start, to: targetPos.clone().add(new THREE.Vector3(0, 0.5, 0)), life: 0.34, maxLife: 0.34, type: 'projectile' });
   }
 
   spawnLightningBolt(fromPos, toPos, colorHex) {
@@ -1284,25 +1430,40 @@ class BroakDangerSoulGame {
     this.vfxList.push({ mesh, life: 0.55, maxLife: 0.55, type: 'pillar' });
   }
 
-  spawnTelegraph(x, z, radius, duration, damage, label) {
+  spawnTelegraph(x, z, radius, duration, damage, label, owner = null) {
     const y = getTerrainHeight(x, z) + 0.14;
     const outer = new THREE.Mesh(new THREE.RingGeometry(radius - 0.28, radius, 36), new THREE.MeshBasicMaterial({ color: 0xff2e1f, side: THREE.DoubleSide, transparent: true, opacity: 0.95 }));
     outer.rotation.x = -Math.PI / 2; outer.position.set(x, y, z);
     const inner = new THREE.Mesh(new THREE.CircleGeometry(radius, 36), new THREE.MeshBasicMaterial({ color: 0xff451a, side: THREE.DoubleSide, transparent: true, opacity: 0.32 }));
     inner.rotation.x = -Math.PI / 2; inner.position.set(x, y - 0.02, z); inner.scale.setScalar(0.05);
     this.scene.add(outer, inner);
-    this.telegraphs.push({ x, z, radius, duration, elapsed: 0, damage, label, outer, inner });
+    this.telegraphs.push({ owner, x, z, radius, duration, elapsed: 0, damage, label, outer, inner });
   }
 
-  clearTelegraphs() { this.telegraphs.forEach((tg) => this.scene.remove(tg.outer, tg.inner)); this.telegraphs = []; }
+  removeEffect(mesh) {
+    this.scene.remove(mesh);
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+  }
+
+  removeWarning(t) {
+    this.removeEffect(t.outer);
+    this.removeEffect(t.inner);
+  }
+
+  clearTelegraphs() {
+    this.telegraphs.forEach(t => this.removeWarning(t));
+    this.telegraphs = [];
+  }
 
   spawnBurst(pos, colorHex, count = 16) {
     const geo = new THREE.SphereGeometry(0.11, 6, 6);
     const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+    const batch = { remaining: count };
     for (let i = 0; i < count; i++) {
       const m = new THREE.Mesh(geo, mat); m.position.copy(pos);
       this.scene.add(m);
-      this.vfxList.push({ mesh: m, vel: new THREE.Vector3((Math.random() - 0.5) * 8.5, 2.2 + Math.random() * 6, (Math.random() - 0.5) * 8.5), life: 0.45 + Math.random() * 0.35, maxLife: 0.8, type: 'particle' });
+      this.vfxList.push({ batch, mesh: m, vel: new THREE.Vector3((Math.random() - 0.5) * 8.5, 2.2 + Math.random() * 6, (Math.random() - 0.5) * 8.5), life: 0.45 + Math.random() * 0.35, maxLife: 0.8, type: 'particle' });
     }
   }
 
@@ -1346,6 +1507,17 @@ class BroakDangerSoulGame {
     if (this.player.attackAnimTimer > 0) this.player.attackAnimTimer = Math.max(0, this.player.attackAnimTimer - dt);
     if (this.player.wingsTimer > 0) this.player.wingsTimer = Math.max(0, this.player.wingsTimer - dt);
 
+    this.counterTime = Math.max(0, this.counterTime - dt);
+    if (this.keys.Digit1 && !this.player.skillCooldowns[0] && this.player.dashTimer <= 0) {
+      const nearby = e => e?.alive && e.pos.distanceTo(this.player.pos) <=
+        (this.counterTime ? 12 : SKILLS[0].range) + (e.isBoss ? 2.8 : 0);
+      if (!nearby(this.selectedTarget)) {
+        const next = this.enemies.filter(nearby).sort((a,b) =>
+          a.pos.distanceToSquared(this.player.pos) - b.pos.distanceToSquared(this.player.pos))[0];
+        if (next) this.selectedTarget = next;
+      }
+      if (nearby(this.selectedTarget)) this.useSkill(0);
+    }
     this.player.curse = Math.max(0, this.player.curse - dt * 2.2);
     // Laptop keyboard 360 camera rotation with ArrowLeft / ArrowRight or Q!
     if (this.keys.ArrowLeft || this.keys.KeyQ) this.camYaw += dt * 2.4;
@@ -1377,8 +1549,8 @@ class BroakDangerSoulGame {
       }
     }
 
-    this.player.pos.x = Math.max(-185, Math.min(185, this.player.pos.x));
-    this.player.pos.z = Math.max(-155, Math.min(105, this.player.pos.z));
+    this.player.pos.x = Math.max(-WORLD_RADIUS, Math.min(WORLD_RADIUS, this.player.pos.x));
+    this.player.pos.z = Math.max(-WORLD_RADIUS, Math.min(WORLD_RADIUS, this.player.pos.z));
 
     if (this.keys.Space && this.player.onGround) { this.player.velY = 8.8; this.player.onGround = false; }
     this.player.velY -= 22 * dt;
@@ -1386,13 +1558,24 @@ class BroakDangerSoulGame {
     const groundY = getTerrainHeight(this.player.pos.x, this.player.pos.z);
     if (this.player.pos.y <= groundY) { this.player.pos.y = groundY; this.player.velY = 0; this.player.onGround = true; }
 
+    if (this.destination && Math.hypot(this.destination.x-this.player.pos.x, this.destination.z-this.player.pos.z)<9) this.destination = null;
+    for (const site of FRONTIER) {
+      if (this.progress.discovered.includes(site.id) || Math.hypot(site.x-this.player.pos.x,site.z-this.player.pos.z)>10) continue;
+      this.progress.discovered.push(site.id);
+      this.player.gold += site.gold;
+      this.gainXp(60);
+      sound.playQuestComplete();
+      this.showBanner(site.name + ' · +' + site.gold + ' золота · +60 опыта · Открыт переход');
+      this.saveGame();
+    }
+
     // Auto-collect nearby Bible Pages (50 Pages across 3 Castles & Secret Caches!)
     for (const p of this.world.biblePages || []) {
-      if (!p.collected && this.player.pos.distanceTo(p.pos) < 3.2) {
+      if (this.player.pagesCount < 50 && !p.collected && this.player.pos.distanceTo(p.pos) < 3.2) {
         p.collected = true;
         p.group.visible = false;
         this.collectedPageIds.add(p.id);
-        this.player.pagesCount = this.collectedPageIds.size;
+        this.player.pagesCount = Math.min(50, this.player.pagesCount + 1);
         this.getHeroStats();
         this.gainXp(18);
         sound.playQuestComplete();
@@ -1428,7 +1611,7 @@ class BroakDangerSoulGame {
     const targetScale = isDark ? 1.42 : 1.0;
     this.hero.root.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), dt * 6);
     this.hero.darkEntityLight.intensity = isDark ? 9.5 + Math.sin(this.elapsed * 12) * 1.5 : 0;
-    this.ui.avatarGlyph.textContent = isDark ? '😈' : '🔥';
+    this.ui.avatarGlyph.classList.toggle('awakened', isDark);
 
     this.hero.root.position.copy(this.player.pos);
     this.hero.root.rotation.y = this.player.yaw;
@@ -1449,6 +1632,10 @@ class BroakDangerSoulGame {
       this.vfxList.push({ mesh: ember, vel: new THREE.Vector3((Math.random() - 0.5) * 1.1, 1.8 + Math.random() * 1.2, (Math.random() - 0.5) * 1.1), life: 0.45, maxLife: 0.45, type: 'ember' });
     }
 
+    if (this.player.pagesCount >= 50 && !this.pagesHidden) {
+      this.pagesHidden = true;
+      for (const p of this.world.biblePages) p.group.visible = false;
+    }
     this.hero.wingsGroup.visible = this.player.wingsTimer > 0 || isDark;
     if (this.hero.wingsGroup.visible) {
       const flap = Math.sin(this.elapsed * 16) * 0.25;
@@ -1506,7 +1693,8 @@ class BroakDangerSoulGame {
           if (e.attackTimer <= 0) {
             e.attackTimer = e.attackCooldown * (e.isBoss && e.phase === 2 ? 0.8 : 1.0);
             e.model.playAnim('1H_Melee_Attack_Chop', 0.08, true);
-            this.damagePlayer(e.damage);
+            const windup = e.isBoss ? 0.85 : e.isElite ? 0.72 : 0.55;
+            this.spawnTelegraph(e.pos.x, e.pos.z, e.attackRange + 0.55, windup, e.damage, e.name, e);
           }
         }
       } else if (e.pos.distanceTo(e.home) > 1.0) {
@@ -1520,29 +1708,39 @@ class BroakDangerSoulGame {
   }
 
   updateTelegraphsAndVFX(dt) {
+    this.spells.update(dt);
     for (let i = this.telegraphs.length - 1; i >= 0; i--) {
       const tg = this.telegraphs[i];
+      if (tg.owner && (!tg.owner.alive || tg.owner.stunTimer > 0)) {
+        this.removeWarning(tg);
+        this.telegraphs.splice(i, 1);
+        continue;
+      }
       tg.elapsed += dt;
       tg.inner.scale.setScalar(Math.max(0.05, Math.min(1, tg.elapsed / tg.duration)));
       if (tg.elapsed >= tg.duration) {
         const pos = new THREE.Vector3(tg.x, getTerrainHeight(tg.x, tg.z) + 0.5, tg.z);
-        sound.playRiftBurst(); this.shakeTimer = 0.25;
+        if (!tg.owner) { sound.playRiftBurst(); this.shakeTimer = 0.25; }
         this.spawnBurst(pos, 0xff3b1f, 28); this.spawnShockwave(pos, tg.radius, 0xff451a);
-        if (Math.hypot(this.player.pos.x - tg.x, this.player.pos.z - tg.z) <= tg.radius + 0.4) this.damagePlayer(tg.damage);
-        this.scene.remove(tg.outer, tg.inner);
+        if (this.inDanger(tg)) this.damagePlayer(tg.damage);
+        this.removeWarning(tg);
         this.telegraphs.splice(i, 1);
       }
     }
     for (let i = this.vfxList.length - 1; i >= 0; i--) {
       const v = this.vfxList[i];
       v.life -= dt;
-      if (v.life <= 0) { this.scene.remove(v.mesh); this.vfxList.splice(i, 1); continue; }
+      if (v.life <= 0) {
+        if (!v.batch || --v.batch.remaining === 0) this.removeEffect(v.mesh);
+        else this.scene.remove(v.mesh);
+        this.vfxList.splice(i, 1);
+        continue;
+      }
       const r = v.life / v.maxLife;
       if (v.type === 'particle') { v.vel.y -= 14 * dt; v.mesh.position.addScaledVector(v.vel, dt); v.mesh.scale.setScalar(r); }
       else if (v.type === 'ember') { v.mesh.position.addScaledVector(v.vel, dt); v.mesh.scale.setScalar(r); }
       else if (v.type === 'ring') { v.mesh.scale.setScalar(1 + (1 - r) * v.targetScale); v.mesh.material.opacity = r * 0.9; }
       else if (v.type === 'pillar') { v.mesh.scale.set(r, 1, r); v.mesh.material.opacity = r * 0.85; }
-      else if (v.type === 'projectile') { v.mesh.position.lerpVectors(v.from, v.to, 1 - r); }
     }
   }
 
@@ -1561,7 +1759,7 @@ class BroakDangerSoulGame {
     const minG = getTerrainHeight(desired.x, desired.z) + 0.9;
     if (desired.y < minG) desired.y = minG;
     if (this.shakeTimer > 0) { this.shakeTimer -= dt; desired.x += (Math.random() - 0.5) * 0.4; desired.y += (Math.random() - 0.5) * 0.4; }
-    this.camera.position.lerp(desired, Math.min(1, dt * 14));
+    this.camera.position.lerp(desired, this.camera.position.distanceTo(desired) > 40 ? 1 : Math.min(1, dt * 14));
     this.camera.lookAt(lookTarget);
   }
 
@@ -1572,11 +1770,37 @@ class BroakDangerSoulGame {
     const step = STORY_STEPS[Math.min(this.storyIndex, STORY_STEPS.length - 1)];
     this.ui.storyStepTitle.textContent = step.title;
     this.ui.storyStepObj.textContent = typeof step.objective === 'function' ? step.objective(this.progress, this.player.pagesCount) : step.objective;
-    const tp = step.targetPos(this.progress);
+    const targets = {
+      step_hermit: this.hermit, step_finale: this.hermit, step_seraphim: this.seraphim,
+      step_dobrynya: this.blacksmith, step_spirit: this.spirit
+    };
+    const hunt = step.id === 'step_imps' && this.progress.impsKilled < 3;
+    const search = step.id === 'step_free' && this.player.pagesCount < 50;
+    const candidates = hunt ? this.enemies.filter(e => e.id === 'imp' && e.alive)
+      : search ? [...this.world.biblePages.filter(p => !p.collected), ...this.world.chests.filter(c => !c.opened)] : [];
+    const nearest = candidates.sort((a,b) =>
+      a.pos.distanceToSquared(this.player.pos) - b.pos.distanceToSquared(this.player.pos))[0];
+    if (this.destination) {
+      this.ui.storyStepTitle.textContent = 'Экспедиция · ' + this.destination.name;
+      this.ui.storyStepObj.textContent = 'Доберитесь до места, чтобы открыть переход';
+    }
+    const tp = this.destination || nearest?.pos || targets[step.id]?.root.position || step.targetPos(this.progress);
     const dx = tp.x - this.player.pos.x, dz = tp.z - this.player.pos.z;
     const dist = Math.round(Math.hypot(dx, dz));
+    this.bearing.style.transform = 'rotate(' + (Math.atan2(dx, -dz) + this.camYaw) + 'rad)';
+    if (!this.destination && step.id === 'step_free' && !search) this.ui.storyStepObj.textContent = 'Все листы собраны · Тёмная Сущность [8] доступна';
+    this.bearing.hidden = dist < 2 || (!this.destination && step.id === 'step_free' && !search);
+    const danger = this.telegraphs.filter(t => this.inDanger(t))
+      .sort((a,b) => (a.duration-a.elapsed) - (b.duration-b.elapsed))[0];
+    const left = danger && danger.duration - danger.elapsed;
+    const cue = this.combatCue;
+    cue.hidden = !danger && !this.counterTime;
+    cue.className = danger ? (left <= 0.26 && !this.player.dashCooldown ? 'perfect' : 'warning') : '';
+    if (danger) cue.textContent = (this.player.dashCooldown ? 'Выйдите из круга' :
+      left <= 0.26 ? 'Shift сейчас!' : 'Приготовьтесь · Shift') + '  ' + left.toFixed(1);
+    else if (this.counterTime) cue.textContent = '1  ·  Контрудар ×2  ·  ' + this.counterTime.toFixed(1) + ' с';
     const dirLabel = `${dz < -10 ? 'С' : dz > 10 ? 'Ю' : ''}${dx > 10 ? 'В' : dx < -10 ? 'З' : ''}` || 'Рядом';
-    this.ui.compassDist.textContent = `${dist} м · ${dirLabel}`;
+    this.ui.compassDist.textContent = !this.destination && step.id === 'step_free' && !search ? '50 / 50' : `${dist} м · ${dirLabel}`;
 
     this.ui.playerLevel.textContent = String(this.player.level);
     this.ui.playerHpBar.style.width = `${(this.player.hp / this.player.maxHp) * 100}%`;
@@ -1655,7 +1879,9 @@ class BroakDangerSoulGame {
 
     // Context Interact Prompt
     let label = '';
-    if (this.player.pos.distanceTo(this.hermit.root.position) < 6.5) label = 'Поговорить с Отшельником';
+    if (this.player.pos.distanceTo(this.king.root.position) < 7.0) label = 'Поговорить с Королём Всеволодом';
+    else if ((this.villagers || []).some((v) => this.player.pos.distanceTo(v.pos) < 5.0)) label = 'Поговорить с Жителем замка';
+    else if (this.player.pos.distanceTo(this.hermit.root.position) < 6.5) label = 'Поговорить с Отшельником';
     else if (this.player.pos.distanceTo(this.seraphim.root.position) < 6.5) label = 'Поговорить с Братом Серафимом (Камень Огня)';
     else if (this.player.pos.distanceTo(this.blacksmith.root.position) < 7.0) label = 'Кузнец Добрыня (Замок и Лавка)';
     else if (this.player.pos.distanceTo(this.yaropolk.root.position) < 6.5) label = 'Поговорить с Княжичем Ярополком';
@@ -1673,7 +1899,8 @@ class BroakDangerSoulGame {
       const d = Math.hypot(this.player.pos.x - loc.x, this.player.pos.z - loc.z);
       if (d < bestD) { bestD = d; closestLoc = loc; }
     });
-    this.ui.zoneName.textContent = bestD < 32 ? closestLoc.name : 'Чёрный Бор';
+    const site = FRONTIER.find(s => Math.hypot(s.x-this.player.pos.x,s.z-this.player.pos.z)<35);
+    this.ui.zoneName.textContent = site?.name || (bestD < 32 ? closestLoc.name : bestD > 90 ? 'Дальние земли' : 'Чёрный Бор');
 
     // Smooth Dynamic Zone Weather / Sky / Fog Mood Transition!
     if (closestLoc.mood && this.world.skyUniforms) {
@@ -1684,18 +1911,30 @@ class BroakDangerSoulGame {
       this.world.skyUniforms.horizonColor.value.lerp(new THREE.Color(m.skyHorizon), 0.025);
     }
 
-    this.drawMinimap();
+    if (!this.nextRadar || this.elapsed >= this.nextRadar) {
+      this.drawMinimap();
+      this.nextRadar = this.elapsed + 1/24;
+    }
   }
 
   drawMinimap() {
     const ctx = this.ui.minimapCtx;
-    const s = 160, half = s / 2, scale = 0.72;
+    const s = 160, half = s / 2, scale = 1.9;
     ctx.clearRect(0, 0, s, s);
-    ctx.fillStyle = '#121b17';
+    const glow = ctx.createRadialGradient(80,80,2,80,80,80);
+    glow.addColorStop(0,'#274441');
+    glow.addColorStop(1,'#0c1820');
+    ctx.fillStyle = glow;
     ctx.fillRect(0, 0, s, s);
     ctx.strokeStyle = 'rgba(245, 200, 105, 0.14)';
     [30, 60].forEach((r) => { ctx.beginPath(); ctx.arc(half, half, r, 0, Math.PI * 2); ctx.stroke(); });
 
+    ctx.save();
+    ctx.translate(half,half);
+    ctx.rotate(-this.camYaw);
+    ctx.fillStyle = '#82e4de29';
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0,0,74,-2.14,-1); ctx.fill();
+    ctx.restore();
     const drawDot = (wx, wz, color, r, label = '') => {
       const x = half + (wx - this.player.pos.x) * scale;
       const y = half + (wz - this.player.pos.z) * scale;
@@ -1704,8 +1943,12 @@ class BroakDangerSoulGame {
       if (label) { ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.fillText(label, x - 4, y - 6); }
     };
 
+    for (const site of FRONTIER) drawDot(site.x, site.z, "#ffcb65", 5, "◆");
+    for (const c of this.world.chests) {
+      if (!c.opened) drawDot(c.pos.x, c.pos.z, '#ff962e', 3.5, '◆');
+    }
     // Uncollected Bible Pages as glowing tiny gold dots on radar!
-    (this.world.biblePages || []).forEach((p) => { if (!p.collected) drawDot(p.pos.x, p.pos.z, p.castle ? '#ff7b29' : '#ffe066', 2.2); });
+    (this.world.biblePages || []).forEach((p) => { if (this.player.pagesCount < 50 && !p.collected) drawDot(p.pos.x, p.pos.z, p.castle ? '#ff7b29' : '#ffe066', 2.2); });
     drawDot(this.hermit.root.position.x, this.hermit.root.position.z, '#ffd740', 4.5, '!');
     drawDot(this.seraphim.root.position.x, this.seraphim.root.position.z, '#ffe680', 4.5, '🔥');
     drawDot(this.blacksmith.root.position.x, this.blacksmith.root.position.z, '#ff9f43', 4.5, '⚒');
@@ -1720,6 +1963,12 @@ class BroakDangerSoulGame {
   animate() {
     requestAnimationFrame(() => this.animate());
     const dt = Math.min(0.05, this.clock.getDelta());
+    if (this.modalOpen) {
+      this.keys = {};
+      this.isOrbiting = false;
+      if (document.pointerLockElement) document.exitPointerLock();
+      return;
+    }
     this.elapsed += dt;
     this.world.animatedProps.forEach((fn) => fn(this.elapsed));
 
@@ -1728,6 +1977,27 @@ class BroakDangerSoulGame {
     if (this.blacksmith.mixer) this.blacksmith.mixer.update(dt);
     if (this.yaropolk.mixer) this.yaropolk.mixer.update(dt);
     if (this.zlata.mixer) this.zlata.mixer.update(dt);
+    if (this.king.mixer) this.king.mixer.update(dt);
+    this.king.crown.rotation.y = this.elapsed * 1.8;
+
+    // Animate strolling Royal Castle Citizens along the streets!
+    (this.villagers || []).forEach((v) => {
+      if (v.model.mixer) v.model.mixer.update(dt);
+      const target = v.dir === 1 ? v.end : v.start;
+      const d = v.pos.distanceTo(target);
+      if (d > 0.6) {
+        const moveDir = target.clone().sub(v.pos).setY(0).normalize();
+        v.pos.addScaledVector(moveDir, v.speed * dt);
+        v.pos.y = getTerrainHeight(v.pos.x, v.pos.z);
+        v.model.root.position.copy(v.pos);
+        v.model.root.rotation.y = Math.atan2(moveDir.x, moveDir.z);
+        v.model.playAnim('Running_A', 0.2);
+      } else if (v.start.distanceTo(v.end) > 1.0) {
+        v.dir *= -1;
+      } else {
+        v.model.playAnim('Idle', 0.2);
+      }
+    });
     this.blacksmith.forgeMarker.rotation.y = this.elapsed * 2.2;
     this.yaropolk.forgeMarker.rotation.y = this.elapsed * 2.0;
     this.hermit.questMarker.rotation.y = this.elapsed * 1.6;
@@ -1738,7 +2008,13 @@ class BroakDangerSoulGame {
       this.spirit.chains.rotation.z = -this.elapsed * 1.1;
     }
 
+    if (this.visionDelay > 0 && (this.visionDelay -= dt) <= 0) {
+      this.openDialogue('devil_vision');
+      return;
+    }
     this.updatePlayer(dt);
+    if (this.modalOpen) return;
+    this.world.follow(this.player.pos);
     this.updateEnemies(dt);
     this.updateTelegraphsAndVFX(dt);
     this.updateCamera(dt);

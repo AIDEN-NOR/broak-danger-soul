@@ -21,7 +21,16 @@ const MODEL_PATHS = {
   blacksmith: './assets/models/blacksmith.glb',
   elite_knight: './assets/models/elite_knight.glb',
   ruin_arch: './assets/models/ruin_arch.glb',
-  smith_table: './assets/models/smith_table.glb'
+  smith_table: './assets/models/smith_table.glb',
+  king: './assets/models/king.glb',
+  villager: './assets/models/villager.glb',
+  castle_keep: './assets/models/castle_keep.glb',
+  castle_church: './assets/models/castle_church.glb',
+  city_house_a: './assets/models/city_house_a.glb',
+  city_house_b: './assets/models/city_house_b.glb',
+  city_tavern: './assets/models/city_tavern.glb',
+  city_market: './assets/models/city_market.glb',
+  city_tower: './assets/models/city_tower.glb'
 };
 
 export async function loadAllModels(onProgress) {

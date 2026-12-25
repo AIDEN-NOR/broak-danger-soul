@@ -1,10 +1,14 @@
+import { createStream } from './stream.js';
+import { TILE_SIZE } from '../data/frontier.js';
 import * as THREE from 'three';
 import { WORLD_LOCATIONS } from '../data/gameData.js';
 import { cloneModelScene } from '../engine/assetLoader.js';
 
-// Large 360x360 Stylized Slavic RPG World with 3 Castles, 50 Collectible Bible Pages (9 in Castles + 41 Secret Caches)
+// Streamed Stylized Slavic RPG World with 3 Castles, 50 Collectible Bible Pages (14 in chests + 36 in the wild)
 export function getTerrainHeight(x, z) {
-  const locs = [
+  const central = Math.abs(x)<145 && Math.abs(z)<145;
+  const locs = central ? [
+    [WORLD_LOCATIONS.royalCity, 36, 0.3],
     [WORLD_LOCATIONS.hermitHut, 16, 0.2],
     [WORLD_LOCATIONS.chapel, 15, 0.35],
     [WORLD_LOCATIONS.westCastle, 22, 0.4],
@@ -14,7 +18,7 @@ export function getTerrainHeight(x, z) {
     [WORLD_LOCATIONS.goldenGrove, 18, 0.45],
     [WORLD_LOCATIONS.frostPass, 18, 0.65],
     [WORLD_LOCATIONS.bossCastle, 26, 0.55]
-  ];
+  ] : [];
 
   let h =
     Math.sin(x * 0.042) * Math.cos(z * 0.042) * 2.2 +
@@ -33,6 +37,7 @@ export function getTerrainHeight(x, z) {
 }
 
 function getPathFactor(x, z) {
+  if (Math.abs(x)>115 || Math.abs(z)>115) return 0;
   const segDist = (ax, az, bx, bz) => {
     const vx = bx - ax, vz = bz - az;
     const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
@@ -41,6 +46,7 @@ function getPathFactor(x, z) {
 
   const L = WORLD_LOCATIONS;
   const d = Math.min(
+    segDist(L.royalCity.x, L.royalCity.z - 22, L.hermitHut.x, L.hermitHut.z),
     segDist(L.hermitHut.x, L.hermitHut.z, L.forestClearing.x, L.forestClearing.z),
     segDist(L.forestClearing.x, L.forestClearing.z, L.bossCastle.x, L.bossCastle.z + 18),
     segDist(L.hermitHut.x, L.hermitHut.z, L.chapel.x, L.chapel.z),
@@ -72,7 +78,7 @@ export function buildWorld(scene, textures, models) {
       varying vec3 vDir;
       void main() {
         vec4 wp = modelMatrix * vec4(position, 1.0);
-        vDir = normalize(wp.xyz);
+        vDir = normalize(position);
         gl_Position = projectionMatrix * viewMatrix * wp;
       }
     `,
@@ -93,7 +99,8 @@ export function buildWorld(scene, textures, models) {
       }
     `
   });
-  scene.add(new THREE.Mesh(skyGeo, skyMat));
+  const sky = new THREE.Mesh(skyGeo, skyMat);
+  scene.add(sky);
 
   const cloudGroup = new THREE.Group();
   const cloudPalette = [0xffc387, 0xd98fa6, 0x9b7bb8];
@@ -133,47 +140,11 @@ export function buildWorld(scene, textures, models) {
   sunLight.shadow.camera.right = d;
   sunLight.shadow.camera.top = d;
   sunLight.shadow.camera.bottom = -d;
-  scene.add(sunLight);
+  scene.add(sunLight, sunLight.target);
 
   const rimLight = new THREE.DirectionalLight(0x7c9aff, 0.55);
   rimLight.position.set(65, 32, 75);
   scene.add(rimLight);
-
-  // 2. LARGE 420x420 SPLAT-MAPPED TERRAIN
-  const terrainGeo = new THREE.PlaneGeometry(420, 420, 170, 170);
-  terrainGeo.rotateX(-Math.PI / 2);
-  const posAttr = terrainGeo.attributes.position;
-  const splatColors = new Float32Array(posAttr.count * 3);
-
-  for (let i = 0; i < posAttr.count; i++) {
-    const x = posAttr.getX(i);
-    const z = posAttr.getZ(i);
-    posAttr.setY(i, getTerrainHeight(x, z));
-
-    const wDirt = getPathFactor(x, z);
-    let wStone = 0;
-    const stoneZones = [
-      [WORLD_LOCATIONS.chapel, 12],
-      [WORLD_LOCATIONS.westCastle, 18],
-      [WORLD_LOCATIONS.pogostCastle, 18],
-      [WORLD_LOCATIONS.ancientShrine, 11],
-      [WORLD_LOCATIONS.wolfDen, 12],
-      [WORLD_LOCATIONS.bossCastle, 22]
-    ];
-    for (const [loc, rad] of stoneZones) {
-      const dist = Math.hypot(x - loc.x, z - loc.z);
-      if (dist < rad) wStone = Math.max(wStone, Math.min(1, 1 - (dist - rad * 0.68) / (rad * 0.32)));
-    }
-
-    const dBoss = Math.hypot(x - WORLD_LOCATIONS.bossCastle.x, z - WORLD_LOCATIONS.bossCastle.z);
-    const wAsh = dBoss < 15 ? Math.min(0.85, Math.max(0, 1 - (dBoss - 5) / 10)) : 0;
-
-    splatColors[i * 3] = wDirt * (1 - wStone);
-    splatColors[i * 3 + 1] = wStone * (1 - wAsh * 0.65);
-    splatColors[i * 3 + 2] = wAsh;
-  }
-  terrainGeo.setAttribute('color', new THREE.BufferAttribute(splatColors, 3));
-  terrainGeo.computeVertexNormals();
 
   const terrainMat = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0.04, vertexColors: true });
   terrainMat.onBeforeCompile = (shader) => {
@@ -204,9 +175,47 @@ export function buildWorld(scene, textures, models) {
         `
       );
   };
-  const terrain = new THREE.Mesh(terrainGeo, terrainMat);
-  terrain.receiveShadow = true;
-  scene.add(terrain);
+  function ground(cx, cz) {
+    const terrainGeo = new THREE.PlaneGeometry(TILE_SIZE, TILE_SIZE, 40, 40);
+    terrainGeo.rotateX(-Math.PI / 2);
+    terrainGeo.translate(cx, 0, cz);
+    const posAttr = terrainGeo.attributes.position;
+    const splatColors = new Float32Array(posAttr.count * 3);
+
+    for (let i = 0; i < posAttr.count; i++) {
+      const x = posAttr.getX(i);
+      const z = posAttr.getZ(i);
+      posAttr.setY(i, getTerrainHeight(x, z));
+
+      const wDirt = getPathFactor(x, z);
+      let wStone = 0;
+      const stoneZones = Math.abs(x)<100 && Math.abs(z)<120 ? [
+        [WORLD_LOCATIONS.chapel, 12],
+        [WORLD_LOCATIONS.westCastle, 18],
+        [WORLD_LOCATIONS.pogostCastle, 18],
+        [WORLD_LOCATIONS.ancientShrine, 11],
+        [WORLD_LOCATIONS.wolfDen, 12],
+        [WORLD_LOCATIONS.bossCastle, 22]
+      ] : [];
+      for (const [loc, rad] of stoneZones) {
+        const dist = Math.hypot(x - loc.x, z - loc.z);
+        if (dist < rad) wStone = Math.max(wStone, Math.min(1, 1 - (dist - rad * 0.68) / (rad * 0.32)));
+      }
+
+      const dBoss = Math.hypot(x - WORLD_LOCATIONS.bossCastle.x, z - WORLD_LOCATIONS.bossCastle.z);
+      const wAsh = dBoss < 15 ? Math.min(0.85, Math.max(0, 1 - (dBoss - 5) / 10)) : 0;
+
+      splatColors[i * 3] = wDirt * (1 - wStone);
+      splatColors[i * 3 + 1] = wStone * (1 - wAsh * 0.65);
+      splatColors[i * 3 + 2] = wAsh;
+    }
+    terrainGeo.setAttribute('color', new THREE.BufferAttribute(splatColors, 3));
+    terrainGeo.computeVertexNormals();
+
+    const mesh = new THREE.Mesh(terrainGeo, terrainMat);
+    mesh.receiveShadow = true;
+    return mesh;
+  }
 
   // Helper to place props cleanly
   const addProp = (modelKey, x, z, rotY = 0, scale = 1.0) => {
@@ -341,6 +350,71 @@ export function buildWorld(scene, textures, models) {
   const fp = WORLD_LOCATIONS.frostPass;
   buildCastleRing(fp, 14.0, 'banner_blue', 0x6ee7ff, 8);
 
+  // =========================================================================
+  // ROYAL CAPITAL CASTLE CITY ("КНЯЖИЙ ГРАД"): WALLS, STREETS, HOUSES & CHURCH
+  // =========================================================================
+  const rc = WORLD_LOCATIONS.royalCity;
+  const rcy = getTerrainHeight(rc.x, rc.z);
+
+  // Cobblestone City Plaza Floor
+  const plaza = new THREE.Mesh(
+    new THREE.CircleGeometry(33, 40),
+    new THREE.MeshStandardMaterial({ map: textures.stone, roughness: 0.88 })
+  );
+  plaza.rotation.x = -Math.PI / 2;
+  plaza.position.set(rc.x, rcy + 0.06, rc.z);
+  plaza.receiveShadow = true;
+  scene.add(plaza);
+
+  // Outer Castle Walls & Corner Watchtowers (leaving wide North Gate open!)
+  const cityR = 29;
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    if (Math.sin(a) < -0.78) continue;
+    const wx = rc.x + Math.cos(a) * cityR;
+    const wz = rc.z + Math.sin(a) * cityR;
+    addProp(i % 2 === 0 ? 'city_tower' : 'ruin_arch', wx, wz, a + Math.PI / 2, i % 2 === 0 ? 4.8 : 1.75);
+  }
+  addProp('city_tower', rc.x - 9.5, rc.z - cityR + 2, 0, 5.4);
+  addProp('city_tower', rc.x + 9.5, rc.z - cityR + 2, 0, 5.4);
+  addProp('banner_blue', rc.x - 6.5, rc.z - cityR + 3, 0, 1.8);
+  addProp('banner_blue', rc.x + 6.5, rc.z - cityR + 3, 0, 1.8);
+
+  // South Center: Grand Royal Palace Keep behind King Vsevolod
+  addProp('castle_keep', rc.x, rc.z + 18, Math.PI, 6.5);
+  addProp('banner_blue', rc.x - 7, rc.z + 10, 0, 1.7);
+  addProp('banner_blue', rc.x + 7, rc.z + 10, 0, 1.7);
+  addProp('torch_lit', rc.x - 5.5, rc.z + 8, 0, 1.4);
+  addProp('torch_lit', rc.x + 5.5, rc.z + 8, 0, 1.4);
+
+  // West Street Quarter: Medieval Houses & City Tavern
+  addProp('city_tavern', rc.x - 16, rc.z - 8, Math.PI / 2, 5.2);
+  addProp('city_house_a', rc.x - 17, rc.z + 5, Math.PI / 2, 5.0);
+  addProp('city_house_b', rc.x - 15, rc.z + 15, Math.PI / 3, 4.8);
+  addProp('barrel', rc.x - 11.5, rc.z - 6, 0.4, 1.2);
+  addProp('lantern_post', rc.x - 9, rc.z - 10, 0, 1.15);
+  addProp('lantern_post', rc.x - 9, rc.z + 4, 0, 1.15);
+
+  // East Street Quarter: Market & THE ROYAL CHURCH (with Possessed Priest Boss!)
+  addProp('city_market', rc.x + 15, rc.z - 11, -Math.PI / 2, 5.0);
+  addProp('city_house_a', rc.x + 17, rc.z - 2, -Math.PI / 2, 4.8);
+  addProp('lantern_post', rc.x + 9, rc.z - 10, Math.PI, 1.15);
+  addProp('lantern_post', rc.x + 9, rc.z + 4, Math.PI, 1.15);
+
+  // Inner Castle Church (East-South Plaza — possessed violet glow!)
+  const chx = WORLD_LOCATIONS.royalChurch.x + 4;
+  const chz = WORLD_LOCATIONS.royalChurch.z + 5;
+  addProp('castle_church', chx, chz, -Math.PI / 2, 6.2);
+  addProp('torch_lit', chx - 6, chz - 4, 0, 1.4);
+  addProp('torch_lit', chx - 6, chz + 4, 0, 1.4);
+  const churchDarkLight = new THREE.PointLight(0xb23bff, 7.5, 24);
+  churchDarkLight.position.set(WORLD_LOCATIONS.royalChurch.x, rcy + 4.5, WORLD_LOCATIONS.royalChurch.z);
+  scene.add(churchDarkLight);
+
+  const citySunLight = new THREE.PointLight(0xffcf70, 6.5, 45);
+  citySunLight.position.set(rc.x, rcy + 12, rc.z);
+  scene.add(citySunLight);
+
   // Shimmering Spirit Pond near Ancient Shrine
   const pondX = WORLD_LOCATIONS.ancientShrine.x - 11, pondZ = WORLD_LOCATIONS.ancientShrine.z + 10;
   const waterUniforms = { uTime: { value: 0 } };
@@ -366,34 +440,60 @@ export function buildWorld(scene, textures, models) {
     }
     return true;
   };
-  for (let i = 0; i < 165; i++) {
-    const x = (rand() - 0.5) * 255;
-    const z = -125 + rand() * 210;
-    if (!isClear(x, z)) continue;
-    addProp(rand() > 0.68 ? 'tree_birch' : 'tree_pine', x, z, rand() * Math.PI * 2, 0.9 + rand() * 0.75);
+  const stream = createStream(scene, models, ground, getTerrainHeight, isClear);
+  // The skyline stays behind playable terrain and cannot block an expedition.
+  const skyline = new THREE.Group();
+  const rock = new THREE.MeshStandardMaterial({color: 0x332940, roughness: 1});
+  const cone = new THREE.ConeGeometry(1,1,7);
+  for (let i=0; i<36; i++) {
+    const peak = new THREE.Mesh(cone,rock);
+    const angle = i * Math.PI / 18;
+    const h = 52 + (i*23)%47;
+    peak.scale.set(44, h, 44);
+    peak.position.set(260*Math.cos(angle),h*0.35-8,260*Math.sin(angle));
+    skyline.add(peak);
   }
-  for (let i = 0; i < 45; i++) {
-    const x = (rand() - 0.5) * 230;
-    const z = -115 + rand() * 195;
-    if (!isClear(x, z)) continue;
-    addProp('rock_mossy', x, z, rand() * Math.PI * 2, 0.8 + rand() * 1.2);
+  scene.add(skyline);
+  function follow(pos) {
+    skyline.position.set(pos.x,0,pos.z);
+    stream.update(pos.x, pos.z);
+    sky.position.copy(pos);
+    cloudGroup.position.set(pos.x, 0, pos.z);
+    sunLight.target.position.copy(pos);
+    sunLight.position.set(pos.x - 75, pos.y + 58, pos.z - 95);
   }
 
-  // Horizon Mountains
-  const mtnMat = new THREE.MeshStandardMaterial({ color: 0x241f36, roughness: 0.95 });
-  for (let i = 0; i < 32; i++) {
-    const ang = (i / 32) * Math.PI * 2;
-    const dist = 175 + (i % 3) * 18;
-    const h = 44 + ((i * 19) % 38);
-    const peak = new THREE.Mesh(new THREE.ConeGeometry(28 + (i % 5) * 5, h, 6), mtnMat);
-    peak.position.set(Math.cos(ang) * dist, h * 0.42 - 6, Math.sin(ang) * dist - 20);
-    scene.add(peak);
-  }
-
-  // 8. CASTLE RELIQUARIES & TREASURE CHESTS (No ugly floating markers scattered on the grass!)
-  // Each of the 3 Castles holds a Reliquary Chest granting up to 3 Bible Pages (9 Castle Pages total);
-  // the rest of the 50 Bible Pages are earned through Elite/Boss drops and repeatable RPG Contracts!
-  const biblePages = [];
+  // 36 field pages + 14 chest pages. Combat drops shorten the search.
+  const parchment = new THREE.PlaneGeometry(0.78, 1.05);
+  const gold = new THREE.MeshBasicMaterial({ color: 0xffdc79, side: THREE.DoubleSide });
+  const ink = new THREE.MeshBasicMaterial({ color: 0x834412, side: THREE.DoubleSide });
+  const seal = new THREE.PlaneGeometry(0.29, 0.29);
+  const biblePages = [
+    [11,33],[25,30],[38,24],[57,17],[72,12],[86,18],
+    [103,-4],[82,-15],[65,-22],[49,-8],[40,9],[26,1],
+    [5,16],[-13,21],[-33,23],[-48,35],[-70,10],[-44,0],
+    [-24,-8],[-34,-25],[-57,-17],[-76,-36],[-83,-58],[-96,-74],
+    [-78,-91],[-57,-79],[-40,-60],[-23,-84],[2,-73],[23,-86],
+    [47,-76],[71,-54],[54,-41],[30,-55],[7,-42],[-12,-24]
+  ].map(([x,z], i) => {
+    const pos = new THREE.Vector3(x, getTerrainHeight(x,z) + 1.15, z);
+    const group = new THREE.Group();
+    group.position.copy(pos);
+    group.add(new THREE.Mesh(parchment, gold));
+    for (const side of [-1, 1]) {
+      const mark = new THREE.Mesh(seal, ink);
+      mark.position.z = side * 0.012;
+      mark.rotation.z = Math.PI / 4;
+      group.add(mark);
+    }
+    scene.add(group);
+    animatedProps.push(t => {
+      if (!group.visible) return;
+      group.rotation.y = t * 1.4 + i;
+      group.position.y = pos.y + Math.sin(t * 2 + i) * 0.17;
+    });
+    return { id: 'field_' + x + '_' + z, pos, group, collected: false };
+  });
   const wc = WORLD_LOCATIONS.westCastle;
   const pc = WORLD_LOCATIONS.pogostCastle;
   const bc = WORLD_LOCATIONS.bossCastle;
@@ -471,5 +571,5 @@ export function buildWorld(scene, textures, models) {
     new THREE.Vector3(WORLD_LOCATIONS.chapel.x, getTerrainHeight(WORLD_LOCATIONS.chapel.x, WORLD_LOCATIONS.chapel.z + 3), WORLD_LOCATIONS.chapel.z + 3)
   ];
 
-  return { animatedProps, riftLight, chests, biblePages, campfires, skyUniforms: skyMat.uniforms };
+  return { follow, stream, animatedProps, riftLight, chests, biblePages, campfires, skyUniforms: skyMat.uniforms, churchDarkLight };
 }
