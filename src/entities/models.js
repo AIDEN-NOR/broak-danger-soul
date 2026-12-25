@@ -290,14 +290,14 @@ export function createSpiritModel() {
   return { root, core, halo, chains };
 }
 
-export function createEnemyModel(type, models) {
+export function createEnemyModel(type, models, modelOverrideKey = null) {
   const root = new THREE.Group();
-  const gltf = models[type];
+  const gltf = models[modelOverrideKey || type];
   const meshRoot = cloneModelScene(gltf, true);
   const { mixer, playAnim } = buildAnimController(meshRoot, gltf);
 
   const baseScale =
-    type === 'boss_serpent' ? 2.45 : type === 'elite_knight' ? 1.55 : type === 'wolf' ? 1.15 : 0.96;
+    type === 'boss_serpent' ? 2.45 : type === 'elite_knight' ? 1.55 : type === 'wolf_leader' ? 1.42 : type === 'wolf' ? 1.15 : 0.96;
 
   if (meshRoot) {
     meshRoot.scale.setScalar(baseScale);
@@ -315,8 +315,8 @@ export function createEnemyModel(type, models) {
     bossCrown.rotation.x = Math.PI / 2;
     bossCrown.position.y = 5.4;
     root.add(bossCrown);
-  } else if (type === 'elite_knight') {
-    const eliteAura = new THREE.PointLight(0xaa44ff, 4.5, 14);
+  } else if (type === 'elite_knight' || type === 'wolf_leader') {
+    const eliteAura = new THREE.PointLight(type === 'wolf_leader' ? 0xff5a22 : 0xaa44ff, 4.8, 14);
     eliteAura.position.set(0, 2.6, 0.6);
     root.add(eliteAura);
   }

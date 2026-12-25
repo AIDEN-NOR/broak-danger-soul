@@ -5,9 +5,11 @@ import { cloneModelScene } from '../engine/assetLoader.js';
 // Smooth stylized terrain height function (flat at Izba, Shrine, and Boss Arena)
 export function getTerrainHeight(x, z) {
   const distHut = Math.hypot(x - WORLD_LOCATIONS.hermitHut.x, z - WORLD_LOCATIONS.hermitHut.z);
+  const distChapel = Math.hypot(x - WORLD_LOCATIONS.chapel.x, z - WORLD_LOCATIONS.chapel.z);
   const distOutpost = Math.hypot(x - WORLD_LOCATIONS.outpost.x, z - WORLD_LOCATIONS.outpost.z);
   const distPogost = Math.hypot(x - WORLD_LOCATIONS.oldPogost.x, z - WORLD_LOCATIONS.oldPogost.z);
   const distShrine = Math.hypot(x - WORLD_LOCATIONS.ancientShrine.x, z - WORLD_LOCATIONS.ancientShrine.z);
+  const distWolfDen = Math.hypot(x - WORLD_LOCATIONS.wolfDen.x, z - WORLD_LOCATIONS.wolfDen.z);
   const distBoss = Math.hypot(x - WORLD_LOCATIONS.bossArena.x, z - WORLD_LOCATIONS.bossArena.z);
 
   let h =
@@ -23,18 +25,20 @@ export function getTerrainHeight(x, z) {
     }
   };
   flatten(distHut, 15, 0.2);
+  flatten(distChapel, 14, 0.35);
   flatten(distOutpost, 14, 0.35);
   flatten(distPogost, 15, 0.3);
   flatten(distShrine, 11, 0.45);
+  flatten(distWolfDen, 14, 0.35);
   flatten(distBoss, 21, 0.5);
 
   return h;
 }
 
-// Compute distance to main winding dirt trail & branch paths to Shrine, Outpost, and Old Pogost
+// Compute distance to main winding dirt trail & branch paths to all 8 zones
 function getPathFactor(x, z) {
   let dMain = 999;
-  if (z <= 25 && z >= -39) {
+  if (z <= 25 && z >= -42) {
     const pathX = Math.sin(z * 0.09) * 3.5;
     dMain = Math.abs(x - pathX);
   }
@@ -43,12 +47,14 @@ function getPathFactor(x, z) {
     const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
     return Math.hypot(x - (ax + t * vx), z - (az + t * vz));
   };
+  const dChapel = segDist(2, 20, WORLD_LOCATIONS.chapel.x, WORLD_LOCATIONS.chapel.z);
   const dShrine = segDist(-2, -4, WORLD_LOCATIONS.ancientShrine.x, WORLD_LOCATIONS.ancientShrine.z);
+  const dWolf = segDist(WORLD_LOCATIONS.ancientShrine.x, WORLD_LOCATIONS.ancientShrine.z, WORLD_LOCATIONS.wolfDen.x, WORLD_LOCATIONS.wolfDen.z);
   const dOutpost = segDist(0, 18, WORLD_LOCATIONS.outpost.x, WORLD_LOCATIONS.outpost.z);
   const dPogost = segDist(WORLD_LOCATIONS.outpost.x, WORLD_LOCATIONS.outpost.z, WORLD_LOCATIONS.oldPogost.x, WORLD_LOCATIONS.oldPogost.z);
   const dHutYard = Math.hypot(x - (WORLD_LOCATIONS.hermitHut.x + 1), z - (WORLD_LOCATIONS.hermitHut.z - 1)) * 0.55;
 
-  const d = Math.min(dMain, dShrine, dOutpost, dPogost, dHutYard);
+  const d = Math.min(dMain, dChapel, dShrine, dWolf, dOutpost, dPogost, dHutYard);
   return Math.max(0, Math.min(1, 1 - (d - 2.1) / 2.8));
 }
 
@@ -143,8 +149,8 @@ export function buildWorld(scene, textures, models) {
   rimLight.position.set(55, 28, 65);
   scene.add(rimLight);
 
-  // 2. REAL SPLAT-MAPPED TERRAIN (Seamless Shader Blend: Grass / Dirt Trail / Ancient Stone / Rift Ash)
-  const terrainGeo = new THREE.PlaneGeometry(210, 210, 140, 140);
+  // 2. REAL SPLAT-MAPPED TERRAIN (Expanded 260x260 world!)
+  const terrainGeo = new THREE.PlaneGeometry(260, 260, 150, 150);
   terrainGeo.rotateX(-Math.PI / 2);
   const posAttr = terrainGeo.attributes.position;
   const splatColors = new Float32Array(posAttr.count * 3);
@@ -156,15 +162,19 @@ export function buildWorld(scene, textures, models) {
     posAttr.setY(i, y);
 
     const wDirt = getPathFactor(x, z);
+    const dChapel = Math.hypot(x - WORLD_LOCATIONS.chapel.x, z - WORLD_LOCATIONS.chapel.z);
     const dOutpost = Math.hypot(x - WORLD_LOCATIONS.outpost.x, z - WORLD_LOCATIONS.outpost.z);
     const dPogost = Math.hypot(x - WORLD_LOCATIONS.oldPogost.x, z - WORLD_LOCATIONS.oldPogost.z);
     const dShrine = Math.hypot(x - WORLD_LOCATIONS.ancientShrine.x, z - WORLD_LOCATIONS.ancientShrine.z);
+    const dWolfDen = Math.hypot(x - WORLD_LOCATIONS.wolfDen.x, z - WORLD_LOCATIONS.wolfDen.z);
     const dBoss = Math.hypot(x - WORLD_LOCATIONS.bossArena.x, z - WORLD_LOCATIONS.bossArena.z);
 
     let wStone = 0;
+    if (dChapel < 11.0) wStone = Math.max(wStone, Math.min(1, 1 - (dChapel - 7.5) / 3.5));
     if (dOutpost < 10.5) wStone = Math.max(wStone, Math.min(1, 1 - (dOutpost - 7.0) / 3.5));
     if (dPogost < 12.5) wStone = Math.max(wStone, Math.min(1, 1 - (dPogost - 8.5) / 4.0));
     if (dShrine < 9.5) wStone = Math.max(wStone, Math.min(1, 1 - (dShrine - 6.2) / 3.3));
+    if (dWolfDen < 10.5) wStone = Math.max(wStone, Math.min(1, 1 - (dWolfDen - 6.8) / 3.7));
     if (dBoss < 19.5) wStone = Math.max(wStone, Math.min(1, 1 - (dBoss - 15.5) / 4.0));
 
     let wAsh = 0;
@@ -515,9 +525,11 @@ export function buildWorld(scene, textures, models) {
   const isClearForProp = (x, z) => {
     if (getPathFactor(x, z) > 0.12) return false;
     if (Math.hypot(x - WORLD_LOCATIONS.hermitHut.x, z - WORLD_LOCATIONS.hermitHut.z) < 13.5) return false;
+    if (Math.hypot(x - WORLD_LOCATIONS.chapel.x, z - WORLD_LOCATIONS.chapel.z) < 14.5) return false;
     if (Math.hypot(x - WORLD_LOCATIONS.outpost.x, z - WORLD_LOCATIONS.outpost.z) < 14.5) return false;
     if (Math.hypot(x - WORLD_LOCATIONS.oldPogost.x, z - WORLD_LOCATIONS.oldPogost.z) < 15.5) return false;
     if (Math.hypot(x - WORLD_LOCATIONS.ancientShrine.x, z - WORLD_LOCATIONS.ancientShrine.z) < 11.5) return false;
+    if (Math.hypot(x - WORLD_LOCATIONS.wolfDen.x, z - WORLD_LOCATIONS.wolfDen.z) < 14.5) return false;
     if (Math.hypot(x - WORLD_LOCATIONS.bossArena.x, z - WORLD_LOCATIONS.bossArena.z) < 22) return false;
     return true;
   };
@@ -729,11 +741,65 @@ export function buildWorld(scene, textures, models) {
   pogostLight.position.set(px0, py0 + 4.0, pz0);
   scene.add(pogostLight);
 
-  // 15. INTERACTIVE LOOT CHESTS (Press E to open for Gold, Potions & Rare Gear!)
+  // 15. NEW ZONE 3: ABANDONED CHAPEL (South-East — where the Hero wrote the Bible!)
+  const cx0 = WORLD_LOCATIONS.chapel.x;
+  const cz0 = WORLD_LOCATIONS.chapel.z;
+  const cy0 = getTerrainHeight(cx0, cz0);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.4;
+    addProp('ruin_arch', cx0 + Math.cos(a) * 8.2, cz0 + Math.sin(a) * 8.2, a + Math.PI / 2, 1.3);
+  }
+  addProp('torch_lit', cx0 - 4.5, cz0 + 3.5, 0.2, 1.25);
+  addProp('torch_lit', cx0 + 4.5, cz0 + 3.5, -0.2, 1.25);
+  addProp('smith_table', cx0, cz0 - 2.5, 0, 1.15); // Chapel Altar Table
+  const chapelLight = new THREE.PointLight(0xffe082, 6.2, 24);
+  chapelLight.position.set(cx0, cy0 + 3.5, cz0 - 1.5);
+  scene.add(chapelLight);
+
+  // Floating Golden Collectible BIBLE PAGE I right over the Chapel Altar!
+  const page1Group = new THREE.Group();
+  page1Group.position.set(cx0, cy0 + 2.1, cz0 - 2.5);
+  const pageMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.55, 0.72, 0.04),
+    new THREE.MeshBasicMaterial({ color: 0xfff0a0 })
+  );
+  const pageRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.65, 0.04, 8, 24),
+    new THREE.MeshBasicMaterial({ color: 0xffc844 })
+  );
+  page1Group.add(pageMesh, pageRing);
+  scene.add(page1Group);
+  const chapelPagePickup = {
+    pageId: 1,
+    pos: new THREE.Vector3(cx0, cy0, cz0 - 2.5),
+    group: page1Group,
+    collected: false
+  };
+  animatedProps.push((t) => {
+    if (!chapelPagePickup.collected) {
+      page1Group.position.y = cy0 + 2.1 + Math.sin(t * 3.0) * 0.18;
+      page1Group.rotation.y = t * 1.4;
+    }
+  });
+
+  // 16. NEW ZONE 4: WOLF'S DEN / DARK THICKET (North-East — Marauder Leader Camp!)
+  const wx0 = WORLD_LOCATIONS.wolfDen.x;
+  const wz0 = WORLD_LOCATIONS.wolfDen.z;
+  const wy0 = getTerrainHeight(wx0, wz0);
+  addProp('banner_red', wx0 - 7.5, wz0 + 3.5, 0.6, 1.45);
+  addProp('banner_red', wx0 + 7.5, wz0 - 3.5, -0.6, 1.45);
+  addProp('torch_lit', wx0 - 5.2, wz0 - 4.5, 0.4, 1.3);
+  addProp('barrel', wx0 + 4.8, wz0 + 4.2, 0.8, 1.2);
+  const wolfDenLight = new THREE.PointLight(0xff4d29, 5.5, 22);
+  wolfDenLight.position.set(wx0, wy0 + 3.2, wz0);
+  scene.add(wolfDenLight);
+
+  // 17. INTERACTIVE LOOT CHESTS (Press E to open for Gold, Potions & Rare Gear!)
   const chestConfigs = [
     { id: 'chest_outpost', x: ox + 5.2, z: oz + 3.4, gold: 45, potions: 2, item: null, label: 'Сундук Острога' },
     { id: 'chest_shrine', x: WORLD_LOCATIONS.ancientShrine.x + 3.8, z: WORLD_LOCATIONS.ancientShrine.z + 3.5, gold: 55, potions: 2, item: 'perun_seal', label: 'Сундук Капища' },
-    { id: 'chest_pogost', x: px0 - 3.5, z: pz0 - 4.2, gold: 85, potions: 3, item: 'guard_mantle', label: 'Сундук Старого Погоста' }
+    { id: 'chest_pogost', x: px0 - 3.5, z: pz0 - 4.2, gold: 85, potions: 3, item: 'guard_mantle', label: 'Сундук Старого Погоста' },
+    { id: 'chest_wolfden', x: wx0 + 5.5, z: wz0 - 5.0, gold: 95, potions: 3, item: 'dawn_blade', label: 'Сундук Волчьей Чащи' }
   ];
   const chests = [];
   chestConfigs.forEach((cfg) => {
@@ -751,5 +817,5 @@ export function buildWorld(scene, textures, models) {
     chests.push({ ...cfg, pos: new THREE.Vector3(cfg.x, cy, cfg.z), mesh, glow, opened: false });
   });
 
-  return { animatedProps, riftLight, chests };
+  return { animatedProps, riftLight, chests, chapelPagePickup };
 }
