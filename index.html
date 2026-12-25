@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Broak Danger Soul — Глава I: Пепел и Свет</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.168.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Title Screen -->
+  <div id="title-screen" class="overlay-screen">
+    <div class="title-card">
+      <div class="title-crest">✦ ГЛАВА I · ПРОЛОГ ✦</div>
+      <h1 class="game-title">BROAK DANGER SOUL</h1>
+      <p class="game-subtitle">Пепел и Свет · Эпическая сказка Старинной Руси</p>
+      <div class="title-lore">
+        Простодушный служитель храма мечтал написать великую икону, но был обманут Дьяволом.
+        Его душа раскололась: проклятие оставило ему <strong>один рог</strong> и <strong>обгоревшую руку</strong>,
+        но тьма не смогла забрать душу целиком…
+      </div>
+      <button id="btn-start" class="fantasy-btn primary">Начать приключение</button>
+      <div class="title-controls">
+        <span><b>WASD</b> — Ходьба</span>
+        <span><b>ПКМ</b> — Камера</span>
+        <span><b>Shift</b> — Рывок</span>
+        <span><b>Tab / ЛКМ</b> — Цель</span>
+        <span><b>1–5</b> — Умения</span>
+        <span><b>E</b> — Диалог</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-Game HUD (Aion / WoW Style) -->
+  <div id="hud" class="hidden">
+    <!-- Top Left: Player Unit Frame -->
+    <div id="player-frame" class="unit-frame">
+      <div class="portrait-ring">
+        <div class="portrait-icon">🔥</div>
+        <div id="player-level" class="level-badge">1</div>
+      </div>
+      <div class="unit-bars">
+        <div class="unit-header">
+          <span class="unit-name">Иконописец</span>
+          <span id="moral-badge" class="moral-badge hidden"></span>
+        </div>
+        <div class="bar-wrap hp-wrap">
+          <div id="player-hp-bar" class="bar-fill hp-fill" style="width: 100%"></div>
+          <span id="player-hp-text" class="bar-text">140 / 140</span>
+        </div>
+        <div class="bar-wrap curse-wrap" title="Жар Проклятия (Обгоревшая рука)">
+          <div id="player-curse-bar" class="bar-fill curse-fill" style="width: 0%"></div>
+          <span id="player-curse-text" class="bar-text">Проклятие: 0%</span>
+        </div>
+        <div class="bar-wrap xp-wrap">
+          <div id="player-xp-bar" class="bar-fill xp-fill" style="width: 0%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Center: Target & Boss Cast Frame -->
+    <div id="target-frame" class="target-frame hidden">
+      <div class="target-header">
+        <span id="target-name" class="target-name">Враг</span>
+        <span id="target-level" class="target-level">Ур. 1</span>
+      </div>
+      <div class="bar-wrap target-hp-wrap">
+        <div id="target-hp-bar" class="bar-fill target-hp-fill" style="width: 100%"></div>
+        <span id="target-hp-text" class="bar-text">100 / 100</span>
+      </div>
+      <div id="boss-cast-wrap" class="bar-wrap cast-wrap hidden">
+        <div id="boss-cast-bar" class="bar-fill cast-fill" style="width: 0%"></div>
+        <span id="boss-cast-text" class="bar-text">Дыхание Пепла</span>
+      </div>
+    </div>
+
+    <!-- Top Right: Minimap & Quest Tracker -->
+    <div id="top-right-panel">
+      <div class="minimap-shell">
+        <canvas id="minimap-canvas" width="150" height="150"></canvas>
+        <div class="minimap-compass">С</div>
+        <div id="zone-name" class="zone-name">Избушка Отшельника</div>
+      </div>
+
+      <div id="quest-tracker" class="quest-tracker">
+        <div class="quest-tracker-title">✦ ТЕКУЩЕЕ ЗАДАНИЕ</div>
+        <div id="quest-title" class="quest-name">Пробуждение в Чёрном Бору</div>
+        <div id="quest-objective" class="quest-obj">Поговорите с Отшельником у избы (E)</div>
+      </div>
+    </div>
+
+    <!-- Center Toast / Banner -->
+    <div id="banner-toast" class="banner-toast hidden"></div>
+
+    <!-- Interact Prompt -->
+    <div id="interact-prompt" class="interact-prompt hidden">
+      Нажмите <b>[E]</b> — <span id="interact-label">Поговорить</span>
+    </div>
+
+    <!-- Floating Damage Numbers Layer -->
+    <div id="floating-text-layer"></div>
+
+    <!-- Bottom Center: Aion/WoW Action Bar -->
+    <div id="action-bar-container">
+      <div id="chain-hint" class="chain-hint hidden">✦ ЦЕПОЧКА ГОТОВА: НАЖМИТЕ [3] ✦</div>
+      <div id="action-bar" class="action-bar">
+        <div class="skill-slot" data-skill="0" title="Удар посохом [1]">
+          <span class="skill-key">1</span>
+          <span class="skill-icon">🪄</span>
+          <span class="skill-name">Посох</span>
+          <div class="skill-cd"></div>
+        </div>
+        <div class="skill-slot" data-skill="1" title="Пепельный Коготь [2] — Обгоревшая рука, открывает цепочку [3]">
+          <span class="skill-key">2</span>
+          <span class="skill-icon">🔥</span>
+          <span class="skill-name">Коготь</span>
+          <div class="skill-cd"></div>
+        </div>
+        <div class="skill-slot chain-slot" data-skill="2" title="Вспышка Разлома [3] — Цепочка после [2]! Урон по площади">
+          <span class="skill-key">3</span>
+          <span class="skill-icon">💥</span>
+          <span class="skill-name">Разлом</span>
+          <div class="skill-cd"></div>
+        </div>
+        <div class="skill-slot" data-skill="3" title="Печать Света [4] — Лечение и сброс Проклятия">
+          <span class="skill-key">4</span>
+          <span class="skill-icon">✨</span>
+          <span class="skill-name">Свет</span>
+          <div class="skill-cd"></div>
+        </div>
+        <div class="skill-slot" data-skill="4" title="Крыло Архангела [5] — Призрачные крылья и мощный удар">
+          <span class="skill-key">5</span>
+          <span class="skill-icon">🪽</span>
+          <span class="skill-name">Крыло</span>
+          <div class="skill-cd"></div>
+        </div>
+        <div class="skill-divider"></div>
+        <div class="skill-slot dash-slot" id="dash-slot" title="Рывок / Уклонение [Shift]">
+          <span class="skill-key">Shift</span>
+          <span class="skill-icon">💨</span>
+          <span class="skill-name">Рывок</span>
+          <div class="skill-cd"></div>
+        </div>
+      </div>
+      <div class="mini-controls-hint">
+        WASD — движение · ПКМ — камера · Tab — цель · E — разговор · M — звук
+      </div>
+    </div>
+  </div>
+
+  <!-- Dialogue / Moral Choice Modal -->
+  <div id="dialogue-modal" class="modal-backdrop hidden">
+    <div class="parchment-box">
+      <div class="dialogue-speaker-row">
+        <span id="dialogue-avatar" class="dialogue-avatar">🧙‍♂️</span>
+        <div>
+          <div id="dialogue-speaker" class="dialogue-speaker">Отшельник</div>
+          <div id="dialogue-role" class="dialogue-role">Наставник Чёрного Бора</div>
+        </div>
+      </div>
+      <div id="dialogue-text" class="dialogue-text"></div>
+      <div id="dialogue-choices" class="dialogue-choices"></div>
+    </div>
+  </div>
+
+  <!-- Chapter 1 Finale / Victory Modal -->
+  <div id="finale-modal" class="modal-backdrop hidden">
+    <div class="parchment-box finale-box">
+      <div class="title-crest">✦ ГЛАВА I ЗАВЕРШЕНА ✦</div>
+      <h2 class="finale-title">Тайна Расколотой Души</h2>
+      <div id="finale-text" class="dialogue-text"></div>
+      <div id="finale-summary" class="finale-summary"></div>
+      <div class="dialogue-choices">
+        <button id="btn-continue-world" class="fantasy-btn primary">Продолжить исследовать Чёрный Бор</button>
+        <button id="btn-restart" class="fantasy-btn">Начать Главу I заново</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Death / Respawn Modal -->
+  <div id="death-modal" class="modal-backdrop hidden">
+    <div class="parchment-box death-box">
+      <h2 class="death-title">Пламя поглотило тебя…</h2>
+      <p class="dialogue-text">
+        Но светлая половина души не даёт тебе сгинуть. Отшельник вынес тебя обратно к костру.
+      </p>
+      <button id="btn-respawn" class="fantasy-btn primary">Очнуться у избы Отшельника</button>
+    </div>
+  </div>
+
+  <script type="module" src="./src/game/game.js"></script>
+</body>
+</html>
