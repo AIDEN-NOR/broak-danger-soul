@@ -1,5 +1,6 @@
 import { Spells } from './spells.js';
 import { IntroCutscene } from './introCutscene.js';
+import { ShipLaunchCutscene } from './shipCutscene.js';
 import { WORLD_RADIUS, FRONTIER } from '../data/frontier.js';
 import { DUNGEONS } from '../data/dungeons.js';
 import { CONTINENTS, TALENT_TREE, DEVIL_TRIALS, SKY_GOD_QUESTS } from '../data/continents.js';
@@ -33,7 +34,9 @@ import {
   createSpiritModel,
   createEnemyModel,
   createMountModel,
-  createQuestMarkerSprite
+  createQuestMarkerSprite,
+  createAskeladdModel,
+  createScientistModel
 } from '../entities/models.js';
 
 class BroakDangerSoulGame {
@@ -63,6 +66,8 @@ class BroakDangerSoulGame {
     this.routeTarget = null;
     this.rideLift = 0;
     this.airshipFlight = null;
+    this.comboCount = 0;
+    this.comboTimer = 0;
 
     this.player = {
       pos: new THREE.Vector3(0, getTerrainHeight(0, 42), 42),
@@ -392,6 +397,7 @@ class BroakDangerSoulGame {
         const wep = ITEMS[this.player.equipped.weapon];
         if (wep && wep.visual) this.hero.setWeaponVisual(wep.visual);
       }
+      this.hero.setArmorVisual?.(this.player.equipped.relic, this.player.equipped.weapon);
       if (this.player.moralPath) {
         this.ui.moralBadge.classList.remove('hidden', 'light', 'dark');
         this.ui.moralBadge.classList.add(this.player.moralPath);
@@ -492,17 +498,39 @@ class BroakDangerSoulGame {
     this.goldSmith.root.rotation.y = Math.PI / 2;
     this.scene.add(this.goldSmith.root);
 
-    // SCIENTIST ARKHIP (Solntsegrad Castle — Builds the Great Flying Ship!)
-    this.scientist = createHermitModel(this.models);
+    // SCIENTIST ARKHIP (Solntsegrad Castle — Custom 3D Astrolabe Model!)
+    this.scientist = createScientistModel(this.models);
     this.scientist.root.position.copy(this.world.scientistPos);
     this.scientist.root.rotation.y = -Math.PI / 2;
     this.scene.add(this.scientist.root);
 
-    // PIRATE CAPTAIN ASKELADD (Pirate Cove on southern shore of Continent III!)
-    this.askeladd = createKingModel(this.models);
+    // PIRATE CAPTAIN ASKELADD (Pirate Cove — Custom 3D Pirate Captain Model!)
+    this.askeladd = createAskeladdModel(this.models);
     this.askeladd.root.position.copy(this.world.askeladdPos);
     this.askeladd.root.rotation.y = Math.PI;
     this.scene.add(this.askeladd.root);
+
+    // 4 SIDE NPCs across Continents II & III (Guard Erik, Malgor's Spy, Apprentice Luka, Boatswain Torvald)
+    this.guardErik = createBlacksmithModel(this.models);
+    this.guardErik.root.position.set(ic.x + 36, getTerrainHeight(ic.x + 36, ic.z), ic.z);
+    this.guardErik.root.rotation.y = -Math.PI / 2;
+    this.scene.add(this.guardErik.root);
+
+    this.malgorSpy = createVillagerModel(this.models);
+    this.malgorSpy.root.position.set(ic.x - 32, getTerrainHeight(ic.x - 32, ic.z + 22), ic.z + 22);
+    this.malgorSpy.root.rotation.y = 0.8;
+    this.scene.add(this.malgorSpy.root);
+
+    this.apprenticeLuka = createVillagerModel(this.models);
+    const lPos = this.world.scientistPos;
+    this.apprenticeLuka.root.position.set(lPos.x - 6, getTerrainHeight(lPos.x - 6, lPos.z + 4), lPos.z + 4);
+    this.scene.add(this.apprenticeLuka.root);
+
+    this.boatswainTorvald = createBlacksmithModel(this.models);
+    const tPos = this.world.askeladdPos;
+    this.boatswainTorvald.root.position.set(tPos.x + 9, getTerrainHeight(tPos.x + 9, tPos.z + 2), tPos.z + 2);
+    this.boatswainTorvald.root.rotation.y = -0.8;
+    this.scene.add(this.boatswainTorvald.root);
 
     // 3D Mount (Spectral Steed [G] — +80% speed!) attached to hero root
     this.mount = createMountModel();
@@ -1277,6 +1305,7 @@ class BroakDangerSoulGame {
       const st = this.player.activeStone ? DIVINE_STONES[this.player.activeStone].colorHex : 0xffe484;
       this.hero.setWeaponVisual(item.visual, st);
     }
+    this.hero.setArmorVisual?.(this.player.equipped.relic, this.player.equipped.weapon);
     this.getHeroStats();
     sound.playHeal();
     this.showBanner(`✦ Экипировано: ${item.name}!`);
@@ -1428,6 +1457,10 @@ class BroakDangerSoulGame {
         return this.interactSkyAltar(alt);
       }
     }
+    if (this.guardErik && this.player.pos.distanceTo(this.guardErik.root.position) < 6.5) return this.openDialogue('guard_erik');
+    if (this.malgorSpy && this.malgorSpy.root.visible && this.player.pos.distanceTo(this.malgorSpy.root.position) < 6.5) return this.openDialogue('malgor_spy_choice');
+    if (this.apprenticeLuka && this.player.pos.distanceTo(this.apprenticeLuka.root.position) < 6.5) return this.openDialogue('apprentice_luka');
+    if (this.boatswainTorvald && this.player.pos.distanceTo(this.boatswainTorvald.root.position) < 6.5) return this.openDialogue('boatswain_torvald');
     if (this.scientist && this.player.pos.distanceTo(this.scientist.root.position) < 7.0) {
       if (this.progress.shipStep === 4) return this.openDialogue('scientist_build_ship');
       if (this.progress.shipStep >= 5) return this.showBanner('⛵ Великий Летучий Корабль уже готов! Лети в Ад (4-й континент) с любой пристани!');
@@ -1688,14 +1721,72 @@ class BroakDangerSoulGame {
       sound.playQuestComplete();
       this.showBanner('🏴‍☠️ Чертежи Парусов твои + Дар Аскелада (Двойной Залп)! Неси чертежи Учёному Архипу!');
       this.saveGame();
+    } else if (action === 'askeladd_bribe') {
+      if (this.player.gold < 250) return this.showBanner('🪙 Нужно 250 золота для мирного пакта с Аскеладом!');
+      this.player.gold -= 250;
+      this.progress.shipStep = 4;
+      this.awardReputation('pirates', 70);
+      this.awardReputation('gold', 35);
+      sound.playQuestComplete();
+      this.showBanner('🪙 Мирный пакт с Аскеладом заключён! (+70% Пиратов, +35% Золота) Неси чертежи Архипу!');
+      this.saveGame();
+    } else if (action === 'erik_start') {
+      this.progress.erikQuest = true;
+      sound.playQuestComplete();
+      this.showBanner('🔍 Найди Шпиона Малгора за западной таверной Северограда!');
+      this.saveGame();
+    } else if (action === 'spy_spare') {
+      if (!this.progress.spyResolved) {
+        this.progress.spyResolved = true;
+        if (this.malgorSpy) this.malgorSpy.root.visible = false;
+        this.awardReputation('rus', 25);
+        this.awardReputation('ice', 25);
+        this.gainXp(200);
+        sound.playQuestComplete();
+        this.showBanner('🕊️ Шпион пощажён и стал свидетелем против Малгора! (+25% Руси, +25% Северограда)');
+        this.saveGame();
+      }
+    } else if (action === 'spy_execute') {
+      if (!this.progress.spyResolved) {
+        this.progress.spyResolved = true;
+        if (this.malgorSpy) this.malgorSpy.root.visible = false;
+        this.awardReputation('ice', 40);
+        this.player.reputation.rus = Math.max(0, (this.player.reputation.rus || 0) - 10);
+        this.player.shards = (this.player.shards || 0) + 2;
+        sound.playBossRoar();
+        this.showBanner('⚔️ Предатель казнён! (+40% Северограда, +2 Осколка 💎, -10% Руси)');
+        this.saveGame();
+      }
+    } else if (action === 'luka_fund') {
+      if (this.progress.lukaFunded) return this.showBanner('⚙️ Турбины уже профинансированы!');
+      if (this.player.gold < 80) return this.showBanner('🪙 Нужно 80 золота для деталей!');
+      this.player.gold -= 80;
+      this.progress.lukaFunded = true;
+      this.awardReputation('gold', 30);
+      this.player.talentPoints = (this.player.talentPoints || 0) + 1;
+      this.gainXp(250);
+      sound.playQuestComplete();
+      this.showBanner('⚙️ Подмастерье Лука настроил турбины «Ковчега Небес»! (+30% Золота, +1 Талант!)');
+      this.saveGame();
+    } else if (action === 'torvald_gift') {
+      if (!this.progress.torvaldGifted) {
+        this.progress.torvaldGifted = true;
+        this.player.potions += 2;
+        this.awardReputation('pirates', 15);
+        sound.playHeal();
+        this.showBanner('🍺 Боцман Торвальд угостил эликсиром: +2 Зелья, +15% Авторитета Пиратов!');
+        this.saveGame();
+      }
     } else if (action === 'ship_built') {
       this.progress.shipStep = 5;
       this.awardReputation('gold', 100);
       this.player.talentPoints = (this.player.talentPoints || 0) + 2;
       this.gainXp(900);
-      sound.playQuestComplete();
-      this.showBanner('⛵✨ ВЕЛИКИЙ ЛЕТУЧИЙ КОРАБЛЬ ПОСТРОЕН! Дар Империи открыт — теперь можно лететь в АД (4-й континент)!');
       this.saveGame();
+      this.shipCutscene = new ShipLaunchCutscene(this.scene, this.camera, this.world.scientistPos, () => {
+        this.showBanner('⛵✨ «Ковчег Небес» спущен в небо! Лети с любой пристани в АД (4-й континент)!');
+      });
+      this.shipCutscene.start();
     } else if (action === 'accept_jarl_quest') {
       this.progress.jarlQuestAccepted = true;
       sound.playQuestComplete();
@@ -1785,7 +1876,25 @@ class BroakDangerSoulGame {
     this.player.dashCooldown = 2.0;
     this.hero.playAnim('Dodge_Forward', 0.06, true);
     sound.playDash();
-    this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 1, 0)), 0xffaa44, 16);
+    if (this.player.mounted) {
+      const stats = this.getHeroStats();
+      const trampleDmg = Math.round((45 + stats.bonusDamage) * stats.damageMult);
+      this.spawnShockwave(this.player.pos, 6.5, 0x7ce8ff);
+      this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), 0x7ce8ff, 30);
+      this.enemies.forEach((e) => {
+        if (e.alive && e.pos.distanceTo(this.player.pos) <= 6.5) {
+          this.damageEnemy(e, trampleDmg, true, 'crit');
+          if (!e.isBoss) {
+            const push = e.pos.clone().sub(this.player.pos).setY(0).normalize().multiplyScalar(4.5);
+            e.pos.add(push);
+            e.pos.y = this.getGroundY(e.pos.x, e.pos.z);
+            e.model.root.position.copy(e.pos);
+          }
+        }
+      });
+    } else {
+      this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 1, 0)), 0xffaa44, 16);
+    }
   }
 
   inDanger(t) {
@@ -1885,7 +1994,10 @@ class BroakDangerSoulGame {
   damageEnemy(enemy, amount, isCrit, style) {
     if (!enemy.alive) return 0;
     const stats = this.getHeroStats();
-    let finalDmg = amount;
+    this.comboCount = Math.min(99, (this.comboCount || 0) + 1);
+    this.comboTimer = 4.5;
+    const comboMult = 1 + Math.min(0.40, this.comboCount * 0.02);
+    let finalDmg = Math.round(amount * comboMult);
     if (enemy.isBoss) {
       finalDmg = Math.round(finalDmg * (stats.bossDamageMult || 1));
       if (enemy.staggerStunned) finalDmg = Math.round(finalDmg * 1.35);
@@ -2975,6 +3087,10 @@ class BroakDangerSoulGame {
       }
       if (nearby(this.selectedTarget)) this.useSkill(0);
     }
+    if (this.comboTimer > 0) {
+      this.comboTimer -= dt;
+      if (this.comboTimer <= 0) this.comboCount = 0;
+    }
     if (this.player.rangedCooldown > 0) this.player.rangedCooldown = Math.max(0, this.player.rangedCooldown - dt);
     this.player.curse = Math.max(0, this.player.curse - dt * 2.2);
     // Handle live cinematic 3D Airship Flight over the ocean & clouds!
@@ -3209,17 +3325,28 @@ class BroakDangerSoulGame {
         if (e.specialTimer <= 0) {
           const isP2 = e.phase === 2;
           const dur = isP2 ? 1.45 : 1.85;
-          const castName = e.isDragon
-            ? (isP2 ? 'Метеоритный Шторм Дракона' : 'Огненное Дыхание Дракона')
-            : (isP2 ? 'Ярость Цитадели' : 'Дыхание Пепла');
+          const bossSpells = {
+            boss_inquisitor: ['Костяной Круг', 'Казнь Инквизитора'],
+            boss_fenrir: ['Волчий Бросок', 'Кровавая Стая'],
+            boss_depths: ['Водоворот Нави', 'Шторм Глубин'],
+            boss_golem: ['Удар Наковальни', 'Извержение Кузни'],
+            boss_archmage: ['Звёздный Разлом', 'Коллапс Галактики'],
+            boss_frost_jarl: ['Ледяная Нова', 'Вечная Вьюга Ярла'],
+            boss_ancient_dragon: ['Огненное Дыхание Дракона', 'Метеоритный Шторм Дракона'],
+            boss_shadow_queen: ['Кровавые Шипы', 'Затмение Теней'],
+            boss_sun_titan: ['Солнечный Луч', 'Вспышка Затмения'],
+            boss_the_devil: ['Печать Сделки', 'Адский Шторм Дьявола']
+          };
+          const pair = bossSpells[e.id] || ['Дыхание Пепла', 'Ярость Цитадели'];
+          const castName = isP2 ? pair[1] : pair[0];
           e.casting = { name: castName, elapsed: 0, duration: dur };
-          e.specialTimer = isP2 ? 3.6 : 5.2;
+          e.specialTimer = isP2 ? 3.5 : 5.0;
           sound.playBossRoar();
-          this.spawnTelegraph(this.player.pos.x, this.player.pos.z, e.isDragon ? 5.6 : 4.4, dur, Math.round(e.damage * (isP2 ? 1.3 : 1.0)), castName);
-          if (isP2 || e.isDragon) {
-            const extra = e.isDragon && isP2 ? 3 : 2;
+          this.spawnTelegraph(this.player.pos.x, this.player.pos.z, e.isDragon ? 5.6 : 4.6, dur, Math.round(e.damage * (isP2 ? 1.3 : 1.0)), castName);
+          if (isP2 || e.isDragon || e.id === 'boss_the_devil' || e.id === 'boss_sun_titan') {
+            const extra = (e.isDragon || e.id === 'boss_the_devil') && isP2 ? 4 : 2;
             for (let k = 0; k < extra; k++) {
-              const a = Math.random() * Math.PI * 2;
+              const a = (k / extra) * Math.PI * 2 + Math.random() * 0.4;
               this.spawnTelegraph(this.player.pos.x + Math.cos(a) * 6.5, this.player.pos.z + Math.sin(a) * 6.5, 4.0, dur + 0.35, Math.round(e.damage * 0.9), castName);
             }
           }
@@ -3458,6 +3585,10 @@ class BroakDangerSoulGame {
       const dp = (this.world.dungeonPortals || []).find((p) => this.player.pos.distanceTo(p.pos) < 7.0);
       const skyAlt = (this.world.skyAltars || []).find((a) => !a.completed && this.player.pos.distanceTo(a.pos) < 7.0);
       if (dock) label = `🎈 ${dock.name} — Перелёт на Дирижабле`;
+      else if (this.guardErik && this.player.pos.distanceTo(this.guardErik.root.position) < 6.5) label = '🛡️ Поговорить со Стражником Эриком (Североград)';
+      else if (this.malgorSpy && this.malgorSpy.root.visible && this.player.pos.distanceTo(this.malgorSpy.root.position) < 6.5) label = '🕵️ Поймать Шпиона Малгора (Выбор!)';
+      else if (this.apprenticeLuka && this.player.pos.distanceTo(this.apprenticeLuka.root.position) < 6.5) label = '⚙️ Поговорить с Подмастерьем Лукой (Турбины)';
+      else if (this.boatswainTorvald && this.player.pos.distanceTo(this.boatswainTorvald.root.position) < 6.5) label = '⚓ Поговорить с Боцманом Торвальдом (Пираты)';
       else if (this.scientist && this.player.pos.distanceTo(this.scientist.root.position) < 7.0) label = '🔭 Поговорить с Учёным Архипом (Летучий Корабль)';
       else if (this.askeladd && this.player.pos.distanceTo(this.askeladd.root.position) < 7.5) label = '🏴‍☠️ Поговорить с Капитаном Аскеладом (Пиратская Бухта)';
       else if (this.demonAdvisor && this.demonAdvisor.root.visible && this.player.pos.distanceTo(this.demonAdvisor.root.position) < 7.0) label = '🦹 Поговорить с Советником Малгором (Придворный Ярла)';
@@ -3533,6 +3664,14 @@ class BroakDangerSoulGame {
       if (this.questMarkers.scientist) setM(this.questMarkers.scientist, (this.progress.shipStep || 0) <= 1, this.progress.shipStep === 4, 4.2);
       if (this.questMarkers.askeladd) setM(this.questMarkers.askeladd, this.progress.shipStep === 2, this.progress.shipStep === 3 && !!this.progress.askeladdMateDefeated, 4.6);
       if (this.questMarkers.advisor && this.demonAdvisor?.root.visible) setM(this.questMarkers.advisor, this.progress.peaceStep === 2, this.progress.peaceStep === 3, 4.2);
+    }
+    const cWidget = document.getElementById('combo-widget');
+    if (cWidget) {
+      cWidget.classList.toggle('hidden', (this.comboCount || 0) < 2);
+      if ((this.comboCount || 0) >= 2) {
+        document.getElementById('combo-count').textContent = `${this.comboCount}x`;
+        document.getElementById('combo-bonus').textContent = `КОМБО · +${Math.min(40, this.comboCount * 2)}% УРОНА`;
+      }
     }
     const rSlot = document.getElementById('ranged-slot');
     if (rSlot) {
@@ -3668,6 +3807,11 @@ class BroakDangerSoulGame {
 
     if (this.visionDelay > 0 && (this.visionDelay -= dt) <= 0) {
       this.openDialogue('devil_vision');
+      return;
+    }
+    if (this.shipCutscene && this.shipCutscene.active) {
+      this.shipCutscene.update(dt, this.elapsed);
+      this.composer.render();
       return;
     }
     if (this.introCutscene && this.introCutscene.active) {

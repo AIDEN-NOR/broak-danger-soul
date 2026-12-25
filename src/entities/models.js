@@ -171,17 +171,60 @@ export function createHeroModel(models) {
   auraRing.position.y = 0.09;
   root.add(auraRing);
 
+  // Visual Armor Sets on Hero (Ice / Gold / Dragon / Abyss shoulder pauldrons & aura!)
+  const armorVisualGroup = new THREE.Group();
+  const pauldronMat = new THREE.MeshStandardMaterial({ color: 0x7ce8ff, emissive: 0x1b6ca8, emissiveIntensity: 0.7, roughness: 0.25, metalness: 0.65 });
+  const leftPauldron = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), pauldronMat);
+  leftPauldron.position.set(-0.62, 1.55, 0);
+  const rightPauldron = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), pauldronMat);
+  rightPauldron.position.set(0.62, 1.55, 0);
+  const backHalo = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.045, 8, 24), new THREE.MeshBasicMaterial({ color: 0xffd740 }));
+  backHalo.position.set(0, 1.65, -0.45);
+  armorVisualGroup.add(leftPauldron, rightPauldron, backHalo);
+  armorVisualGroup.visible = false;
+  root.add(armorVisualGroup);
+
+  const setArmorVisual = (relicId, weaponId) => {
+    const isAbyss = weaponId === 'abyss_blade';
+    const isDragon = weaponId === 'dragon_flame_staff' || relicId === 'amber_cloak';
+    const isGold = relicId === 'gold_aegis';
+    const isIce = relicId === 'ice_mail' || weaponId === 'jarl_ice_blade';
+    if (!isAbyss && !isDragon && !isGold && !isIce) {
+      armorVisualGroup.visible = false;
+      return;
+    }
+    armorVisualGroup.visible = true;
+    if (isAbyss) {
+      pauldronMat.color.setHex(0x881133); pauldronMat.emissive.setHex(0xff1a4d);
+      backHalo.material.color.setHex(0xff1a4d);
+      auraRing.material.color.setHex(0xff1a4d); auraRing.material.opacity = 0.75;
+    } else if (isDragon) {
+      pauldronMat.color.setHex(0xd9381e); pauldronMat.emissive.setHex(0xff6a1a);
+      backHalo.material.color.setHex(0xff6a1a);
+      auraRing.material.color.setHex(0xff5a1f); auraRing.material.opacity = 0.72;
+    } else if (isGold) {
+      pauldronMat.color.setHex(0xffd740); pauldronMat.emissive.setHex(0xd48e15);
+      backHalo.material.color.setHex(0xffe97d);
+      auraRing.material.color.setHex(0xffd740); auraRing.material.opacity = 0.68;
+    } else if (isIce) {
+      pauldronMat.color.setHex(0x7ce8ff); pauldronMat.emissive.setHex(0x1f85c9);
+      backHalo.material.color.setHex(0x8cf0ff);
+      auraRing.material.color.setHex(0x6ee7ff); auraRing.material.opacity = 0.65;
+    }
+  };
+
   return {
     root,
-    meshRoot,
+    meshRoot: meshRoot || root,
     mixer,
     playAnim,
-    setWeaponVisual,
     handGlow,
     wingsGroup,
     leftWing,
     rightWing,
     auraRing,
+    setWeaponVisual,
+    setArmorVisual,
     darkEntityLight
   };
 }
@@ -255,6 +298,47 @@ export function createKingModel(models) {
   root.add(kingLight);
 
   return { root, mixer, playAnim, crown };
+}
+
+export function createAskeladdModel(models) {
+  const root = new THREE.Group();
+  const gltf = models.king || models.villager;
+  const meshRoot = cloneModelScene(gltf, true);
+  const { mixer, playAnim } = buildAnimController(meshRoot, gltf);
+  if (meshRoot) { meshRoot.scale.setScalar(1.24); root.add(meshRoot); }
+
+  const hatMat = new THREE.MeshStandardMaterial({ color: 0x1b151e, roughness: 0.6 });
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.72, 0.14, 3), hatMat);
+  brim.position.y = 3.05;
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.42, 8), hatMat);
+  crown.position.y = 3.25;
+  const feather = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.85, 5), new THREE.MeshBasicMaterial({ color: 0xff2e44 }));
+  feather.position.set(0.35, 3.45, 0);
+  feather.rotation.z = -0.45;
+  const cloak = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.85, 0.14), new THREE.MeshStandardMaterial({ color: 0x7a1222, roughness: 0.8 }));
+  cloak.position.set(0, 1.6, -0.52);
+  cloak.rotation.x = 0.14;
+  const light = new THREE.PointLight(0xff4252, 4.2, 14);
+  light.position.set(0, 2.8, 0.8);
+  root.add(brim, crown, feather, cloak, light);
+  return { root, mixer, playAnim };
+}
+
+export function createScientistModel(models) {
+  const root = new THREE.Group();
+  const gltf = models.hermit;
+  const meshRoot = cloneModelScene(gltf, true);
+  const { mixer, playAnim } = buildAnimController(meshRoot, gltf);
+  if (meshRoot) { meshRoot.scale.setScalar(1.12); root.add(meshRoot); }
+
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.05, 8, 28), new THREE.MeshBasicMaterial({ color: 0x7ce8ff }));
+  halo.position.set(0, 2.4, -0.45);
+  const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), new THREE.MeshBasicMaterial({ color: 0xffe466 }));
+  orb.position.set(0.75, 1.9, 0.45);
+  const light = new THREE.PointLight(0x7ce8ff, 4.2, 14);
+  light.position.set(0, 2.5, 0.8);
+  root.add(halo, orb, light);
+  return { root, mixer, playAnim, halo, orb };
 }
 
 export function createVillagerModel(models) {
