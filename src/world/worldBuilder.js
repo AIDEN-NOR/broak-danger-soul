@@ -11,6 +11,8 @@ export function getTerrainHeight(x, z) {
     [WORLD_LOCATIONS.pogostCastle, 22, 0.35],
     [WORLD_LOCATIONS.ancientShrine, 13, 0.45],
     [WORLD_LOCATIONS.wolfDen, 16, 0.35],
+    [WORLD_LOCATIONS.goldenGrove, 18, 0.45],
+    [WORLD_LOCATIONS.frostPass, 18, 0.65],
     [WORLD_LOCATIONS.bossCastle, 26, 0.55]
   ];
 
@@ -45,7 +47,9 @@ function getPathFactor(x, z) {
     segDist(L.hermitHut.x, L.hermitHut.z, L.westCastle.x, L.westCastle.z),
     segDist(L.westCastle.x, L.westCastle.z, L.pogostCastle.x, L.pogostCastle.z),
     segDist(L.forestClearing.x, L.forestClearing.z, L.ancientShrine.x, L.ancientShrine.z),
-    segDist(L.ancientShrine.x, L.ancientShrine.z, L.wolfDen.x, L.wolfDen.z)
+    segDist(L.ancientShrine.x, L.ancientShrine.z, L.wolfDen.x, L.wolfDen.z),
+    segDist(L.chapel.x, L.chapel.z, L.goldenGrove.x, L.goldenGrove.z),
+    segDist(L.pogostCastle.x, L.pogostCastle.z, L.frostPass.x, L.frostPass.z)
   );
   return Math.max(0, Math.min(1, 1 - (d - 2.3) / 3.0));
 }
@@ -135,8 +139,8 @@ export function buildWorld(scene, textures, models) {
   rimLight.position.set(65, 32, 75);
   scene.add(rimLight);
 
-  // 2. LARGE 360x360 SPLAT-MAPPED TERRAIN
-  const terrainGeo = new THREE.PlaneGeometry(360, 360, 160, 160);
+  // 2. LARGE 420x420 SPLAT-MAPPED TERRAIN
+  const terrainGeo = new THREE.PlaneGeometry(420, 420, 170, 170);
   terrainGeo.rotateX(-Math.PI / 2);
   const posAttr = terrainGeo.attributes.position;
   const splatColors = new Float32Array(posAttr.count * 3);
@@ -325,6 +329,18 @@ export function buildWorld(scene, textures, models) {
   buildCastleRing(WORLD_LOCATIONS.ancientShrine, 8.5, 'banner_blue', 0x4be8ff, 6);
   buildCastleRing(WORLD_LOCATIONS.wolfDen, 11.5, 'banner_red', 0xff4d29, 6);
 
+  // NEW REGION 9: GOLDEN GROVE OF STRIBOG (Far East — Golden Birch Sanctuary!)
+  const gg = WORLD_LOCATIONS.goldenGrove;
+  buildCastleRing(gg, 13.0, 'banner_blue', 0xffd25a, 6);
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    addProp('tree_birch', gg.x + Math.cos(a) * 18, gg.z + Math.sin(a) * 18, a, 1.15 + (i % 3) * 0.2);
+  }
+
+  // NEW REGION 10: FROST PASS OF NAV' (Far North-West — Icy Blue-Violet Ruins!)
+  const fp = WORLD_LOCATIONS.frostPass;
+  buildCastleRing(fp, 14.0, 'banner_blue', 0x6ee7ff, 8);
+
   // Shimmering Spirit Pond near Ancient Shrine
   const pondX = WORLD_LOCATIONS.ancientShrine.x - 11, pondZ = WORLD_LOCATIONS.ancientShrine.z + 10;
   const waterUniforms = { uTime: { value: 0 } };
@@ -432,7 +448,9 @@ export function buildWorld(scene, textures, models) {
     { id: 'c_west', x: wc.x + 7, z: wc.z + 6, gold: 55, potions: 2, item: null, label: 'Сундук Западного Замка' },
     { id: 'c_shrine', x: WORLD_LOCATIONS.ancientShrine.x + 4, z: WORLD_LOCATIONS.ancientShrine.z + 4, gold: 65, potions: 2, item: 'perun_seal', label: 'Сундук Капища' },
     { id: 'c_pogost', x: pc.x - 5, z: pc.z - 5, gold: 90, potions: 3, item: 'guard_mantle', label: 'Сундук Крепости Погоста' },
-    { id: 'c_wolf', x: WORLD_LOCATIONS.wolfDen.x + 5, z: WORLD_LOCATIONS.wolfDen.z - 5, gold: 95, potions: 3, item: 'dawn_blade', label: 'Сундук Волчьей Чащи' }
+    { id: 'c_wolf', x: WORLD_LOCATIONS.wolfDen.x + 5, z: WORLD_LOCATIONS.wolfDen.z - 5, gold: 95, potions: 3, item: 'dawn_blade', label: 'Сундук Волчьей Чащи' },
+    { id: 'c_grove', x: gg.x + 4, z: gg.z - 5, gold: 110, potions: 3, item: 'vityaz_axe', label: 'Сундук Золотой Рощи' },
+    { id: 'c_frost', x: fp.x - 4, z: fp.z - 5, gold: 135, potions: 3, item: 'archangel_shard', label: 'Сундук Ледяного Перевала' }
   ];
   const chests = [];
   chestConfigs.forEach((cfg) => {

@@ -17,19 +17,28 @@
 <body>
   <div id="game-container"></div>
 
-  <!-- Title Screen -->
+  <!-- Vibrant Colorful Title Screen (Live 3D World Orbits Behind!) -->
   <div id="title-screen" class="overlay-screen">
+    <div class="title-aurora"></div>
     <div class="title-card">
-      <div class="title-crest">✦ v0.8 · ЖИВОЙ МИР · КАРТА ТЕЛЕПОРТОВ · 3D МАГИЯ · АВТОСОХРАНЕНИЕ ✦</div>
+      <div class="title-crest">✦ v0.9 · БЫСТРАЯ ЗАГРУЗКА · 10 ЛОКАЦИЙ · 3 ЗАМКА · 50 ЛИСТОВ ✦</div>
       <h1 class="game-title">BROAK DANGER SOUL</h1>
       <p class="game-subtitle">Пепел и Свет · Эпическая 3D RPG Старинной Руси</p>
-      <div class="title-lore">
-        Дьявол разорвал твою <strong>Библию на 50 листов</strong>: в трёх замках спрятано по 3 листа, а остальные разбросаны тайниками по огромному миру.
-        Собери <strong>50 листов</strong>, чтобы открыть форму <strong>Тёмной Сущности [8]</strong>, и вставляй в посох
-        <strong>Божественные Камни</strong> (⚡ Молния · 🔥 Огонь · 💧 Вода · 🌪️ Воздух)!
+
+      <div class="element-pills">
+        <span class="el-pill el-fire">🔥 Огонь Сварога</span>
+        <span class="el-pill el-lightning">⚡ Молния Перуна</span>
+        <span class="el-pill el-water">💧 Вода Нави</span>
+        <span class="el-pill el-air">🌪️ Воздух Стрибога</span>
       </div>
-      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
-        <button id="btn-start" class="fantasy-btn primary" disabled>Загрузка 3D-мира…</button>
+
+      <div class="title-lore">
+        Дьявол разорвал твою <strong>Библию на 50 листов</strong>: в трёх замках спрятано по 3 листа, а остальные разбросаны тайниками по огромному миру Старинной Руси — от <strong>Золотой Рощи</strong> до <strong>Ледяного Перевала</strong>.
+        Собери <strong>50 листов</strong>, чтобы пробудить <strong>Тёмную Сущность [8]</strong>!
+      </div>
+
+      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+        <button id="btn-start" class="fantasy-btn primary hero-cta" disabled>Загрузка 3D-мира…</button>
         <button id="btn-reset-save" class="fantasy-btn hidden">Сбросить сохранение</button>
       </div>
       <div class="title-controls">

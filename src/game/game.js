@@ -330,7 +330,9 @@ class BroakDangerSoulGame {
       { type: 'wolf', x: -16, z: -28 }, { type: 'wolf', x: 18, z: -32 },
       { type: 'wolf', x: 48, z: -50 }, { type: 'wolf', x: 68, z: -54 },
       { type: 'wolf_leader', x: WORLD_LOCATIONS.wolfDen.x, z: WORLD_LOCATIONS.wolfDen.z },
+      { type: 'wolf', x: WORLD_LOCATIONS.goldenGrove.x - 6, z: WORLD_LOCATIONS.goldenGrove.z + 4 },
       { type: 'elite_knight', x: WORLD_LOCATIONS.pogostCastle.x, z: WORLD_LOCATIONS.pogostCastle.z },
+      { type: 'elite_knight', x: WORLD_LOCATIONS.frostPass.x, z: WORLD_LOCATIONS.frostPass.z },
       { type: 'boss_serpent', x: WORLD_LOCATIONS.bossCastle.x, z: WORLD_LOCATIONS.bossCastle.z - 4 }
     ];
 
@@ -1322,8 +1324,8 @@ class BroakDangerSoulGame {
       }
     }
 
-    this.player.pos.x = Math.max(-145, Math.min(145, this.player.pos.x));
-    this.player.pos.z = Math.max(-135, Math.min(88, this.player.pos.z));
+    this.player.pos.x = Math.max(-185, Math.min(185, this.player.pos.x));
+    this.player.pos.z = Math.max(-155, Math.min(105, this.player.pos.z));
 
     if (this.keys.Space && this.player.onGround) { this.player.velY = 8.8; this.player.onGround = false; }
     this.player.velY -= 22 * dt;
@@ -1492,6 +1494,13 @@ class BroakDangerSoulGame {
   }
 
   updateCamera(dt) {
+    // Scenic live 3D camera orbit behind the colorful Main Menu before clicking Start!
+    if (!this.started) {
+      const a = this.elapsed * 0.16;
+      this.camera.position.set(Math.sin(a) * 16, getTerrainHeight(0, 31) + 6.5, 31 + Math.cos(a) * 16);
+      this.camera.lookAt(0, getTerrainHeight(0, 31) + 2.2, 26);
+      return;
+    }
     const lookTarget = this.player.pos.clone().add(new THREE.Vector3(0, 1.9, 0));
     const horiz = Math.cos(this.camPitch) * this.camDistance;
     const vert = Math.sin(this.camPitch) * this.camDistance;

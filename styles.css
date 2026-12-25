@@ -23,7 +23,7 @@ html, body {
   display: none !important;
 }
 
-/* Title Screen */
+/* Vibrant Colorful Title Screen over Live 3D World */
 .overlay-screen {
   position: fixed;
   inset: 0;
@@ -32,44 +32,93 @@ html, body {
   align-items: center;
   justify-content: center;
   background:
-    radial-gradient(circle at 50% 35%, rgba(210, 95, 35, 0.25), rgba(8, 7, 14, 0.92) 68%),
-    linear-gradient(180deg, rgba(14, 12, 24, 0.85), rgba(7, 6, 12, 0.96));
-  backdrop-filter: blur(8px);
+    radial-gradient(circle at 20% 25%, rgba(255, 115, 35, 0.34), transparent 52%),
+    radial-gradient(circle at 80% 30%, rgba(75, 195, 255, 0.28), transparent 50%),
+    radial-gradient(circle at 50% 85%, rgba(185, 55, 255, 0.28), transparent 55%),
+    linear-gradient(180deg, rgba(14, 10, 28, 0.52), rgba(10, 7, 18, 0.72));
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+}
+
+.title-aurora {
+  position: absolute;
+  inset: -40%;
+  background: conic-gradient(from 0deg, rgba(255, 110, 40, 0.16), rgba(90, 210, 255, 0.14), rgba(190, 75, 255, 0.16), rgba(255, 210, 80, 0.14), rgba(255, 110, 40, 0.16));
+  animation: spinAurora 26s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes spinAurora {
+  to { transform: rotate(360deg); }
 }
 
 .title-card {
-  max-width: 680px;
+  position: relative;
+  z-index: 2;
+  max-width: 710px;
   width: 92%;
-  padding: 36px 40px;
+  padding: 36px 42px;
   text-align: center;
-  background: rgba(16, 14, 24, 0.88);
-  border: 1px solid rgba(240, 194, 101, 0.45);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), 0 0 40px rgba(235, 115, 40, 0.18);
-  border-radius: 16px;
+  background: linear-gradient(155deg, rgba(26, 18, 42, 0.86), rgba(14, 12, 26, 0.90));
+  border: 1.5px solid rgba(255, 210, 105, 0.65);
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.72),
+    0 0 45px rgba(255, 120, 45, 0.28),
+    inset 0 0 32px rgba(120, 200, 255, 0.10);
+  border-radius: 20px;
 }
 
 .title-crest {
   font-size: 11px;
   letter-spacing: 2.5px;
-  color: #f0c265;
+  color: #ffd778;
   margin-bottom: 10px;
-  font-weight: 700;
+  font-weight: 800;
   text-transform: uppercase;
 }
 
 .game-title {
   font-family: "Georgia", serif;
-  font-size: clamp(32px, 5vw, 50px);
+  font-size: clamp(34px, 5.4vw, 54px);
   letter-spacing: 3px;
-  color: #fff5e0;
-  text-shadow: 0 0 24px rgba(255, 110, 40, 0.65);
+  background: linear-gradient(90deg, #fff5d6 0%, #ffcf5c 35%, #ff7b33 68%, #ffd778 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 4px 18px rgba(255, 110, 35, 0.55));
   margin-bottom: 6px;
 }
 
 .game-subtitle {
   font-size: 15px;
-  color: #c8b89d;
-  margin-bottom: 20px;
+  color: #dfd0ff;
+  margin-bottom: 16px;
+  font-weight: 600;
+}
+
+.element-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.el-pill {
+  padding: 5px 12px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+.el-fire { background: rgba(255, 95, 35, 0.22); border: 1px solid rgba(255, 120, 55, 0.65); color: #ffb38a; }
+.el-lightning { background: rgba(70, 210, 255, 0.20); border: 1px solid rgba(100, 225, 255, 0.65); color: #a6eeff; }
+.el-water { background: rgba(45, 145, 255, 0.22); border: 1px solid rgba(85, 175, 255, 0.65); color: #9ed4ff; }
+.el-air { background: rgba(90, 235, 175, 0.18); border: 1px solid rgba(110, 240, 185, 0.6); color: #a8ffda; }
+
+.hero-cta {
+  padding: 14px 34px !important;
+  font-size: 16px !important;
+  box-shadow: 0 0 26px rgba(255, 110, 40, 0.55) !important;
 }
 
 .title-lore {
