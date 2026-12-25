@@ -296,7 +296,137 @@ export function createSpiritModel() {
   return { root, core, halo, chains };
 }
 
+export function createDragonBossModel() {
+  const root = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x3b1214, roughness: 0.45, metalness: 0.35 });
+  const bellyMat = new THREE.MeshStandardMaterial({ color: 0x8f2d14, emissive: 0x591404, emissiveIntensity: 0.6, roughness: 0.5 });
+  const wingMat = new THREE.MeshStandardMaterial({ color: 0x611612, emissive: 0x3d0904, emissiveIntensity: 0.5, roughness: 0.6, side: THREE.DoubleSide });
+  const hornMat = new THREE.MeshStandardMaterial({ color: 0x1a1414, roughness: 0.3, metalness: 0.5 });
+  const fireMat = new THREE.MeshBasicMaterial({ color: 0xff8c1a });
+
+  const dragon = new THREE.Group();
+  dragon.position.y = 2.6;
+  root.add(dragon);
+
+  // Torso
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(1.35, 3.2, 8, 14), bodyMat);
+  torso.rotation.x = Math.PI / 2;
+  torso.castShadow = true;
+  dragon.add(torso);
+
+  // Glowing Fiery Chest
+  const chest = new THREE.Mesh(new THREE.SphereGeometry(1.22, 12, 10), bellyMat);
+  chest.position.set(0, -0.25, 1.15);
+  chest.scale.set(0.95, 0.85, 1.35);
+  dragon.add(chest);
+
+  // Dorsal Spikes along spine
+  for (let i = 0; i < 6; i++) {
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.95, 5), hornMat);
+    spike.position.set(0, 1.25, 1.5 - i * 0.72);
+    spike.rotation.x = -0.35;
+    dragon.add(spike);
+  }
+
+  // Neck + Horned Dragon Head
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.95, 2.5, 10), bodyMat);
+  neck.position.set(0, 1.15, 2.35);
+  neck.rotation.x = 0.55;
+  dragon.add(neck);
+
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 2.25, 3.35);
+  dragon.add(headGroup);
+
+  const skull = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.95, 2.15), bodyMat);
+  headGroup.add(skull);
+
+  const jaw = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.38, 1.75), bellyMat);
+  jaw.position.set(0, -0.58, 0.2);
+  jaw.rotation.x = 0.18;
+  headGroup.add(jaw);
+
+  // Fiery breath core inside mouth + glowing eyes
+  const mouthFire = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), fireMat);
+  mouthFire.position.set(0, -0.22, 0.95);
+  headGroup.add(mouthFire);
+
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), fireMat);
+    eye.position.set(sx * 0.56, 0.18, 0.65);
+    headGroup.add(eye);
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.7, 6), hornMat);
+    horn.position.set(sx * 0.52, 0.78, -0.65);
+    horn.rotation.set(-0.85, 0, sx * -0.35);
+    headGroup.add(horn);
+  }
+
+  // Huge Flapping Wings (Left & Right)
+  const makeWing = (side) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(side * 1.15, 0.85, 0.45);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 4.6, 8), hornMat);
+    arm.rotation.z = side * -1.15;
+    arm.position.set(side * 2.1, 1.1, 0);
+    pivot.add(arm);
+
+    const membrane = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 3.2, 2, 1), wingMat);
+    membrane.position.set(side * 2.85, 0.45, -0.65);
+    membrane.rotation.y = side * -0.22;
+    membrane.rotation.x = 0.25;
+    pivot.add(membrane);
+    return pivot;
+  };
+  const wingL = makeWing(-1);
+  const wingR = makeWing(1);
+  dragon.add(wingL, wingR);
+
+  // Armored Legs
+  for (const sx of [-1, 1]) {
+    for (const sz of [1.25, -1.25]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.48, 2.4, 8), bodyMat);
+      leg.position.set(sx * 1.25, -1.45, sz);
+      dragon.add(leg);
+    }
+  }
+
+  // Sweeping Spiked Tail
+  const tailPivot = new THREE.Group();
+  tailPivot.position.set(0, -0.1, -2.1);
+  const tail1 = new THREE.Mesh(new THREE.ConeGeometry(0.75, 4.8, 8), bodyMat);
+  tail1.rotation.x = -Math.PI / 2;
+  tail1.position.z = -2.3;
+  tailPivot.add(tail1);
+  const tailTip = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), fireMat);
+  tailTip.position.z = -4.6;
+  tailPivot.add(tailTip);
+  dragon.add(tailPivot);
+
+  const dragonGlow = new THREE.PointLight(0xff4d14, 9.5, 32);
+  dragonGlow.position.set(0, 3.8, 2.5);
+  root.add(dragonGlow);
+
+  return {
+    root,
+    meshRoot: dragon,
+    mixer: null,
+    playAnim: () => {},
+    baseScale: 1.0,
+    animateDragon: (t) => {
+      const flap = Math.sin(t * 4.2) * 0.48;
+      wingL.rotation.z = flap;
+      wingR.rotation.z = -flap;
+      tailPivot.rotation.y = Math.sin(t * 3.1) * 0.35;
+      dragon.position.y = 2.6 + Math.sin(t * 2.4) * 0.28;
+      headGroup.rotation.x = Math.sin(t * 2.0) * 0.1;
+    }
+  };
+}
+
 export function createEnemyModel(type, models, modelOverrideKey = null) {
+  if (modelOverrideKey === 'dragon_boss' || type === 'dragon_boss') {
+    return createDragonBossModel();
+  }
   const root = new THREE.Group();
   const gltf = models[modelOverrideKey || type];
   const meshRoot = cloneModelScene(gltf, true);

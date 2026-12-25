@@ -2,13 +2,13 @@ import { createStream } from './stream.js';
 import { TILE_SIZE } from '../data/frontier.js';
 import * as THREE from 'three';
 import { WORLD_LOCATIONS } from '../data/gameData.js';
+import { DUNGEONS } from '../data/dungeons.js';
 import { cloneModelScene } from '../engine/assetLoader.js';
 
-// Streamed Stylized Slavic RPG World with 3 Castles, 50 Collectible Bible Pages (14 in chests + 36 in the wild)
+// Streamed Stylized Slavic RPG World: Long Journey to Large Knyazhy Fort + 8 Epic Dungeons
 export function getTerrainHeight(x, z) {
-  const central = Math.abs(x)<145 && Math.abs(z)<145;
-  const locs = central ? [
-    [WORLD_LOCATIONS.royalCity, 36, 0.3],
+  const locs = [
+    [WORLD_LOCATIONS.royalCity, 62, 0.3],
     [WORLD_LOCATIONS.hermitHut, 16, 0.2],
     [WORLD_LOCATIONS.chapel, 15, 0.35],
     [WORLD_LOCATIONS.westCastle, 22, 0.4],
@@ -18,7 +18,10 @@ export function getTerrainHeight(x, z) {
     [WORLD_LOCATIONS.goldenGrove, 18, 0.45],
     [WORLD_LOCATIONS.frostPass, 18, 0.65],
     [WORLD_LOCATIONS.bossCastle, 26, 0.55]
-  ] : [];
+  ];
+  for (const d of DUNGEONS) {
+    locs.push([d.portal, 16, 0.4]);
+  }
 
   let h =
     Math.sin(x * 0.042) * Math.cos(z * 0.042) * 2.2 +
@@ -37,7 +40,7 @@ export function getTerrainHeight(x, z) {
 }
 
 function getPathFactor(x, z) {
-  if (Math.abs(x)>115 || Math.abs(z)>115) return 0;
+  if (Math.abs(x) > 130 || z < -130 || z > 270) return 0;
   const segDist = (ax, az, bx, bz) => {
     const vx = bx - ax, vz = bz - az;
     const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
@@ -46,7 +49,7 @@ function getPathFactor(x, z) {
 
   const L = WORLD_LOCATIONS;
   const d = Math.min(
-    segDist(L.royalCity.x, L.royalCity.z - 22, L.hermitHut.x, L.hermitHut.z),
+    segDist(L.royalCity.x, L.royalCity.z - 48, L.hermitHut.x, L.hermitHut.z),
     segDist(L.hermitHut.x, L.hermitHut.z, L.forestClearing.x, L.forestClearing.z),
     segDist(L.forestClearing.x, L.forestClearing.z, L.bossCastle.x, L.bossCastle.z + 18),
     segDist(L.hermitHut.x, L.hermitHut.z, L.chapel.x, L.chapel.z),
@@ -351,14 +354,24 @@ export function buildWorld(scene, textures, models) {
   buildCastleRing(fp, 14.0, 'banner_blue', 0x6ee7ff, 8);
 
   // =========================================================================
-  // ROYAL CAPITAL CASTLE CITY ("КНЯЖИЙ ГРАД"): WALLS, STREETS, HOUSES & CHURCH
+  // LARGE FORTIFIED CITY ("КНЯЖИЙ ФОРТ ВСЕВОЛОДА") — LONG JOURNEY SOUTH (z=245)
   // =========================================================================
   const rc = WORLD_LOCATIONS.royalCity;
   const rcy = getTerrainHeight(rc.x, rc.z);
 
-  // Cobblestone City Plaza Floor
+  // Road lanterns & guard milestones along the long 200m King's Road from Hermit Hut to Fort
+  for (let rz = 65; rz <= 185; rz += 30) {
+    addProp('lantern_post', -5.5, rz, 0, 1.2);
+    addProp('lantern_post', 5.5, rz, Math.PI, 1.2);
+    if (rz === 125) {
+      addProp('banner_blue', -7.5, rz, 0, 1.55);
+      addProp('banner_blue', 7.5, rz, 0, 1.55);
+    }
+  }
+
+  // Huge Cobblestone Fort Plaza Floor (radius 58!)
   const plaza = new THREE.Mesh(
-    new THREE.CircleGeometry(33, 40),
+    new THREE.CircleGeometry(58, 48),
     new THREE.MeshStandardMaterial({ map: textures.stone, roughness: 0.88 })
   );
   plaza.rotation.x = -Math.PI / 2;
@@ -366,54 +379,101 @@ export function buildWorld(scene, textures, models) {
   plaza.receiveShadow = true;
   scene.add(plaza);
 
-  // Outer Castle Walls & Corner Watchtowers (leaving wide North Gate open!)
-  const cityR = 29;
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    if (Math.sin(a) < -0.78) continue;
+  // Massive Outer Fort Walls & Watchtowers (radius 53, wide North Gate!)
+  const cityR = 53;
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    if (Math.sin(a) < -0.84) continue;
     const wx = rc.x + Math.cos(a) * cityR;
     const wz = rc.z + Math.sin(a) * cityR;
-    addProp(i % 2 === 0 ? 'city_tower' : 'ruin_arch', wx, wz, a + Math.PI / 2, i % 2 === 0 ? 4.8 : 1.75);
+    addProp(i % 2 === 0 ? 'city_tower' : 'ruin_arch', wx, wz, a + Math.PI / 2, i % 2 === 0 ? 5.6 : 2.15);
   }
-  addProp('city_tower', rc.x - 9.5, rc.z - cityR + 2, 0, 5.4);
-  addProp('city_tower', rc.x + 9.5, rc.z - cityR + 2, 0, 5.4);
-  addProp('banner_blue', rc.x - 6.5, rc.z - cityR + 3, 0, 1.8);
-  addProp('banner_blue', rc.x + 6.5, rc.z - cityR + 3, 0, 1.8);
+  // Grand Fort North Gatehouse
+  addProp('city_tower', rc.x - 13, rc.z - cityR + 2, 0, 6.4);
+  addProp('city_tower', rc.x + 13, rc.z - cityR + 2, 0, 6.4);
+  addProp('banner_blue', rc.x - 9, rc.z - cityR + 4, 0, 2.0);
+  addProp('banner_blue', rc.x + 9, rc.z - cityR + 4, 0, 2.0);
+  addProp('torch_lit', rc.x - 8, rc.z - cityR + 6, 0, 1.5);
+  addProp('torch_lit', rc.x + 8, rc.z - cityR + 6, 0, 1.5);
 
-  // South Center: Grand Royal Palace Keep behind King Vsevolod
-  addProp('castle_keep', rc.x, rc.z + 18, Math.PI, 6.5);
-  addProp('banner_blue', rc.x - 7, rc.z + 10, 0, 1.7);
-  addProp('banner_blue', rc.x + 7, rc.z + 10, 0, 1.7);
-  addProp('torch_lit', rc.x - 5.5, rc.z + 8, 0, 1.4);
-  addProp('torch_lit', rc.x + 5.5, rc.z + 8, 0, 1.4);
+  // South Center: Grand Royal Fort Keep behind King Vsevolod
+  addProp('castle_keep', rc.x, rc.z + 32, Math.PI, 8.2);
+  addProp('banner_blue', rc.x - 10, rc.z + 20, 0, 2.0);
+  addProp('banner_blue', rc.x + 10, rc.z + 20, 0, 2.0);
+  addProp('torch_lit', rc.x - 7.5, rc.z + 18, 0, 1.5);
+  addProp('torch_lit', rc.x + 7.5, rc.z + 18, 0, 1.5);
 
-  // West Street Quarter: Medieval Houses & City Tavern
-  addProp('city_tavern', rc.x - 16, rc.z - 8, Math.PI / 2, 5.2);
-  addProp('city_house_a', rc.x - 17, rc.z + 5, Math.PI / 2, 5.0);
-  addProp('city_house_b', rc.x - 15, rc.z + 15, Math.PI / 3, 4.8);
-  addProp('barrel', rc.x - 11.5, rc.z - 6, 0.4, 1.2);
-  addProp('lantern_post', rc.x - 9, rc.z - 10, 0, 1.15);
-  addProp('lantern_post', rc.x - 9, rc.z + 4, 0, 1.15);
+  // West Fort District: Tavern, Barracks & Houses along cobblestone street
+  addProp('city_tavern', rc.x - 28, rc.z - 22, Math.PI / 2, 6.0);
+  addProp('city_house_a', rc.x - 32, rc.z - 4, Math.PI / 2, 5.6);
+  addProp('city_house_b', rc.x - 30, rc.z + 14, Math.PI / 2, 5.5);
+  addProp('city_house_a', rc.x - 24, rc.z + 30, Math.PI / 3, 5.2);
+  addProp('barrel', rc.x - 18, rc.z - 18, 0.4, 1.3);
+  addProp('smith_table', rc.x - 20, rc.z + 6, 0.4, 1.3);
+  addProp('lantern_post', rc.x - 14, rc.z - 24, 0, 1.25);
+  addProp('lantern_post', rc.x - 14, rc.z - 4, 0, 1.25);
+  addProp('lantern_post', rc.x - 14, rc.z + 14, 0, 1.25);
 
-  // East Street Quarter: Market & THE ROYAL CHURCH (with Possessed Priest Boss!)
-  addProp('city_market', rc.x + 15, rc.z - 11, -Math.PI / 2, 5.0);
-  addProp('city_house_a', rc.x + 17, rc.z - 2, -Math.PI / 2, 4.8);
-  addProp('lantern_post', rc.x + 9, rc.z - 10, Math.PI, 1.15);
-  addProp('lantern_post', rc.x + 9, rc.z + 4, Math.PI, 1.15);
+  // East Fort District: Market Square, Houses & THE FORT CHURCH (Possessed Priest Boss!)
+  addProp('city_market', rc.x + 26, rc.z - 24, -Math.PI / 2, 6.0);
+  addProp('city_house_b', rc.x + 32, rc.z - 10, -Math.PI / 2, 5.4);
+  addProp('city_house_a', rc.x + 26, rc.z + 28, -Math.PI / 3, 5.2);
+  addProp('lantern_post', rc.x + 14, rc.z - 24, Math.PI, 1.25);
+  addProp('lantern_post', rc.x + 14, rc.z - 4, Math.PI, 1.25);
+  addProp('lantern_post', rc.x + 14, rc.z + 14, Math.PI, 1.25);
 
-  // Inner Castle Church (East-South Plaza — possessed violet glow!)
-  const chx = WORLD_LOCATIONS.royalChurch.x + 4;
-  const chz = WORLD_LOCATIONS.royalChurch.z + 5;
-  addProp('castle_church', chx, chz, -Math.PI / 2, 6.2);
-  addProp('torch_lit', chx - 6, chz - 4, 0, 1.4);
-  addProp('torch_lit', chx - 6, chz + 4, 0, 1.4);
-  const churchDarkLight = new THREE.PointLight(0xb23bff, 7.5, 24);
-  churchDarkLight.position.set(WORLD_LOCATIONS.royalChurch.x, rcy + 4.5, WORLD_LOCATIONS.royalChurch.z);
+  // Inner Fort Church (East Courtyard — possessed violet glow!)
+  const chx = WORLD_LOCATIONS.royalChurch.x + 5;
+  const chz = WORLD_LOCATIONS.royalChurch.z + 4;
+  addProp('castle_church', chx, chz, -Math.PI / 2, 7.2);
+  addProp('torch_lit', chx - 8, chz - 5, 0, 1.5);
+  addProp('torch_lit', chx - 8, chz + 5, 0, 1.5);
+  const churchDarkLight = new THREE.PointLight(0xb23bff, 8.5, 28);
+  churchDarkLight.position.set(WORLD_LOCATIONS.royalChurch.x, rcy + 5.0, WORLD_LOCATIONS.royalChurch.z);
   scene.add(churchDarkLight);
 
-  const citySunLight = new THREE.PointLight(0xffcf70, 6.5, 45);
-  citySunLight.position.set(rc.x, rcy + 12, rc.z);
+  const citySunLight = new THREE.PointLight(0xffcf70, 7.5, 68);
+  citySunLight.position.set(rc.x, rcy + 16, rc.z);
   scene.add(citySunLight);
+
+  // =========================================================================
+  // 8 EPIC DUNGEON ENTRANCE PORTALS ACROSS THE WORLD (including Dragon Nest!)
+  // =========================================================================
+  const dungeonPortals = [];
+  for (const d of DUNGEONS) {
+    const px = d.portal.x;
+    const pz = d.portal.z;
+    const py = getTerrainHeight(px, pz);
+    addProp('ruin_arch', px, pz - 3.5, 0, 2.2);
+    addProp('shrine_pillar', px - 5.5, pz, 0, 1.7);
+    addProp('shrine_pillar', px + 5.5, pz, 0, 1.7);
+    addProp('torch_lit', px - 4.2, pz + 2.5, 0, 1.4);
+    addProp('torch_lit', px + 4.2, pz + 2.5, 0, 1.4);
+
+    const pGroup = new THREE.Group();
+    pGroup.position.set(px, py + 2.8, pz - 1.2);
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(2.6, 0.28, 12, 32),
+      new THREE.MeshBasicMaterial({ color: d.theme.accent })
+    );
+    const core = new THREE.Mesh(
+      new THREE.CircleGeometry(2.3, 24),
+      new THREE.MeshBasicMaterial({ color: d.theme.accent, transparent: true, opacity: 0.42, side: THREE.DoubleSide })
+    );
+    const pLight = new THREE.PointLight(d.theme.accent, 6.0, 26);
+    pGroup.add(ring, core, pLight);
+    scene.add(pGroup);
+    animatedProps.push((t) => {
+      ring.rotation.z = t * (1.2 + d.index * 0.12);
+      core.scale.setScalar(0.92 + Math.sin(t * 3 + d.index) * 0.08);
+    });
+    dungeonPortals.push({
+      ...d,
+      pos: new THREE.Vector3(px, py, pz),
+      ring,
+      pLight
+    });
+  }
 
   // Shimmering Spirit Pond near Ancient Shrine
   const pondX = WORLD_LOCATIONS.ancientShrine.x - 11, pondZ = WORLD_LOCATIONS.ancientShrine.z + 10;
@@ -463,50 +523,23 @@ export function buildWorld(scene, textures, models) {
     sunLight.position.set(pos.x - 75, pos.y + 58, pos.z - 95);
   }
 
-  // 36 field pages + 14 chest pages. Combat drops shorten the search.
-  const parchment = new THREE.PlaneGeometry(0.78, 1.05);
-  const gold = new THREE.MeshBasicMaterial({ color: 0xffdc79, side: THREE.DoubleSide });
-  const ink = new THREE.MeshBasicMaterial({ color: 0x834412, side: THREE.DoubleSide });
-  const seal = new THREE.PlaneGeometry(0.29, 0.29);
-  const biblePages = [
-    [11,33],[25,30],[38,24],[57,17],[72,12],[86,18],
-    [103,-4],[82,-15],[65,-22],[49,-8],[40,9],[26,1],
-    [5,16],[-13,21],[-33,23],[-48,35],[-70,10],[-44,0],
-    [-24,-8],[-34,-25],[-57,-17],[-76,-36],[-83,-58],[-96,-74],
-    [-78,-91],[-57,-79],[-40,-60],[-23,-84],[2,-73],[23,-86],
-    [47,-76],[71,-54],[54,-41],[30,-55],[7,-42],[-12,-24]
-  ].map(([x,z], i) => {
-    const pos = new THREE.Vector3(x, getTerrainHeight(x,z) + 1.15, z);
-    const group = new THREE.Group();
-    group.position.copy(pos);
-    group.add(new THREE.Mesh(parchment, gold));
-    for (const side of [-1, 1]) {
-      const mark = new THREE.Mesh(seal, ink);
-      mark.position.z = side * 0.012;
-      mark.rotation.z = Math.PI / 4;
-      group.add(mark);
-    }
-    scene.add(group);
-    animatedProps.push(t => {
-      if (!group.visible) return;
-      group.rotation.y = t * 1.4 + i;
-      group.position.y = pos.y + Math.sin(t * 2 + i) * 0.17;
-    });
-    return { id: 'field_' + x + '_' + z, pos, group, collected: false };
-  });
+  // NO scattered Bible pages on the ground!
+  // All 50 Bible pages are hard-earned: 1 from Hermit's first quest, 1 from Fort Church Priest/King,
+  // and 48 from the 8 Epic Dungeons (6 pages per dungeon: 2 mini-bosses + main boss)!
+  const biblePages = [];
   const wc = WORLD_LOCATIONS.westCastle;
   const pc = WORLD_LOCATIONS.pogostCastle;
   const bc = WORLD_LOCATIONS.bossCastle;
 
-  // 9. Interactive Treasure Chests & Castle Reliquaries
+  // 9. Interactive Treasure Chests (Gold, Potions & Gear — NO free Bible Pages!)
   const chestConfigs = [
-    { id: 'c_west', x: wc.x + 7, z: wc.z + 6, gold: 65, potions: 2, pages: 3, item: null, label: 'Реликварий Западного Замка (3 листа Библии!)' },
-    { id: 'c_shrine', x: WORLD_LOCATIONS.ancientShrine.x + 4, z: WORLD_LOCATIONS.ancientShrine.z + 4, gold: 65, potions: 2, pages: 1, item: 'perun_seal', label: 'Сундук Капища' },
-    { id: 'c_pogost', x: pc.x - 5, z: pc.z - 5, gold: 95, potions: 3, pages: 3, item: 'guard_mantle', label: 'Реликварий Крепости Погоста (3 листа Библии!)' },
-    { id: 'c_wolf', x: WORLD_LOCATIONS.wolfDen.x + 5, z: WORLD_LOCATIONS.wolfDen.z - 5, gold: 95, potions: 3, pages: 1, item: 'dawn_blade', label: 'Сундук Волчьей Чащи' },
-    { id: 'c_grove', x: gg.x + 4, z: gg.z - 5, gold: 110, potions: 3, pages: 1, item: 'vityaz_axe', label: 'Сундук Золотой Рощи' },
-    { id: 'c_frost', x: fp.x - 4, z: fp.z - 5, gold: 135, potions: 3, pages: 2, item: 'archangel_shard', label: 'Сундук Ледяного Перевала' },
-    { id: 'c_boss_castle', x: bc.x + 11, z: bc.z - 6, gold: 160, potions: 3, pages: 3, item: null, label: 'Реликварий Северной Цитадели (3 листа Библии!)' }
+    { id: 'c_west', x: wc.x + 7, z: wc.z + 6, gold: 85, potions: 2, pages: 0, item: null, label: 'Сундук Западного Острога' },
+    { id: 'c_shrine', x: WORLD_LOCATIONS.ancientShrine.x + 4, z: WORLD_LOCATIONS.ancientShrine.z + 4, gold: 85, potions: 2, pages: 0, item: 'perun_seal', label: 'Сундук Капища' },
+    { id: 'c_pogost', x: pc.x - 5, z: pc.z - 5, gold: 120, potions: 3, pages: 0, item: 'guard_mantle', label: 'Сундук Крепости Погоста' },
+    { id: 'c_wolf', x: WORLD_LOCATIONS.wolfDen.x + 5, z: WORLD_LOCATIONS.wolfDen.z - 5, gold: 110, potions: 3, pages: 0, item: 'dawn_blade', label: 'Сундук Волчьей Чащи' },
+    { id: 'c_grove', x: gg.x + 4, z: gg.z - 5, gold: 130, potions: 3, pages: 0, item: 'vityaz_axe', label: 'Сундук Золотой Рощи' },
+    { id: 'c_frost', x: fp.x - 4, z: fp.z - 5, gold: 160, potions: 3, pages: 0, item: 'archangel_shard', label: 'Сундук Ледяного Перевала' },
+    { id: 'c_boss_castle', x: bc.x + 11, z: bc.z - 6, gold: 200, potions: 3, pages: 0, item: null, label: 'Сундук Северной Цитадели' }
   ];
   const chests = [];
   chestConfigs.forEach((cfg) => {
@@ -571,5 +604,5 @@ export function buildWorld(scene, textures, models) {
     new THREE.Vector3(WORLD_LOCATIONS.chapel.x, getTerrainHeight(WORLD_LOCATIONS.chapel.x, WORLD_LOCATIONS.chapel.z + 3), WORLD_LOCATIONS.chapel.z + 3)
   ];
 
-  return { follow, stream, animatedProps, riftLight, chests, biblePages, campfires, skyUniforms: skyMat.uniforms, churchDarkLight };
+  return { follow, stream, animatedProps, riftLight, chests, biblePages, campfires, skyUniforms: skyMat.uniforms, churchDarkLight, dungeonPortals };
 }
