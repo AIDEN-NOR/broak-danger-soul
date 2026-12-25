@@ -64,7 +64,7 @@ export const DUNGEONS = [
     eliteTemplate: 'elite_knight',
     miniBoss1: { name: 'Молотобоец Пекла', hp: 960, damage: 44, modelKey: 'elite_knight', scale: 1.4 },
     miniBoss2: { name: 'Надсмотрщик Плавильни', hp: 1120, damage: 49, modelKey: 'elite_knight', scale: 1.5 },
-    boss: { id: 'boss_golem', name: 'Железный Голем-Палач', hp: 2350, damage: 58, speed: 4.1, modelKey: 'elite_knight', scale: 2.05, xp: 860, gold: 560, isDragon: false }
+    boss: { id: 'boss_golem', name: 'Железный Голем-Палач', hp: 2350, damage: 58, speed: 4.1, modelKey: 'fire_golem_boss', scale: 1.35, xp: 860, gold: 560, isDragon: false, dropItem: 'forge_hammer' }
   },
   {
     id: 'dungeon_stargazer_tower',
@@ -79,7 +79,7 @@ export const DUNGEONS = [
     eliteTemplate: 'elite_knight',
     miniBoss1: { name: 'Ученик Звёздного Разлома', hp: 1220, damage: 52, modelKey: 'boss_serpent', scale: 1.25 },
     miniBoss2: { name: 'Хранитель Астролябии', hp: 1420, damage: 58, modelKey: 'boss_serpent', scale: 1.35 },
-    boss: { id: 'boss_archmage', name: 'Архимаг Разлома · Чернокнижник', hp: 2950, damage: 66, speed: 4.8, modelKey: 'boss_serpent', scale: 1.75, xp: 1050, gold: 680, isDragon: false }
+    boss: { id: 'boss_archmage', name: 'Архимаг Разлома · Чернокнижник', hp: 2950, damage: 66, speed: 4.8, modelKey: 'boss_serpent', scale: 1.75, xp: 1050, gold: 680, isDragon: false, dropItem: 'star_staff' }
   },
   {
     id: 'dungeon_frost_tomb',
@@ -94,7 +94,7 @@ export const DUNGEONS = [
     eliteTemplate: 'elite_knight',
     miniBoss1: { name: 'Морозный Берсерк', hp: 1450, damage: 58, modelKey: 'elite_knight', scale: 1.45 },
     miniBoss2: { name: 'Ведьма Вечной Вьюги', hp: 1680, damage: 64, modelKey: 'boss_serpent', scale: 1.4 },
-    boss: { id: 'boss_frost_jarl', name: 'Ледяной Ярл Снежной Бури', hp: 3450, damage: 72, speed: 4.9, modelKey: 'elite_knight', scale: 2.1, xp: 1220, gold: 780, isDragon: false }
+    boss: { id: 'boss_frost_jarl', name: 'Ледяной Ярл Снежной Бури', hp: 3450, damage: 72, speed: 4.9, modelKey: 'ice_giant_boss', scale: 1.35, xp: 1220, gold: 780, isDragon: false, dropItem: 'jarl_ice_blade' }
   },
 
   // ===== CONTINENT III: ЗОЛОТАЯ ИМПЕРИЯ СОЛНЦЕГРАДА (3 Dungeons, incl. DRAGON!) =====
@@ -111,7 +111,7 @@ export const DUNGEONS = [
     eliteTemplate: 'elite_knight',
     miniBoss1: { name: 'Драконий Жрец Пламени', hp: 1850, damage: 66, modelKey: 'boss_serpent', scale: 1.4 },
     miniBoss2: { name: 'Рыцарь Драконьей Крови', hp: 2150, damage: 72, modelKey: 'elite_knight', scale: 1.6 },
-    boss: { id: 'boss_ancient_dragon', name: 'Огнекрылый Древний Дракон · Змей-Горыныч', hp: 5000, damage: 85, speed: 5.0, modelKey: 'dragon_boss', scale: 1.45, xp: 1800, gold: 1200, isDragon: true }
+    boss: { id: 'boss_ancient_dragon', name: 'Огнекрылый Древний Дракон · Змей-Горыныч', hp: 5000, damage: 85, speed: 5.0, modelKey: 'dragon_boss', scale: 1.45, xp: 1800, gold: 1200, isDragon: true, dropItem: 'dragon_flame_staff' }
   },
   {
     id: 'dungeon_amber_caves',
@@ -126,7 +126,7 @@ export const DUNGEONS = [
     eliteTemplate: 'elite_knight',
     miniBoss1: { name: 'Янтарный Палач', hp: 2150, damage: 74, modelKey: 'elite_knight', scale: 1.5 },
     miniBoss2: { name: 'Тёмная Княжна Нави', hp: 2450, damage: 80, modelKey: 'boss_serpent', scale: 1.5 },
-    boss: { id: 'boss_shadow_queen', name: 'Королева Кровавых Теней', hp: 5400, damage: 90, speed: 5.3, modelKey: 'boss_serpent', scale: 1.9, xp: 2000, gold: 1350, isDragon: false }
+    boss: { id: 'boss_shadow_queen', name: 'Королева Кровавых Теней', hp: 5400, damage: 90, speed: 5.3, modelKey: 'boss_serpent', scale: 1.9, xp: 2000, gold: 1350, isDragon: false, dropItem: 'amber_cloak' }
   },
   {
     id: 'dungeon_sun_temple',
@@ -141,7 +141,7 @@ export const DUNGEONS = [
     eliteTemplate: 'elite_knight',
     miniBoss1: { name: 'Золотой Страж Сварога', hp: 2400, damage: 80, modelKey: 'elite_knight', scale: 1.6 },
     miniBoss2: { name: 'Пророк Солнечного Затмения', hp: 2750, damage: 86, modelKey: 'boss_serpent', scale: 1.6 },
-    boss: { id: 'boss_sun_titan', name: 'Падший Титан Затмения', hp: 6000, damage: 96, speed: 5.0, modelKey: 'elite_knight', scale: 2.25, xp: 2300, gold: 1550, isDragon: false }
+    boss: { id: 'boss_sun_titan', name: 'Падший Титан Затмения', hp: 6000, damage: 96, speed: 5.0, modelKey: 'fire_golem_boss', scale: 1.5, xp: 2300, gold: 1550, isDragon: false, dropItem: 'eclipse_crown' }
   },
 
   // ===== CONTINENT IV: ОСТРОВ ДЬЯВОЛА — ФИНАЛЬНЫЙ ДАНЖ X (После 3 сложных выборов!) =====
@@ -166,12 +166,13 @@ export const DUNGEONS = [
       hp: 7800,
       damage: 112,
       speed: 5.5,
-      modelKey: 'boss_serpent',
-      scale: 2.4,
+      modelKey: 'devil_boss',
+      scale: 1.45,
       xp: 4000,
       gold: 3000,
       isDragon: false,
-      isDevilBoss: true
+      isDevilBoss: true,
+      dropItem: 'abyss_blade'
     }
   }
 ];

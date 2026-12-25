@@ -423,10 +423,227 @@ export function createDragonBossModel() {
   };
 }
 
-export function createEnemyModel(type, models, modelOverrideKey = null) {
-  if (modelOverrideKey === 'dragon_boss' || type === 'dragon_boss') {
-    return createDragonBossModel();
+export function createQuestMarkerSprite(symbol = '!', color = '#ffd740') {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 128, 128);
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 22;
+  ctx.fillStyle = color;
+  ctx.font = '900 96px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(symbol, 64, 68);
+  const tex = new THREE.CanvasTexture(canvas);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  sp.scale.set(1.5, 1.5, 1);
+  return sp;
+}
+
+export function createMountModel() {
+  const root = new THREE.Group();
+  const coatMat = new THREE.MeshStandardMaterial({ color: 0xe6f2ff, emissive: 0x2a6699, emissiveIntensity: 0.45, roughness: 0.35, metalness: 0.25 });
+  const armorMat = new THREE.MeshStandardMaterial({ color: 0xd9a84e, roughness: 0.3, metalness: 0.7 });
+  const maneMat = new THREE.MeshBasicMaterial({ color: 0x7ce8ff });
+
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.55, 1.5, 8, 12), coatMat);
+  body.rotation.x = Math.PI / 2;
+  body.position.set(0, 1.25, 0);
+  root.add(body);
+
+  const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.25, 0.95), armorMat);
+  saddle.position.set(0, 1.72, -0.05);
+  root.add(saddle);
+
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.36, 0.95, 8), coatMat);
+  neck.position.set(0, 1.75, 0.85);
+  neck.rotation.x = 0.55;
+  root.add(neck);
+
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.85), coatMat);
+  head.position.set(0, 2.15, 1.22);
+  head.rotation.x = 0.22;
+  root.add(head);
+
+  const mane = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.72, 0.42), maneMat);
+  mane.position.set(0, 1.98, 0.65);
+  mane.rotation.x = 0.45;
+  root.add(mane);
+
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.0, 6), maneMat);
+  tail.position.set(0, 1.15, -1.15);
+  tail.rotation.x = -0.7;
+  root.add(tail);
+
+  const legs = [];
+  const legPos = [[-0.36, 0.62, 0.68], [0.36, 0.62, 0.68], [-0.36, 0.62, -0.68], [0.36, 0.62, -0.68]];
+  legPos.forEach(([lx, ly, lz]) => {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 1.24, 6), coatMat);
+    leg.position.set(lx, ly, lz);
+    root.add(leg);
+    legs.push(leg);
+  });
+
+  const mountGlow = new THREE.PointLight(0x7ce8ff, 3.0, 10);
+  mountGlow.position.set(0, 1.5, 0);
+  root.add(mountGlow);
+
+  return {
+    root,
+    animate: (t, moving) => {
+      const amp = moving ? 0.52 : 0.05;
+      const spd = moving ? 13 : 2.5;
+      legs[0].rotation.x = Math.sin(t * spd) * amp;
+      legs[3].rotation.x = Math.sin(t * spd) * amp;
+      legs[1].rotation.x = -Math.sin(t * spd) * amp;
+      legs[2].rotation.x = -Math.sin(t * spd) * amp;
+      body.position.y = 1.25 + (moving ? Math.abs(Math.sin(t * spd)) * 0.14 : Math.sin(t * 2.5) * 0.03);
+    }
+  };
+}
+
+export function createIceGiantBossModel() {
+  const root = new THREE.Group();
+  const iceMat = new THREE.MeshStandardMaterial({ color: 0x5ab8e8, emissive: 0x164a75, emissiveIntensity: 0.55, roughness: 0.28, metalness: 0.35 });
+  const crystalMat = new THREE.MeshBasicMaterial({ color: 0x99f2ff });
+  const body = new THREE.Group();
+  root.add(body);
+
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.8, 1.5), iceMat);
+  torso.position.y = 3.2;
+  body.add(torso);
+  const head = new THREE.Mesh(new THREE.OctahedronGeometry(0.85, 1), iceMat);
+  head.position.y = 5.1;
+  body.add(head);
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), crystalMat);
+    eye.position.set(sx * 0.3, 5.2, 0.72);
+    body.add(eye);
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.0, 5), crystalMat);
+    spike.position.set(sx * 1.45, 4.7, 0);
+    spike.rotation.z = sx * -0.45;
+    body.add(spike);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2.4, 0.75), iceMat);
+    arm.position.set(sx * 1.75, 3.0, 0.2);
+    body.add(arm);
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.9, 0.85), iceMat);
+    leg.position.set(sx * 0.75, 0.95, 0);
+    body.add(leg);
   }
+  const hammer = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.9, 0.9), crystalMat);
+  hammer.position.set(1.85, 1.9, 1.4);
+  body.add(hammer);
+  const glow = new THREE.PointLight(0x6ee7ff, 8.0, 26);
+  glow.position.set(0, 4.5, 1.2);
+  root.add(glow);
+  return { root, meshRoot: body, mixer: null, playAnim: () => {}, baseScale: 1.0, animateDragon: (t) => { body.position.y = Math.sin(t * 2.5) * 0.14; } };
+}
+
+export function createFireGolemBossModel() {
+  const root = new THREE.Group();
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x2e1f1c, roughness: 0.85, metalness: 0.4 });
+  const lavaMat = new THREE.MeshBasicMaterial({ color: 0xff5a1a });
+  const body = new THREE.Group();
+  root.add(body);
+
+  const torso = new THREE.Mesh(new THREE.DodecahedronGeometry(1.75, 0), rockMat);
+  torso.position.y = 3.1;
+  body.add(torso);
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.9, 10, 10), lavaMat);
+  core.position.set(0, 3.1, 1.05);
+  body.add(core);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.95, 1.0), rockMat);
+  head.position.y = 4.95;
+  body.add(head);
+  for (const sx of [-1, 1]) {
+    const fist = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85, 0), rockMat);
+    fist.position.set(sx * 2.15, 2.3, 0.5);
+    body.add(fist);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 1.8, 7), rockMat);
+    leg.position.set(sx * 0.85, 0.9, 0);
+    body.add(leg);
+  }
+  const glow = new THREE.PointLight(0xff4d14, 8.5, 28);
+  glow.position.set(0, 3.4, 1.5);
+  root.add(glow);
+  return { root, meshRoot: body, mixer: null, playAnim: () => {}, baseScale: 1.0, animateDragon: (t) => { core.scale.setScalar(0.92 + Math.sin(t * 5) * 0.12); } };
+}
+
+export function createDevilBossModel() {
+  const root = new THREE.Group();
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0x450b14, emissive: 0x260409, emissiveIntensity: 0.6, roughness: 0.35, metalness: 0.35 });
+  const armorMat = new THREE.MeshStandardMaterial({ color: 0x16121a, roughness: 0.3, metalness: 0.75 });
+  const wingMat = new THREE.MeshStandardMaterial({ color: 0x2e060e, emissive: 0x5c0814, emissiveIntensity: 0.45, side: THREE.DoubleSide });
+  const flameMat = new THREE.MeshBasicMaterial({ color: 0xff2233 });
+  const body = new THREE.Group();
+  body.position.y = 0.8;
+  root.add(body);
+
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 0.8, 2.7, 10), armorMat);
+  torso.position.y = 3.2;
+  body.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.75, 12, 10), skinMat);
+  head.position.y = 5.1;
+  body.add(head);
+  const crown = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.1, 8, 24), flameMat);
+  crown.rotation.x = Math.PI / 2;
+  crown.position.y = 5.85;
+  body.add(crown);
+
+  // Huge Curved Demon Horns & Glowing Eyes
+  for (const sx of [-1, 1]) {
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.24, 2.2, 6), armorMat);
+    horn.position.set(sx * 0.72, 6.0, -0.1);
+    horn.rotation.z = sx * -0.52;
+    body.add(horn);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), flameMat);
+    eye.position.set(sx * 0.28, 5.18, 0.65);
+    body.add(eye);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.25, 2.1, 8), armorMat);
+    leg.position.set(sx * 0.55, 1.0, 0);
+    body.add(leg);
+  }
+  // Massive Flapping Demon Wings
+  const wingL = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 3.2), wingMat);
+  wingL.position.set(-2.5, 4.1, -0.9);
+  const wingR = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 3.2), wingMat);
+  wingR.position.set(2.5, 4.1, -0.9);
+  body.add(wingL, wingR);
+
+  // Flaming Demon Greatsword
+  const sword = new THREE.Mesh(new THREE.BoxGeometry(0.28, 4.4, 0.14), flameMat);
+  sword.position.set(1.65, 3.2, 1.25);
+  sword.rotation.x = 0.55;
+  body.add(sword);
+
+  const glow = new THREE.PointLight(0xff1a3c, 10.5, 34);
+  glow.position.set(0, 4.5, 1.8);
+  root.add(glow);
+
+  return {
+    root,
+    meshRoot: body,
+    mixer: null,
+    playAnim: () => {},
+    baseScale: 1.0,
+    animateDragon: (t) => {
+      const f = Math.sin(t * 3.8) * 0.38;
+      wingL.rotation.y = 0.35 + f;
+      wingR.rotation.y = -0.35 - f;
+      body.position.y = 0.8 + Math.sin(t * 2.2) * 0.35;
+      crown.rotation.z = t * 1.2;
+    }
+  };
+}
+
+export function createEnemyModel(type, models, modelOverrideKey = null) {
+  const key = modelOverrideKey || type;
+  if (key === 'dragon_boss') return createDragonBossModel();
+  if (key === 'ice_giant_boss') return createIceGiantBossModel();
+  if (key === 'fire_golem_boss') return createFireGolemBossModel();
+  if (key === 'devil_boss') return createDevilBossModel();
   const root = new THREE.Group();
   const gltf = models[modelOverrideKey || type];
   const meshRoot = cloneModelScene(gltf, true);

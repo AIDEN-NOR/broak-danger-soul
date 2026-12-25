@@ -247,7 +247,23 @@ export function buildWorld(scene, textures, models) {
     return mesh;
   }
 
-  // Helper to place props cleanly
+  // Helper to place props cleanly + register real 3D physical colliders for walls, houses, castles & trees!
+  const colliders = [];
+  const COLLIDER_BASE_RADIUS = {
+    castle_keep: 1.45,
+    castle_church: 1.25,
+    city_tower: 0.68,
+    city_house_a: 0.98,
+    city_house_b: 0.98,
+    city_tavern: 1.08,
+    city_market: 1.05,
+    izba: 3.5,
+    ruin_arch: 1.65,
+    shrine_pillar: 0.78,
+    rock_mossy: 1.15,
+    tree_pine: 0.9,
+    tree_birch: 0.8
+  };
   const addProp = (modelKey, x, z, rotY = 0, scale = 1.0) => {
     const m = cloneModelScene(models[modelKey]);
     if (!m) return null;
@@ -255,6 +271,9 @@ export function buildWorld(scene, textures, models) {
     m.rotation.y = rotY;
     m.scale.setScalar(scale);
     scene.add(m);
+    if (COLLIDER_BASE_RADIUS[modelKey]) {
+      colliders.push({ x, z, r: COLLIDER_BASE_RADIUS[modelKey] * scale });
+    }
     return m;
   };
 
@@ -636,7 +655,7 @@ export function buildWorld(scene, textures, models) {
 
   return {
     follow, stream, animatedProps, riftLight, chests, biblePages, campfires,
-    skyUniforms: skyMat.uniforms, churchDarkLight, dungeonPortals,
+    skyUniforms: skyMat.uniforms, churchDarkLight, dungeonPortals, colliders,
     ...multiWorld
   };
 }

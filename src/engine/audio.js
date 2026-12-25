@@ -4,6 +4,9 @@ class SoundEngine {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this.bgmTheme = null;
+    this.bgmTimer = null;
+    this.bgmStep = 0;
   }
 
   init() {
@@ -16,6 +19,39 @@ class SoundEngine {
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume();
     }
+    if (!this.bgmTimer) this.startBgmLoop();
+  }
+
+  setBgmTheme(theme) {
+    if (this.bgmTheme === theme) return;
+    this.bgmTheme = theme;
+    this.bgmStep = 0;
+  }
+
+  startBgmLoop() {
+    if (this.bgmTimer) return;
+    const scales = {
+      overworld: [220, 261.6, 293.7, 329.6, 392.0, 329.6, 293.7, 246.9],
+      dungeon:   [130.8, 138.6, 155.6, 130.8, 116.5, 130.8, 146.8, 110.0],
+      boss:      [146.8, 174.6, 220.0, 164.8, 146.8, 233.1, 220.0, 138.6],
+      sky:       [392.0, 493.9, 587.3, 659.3, 784.0, 659.3, 587.3, 493.9]
+    };
+    this.bgmTimer = setInterval(() => {
+      if (this.muted || !this.ctx || this.ctx.state !== 'running' || !this.bgmTheme) return;
+      const notes = scales[this.bgmTheme] || scales.overworld;
+      const freq = notes[this.bgmStep % notes.length];
+      const isBoss = this.bgmTheme === 'boss';
+      const isSky = this.bgmTheme === 'sky';
+      const isDungeon = this.bgmTheme === 'dungeon';
+      // Soft melodic layer
+      this.playTone(freq, freq * 1.002, isBoss ? 0.42 : 0.95, isBoss ? 'sawtooth' : isSky ? 'sine' : 'triangle', isBoss ? 0.032 : 0.026);
+      // Warm bass drone every 4 beats
+      if (this.bgmStep % 4 === 0) {
+        const bass = freq * 0.5;
+        this.playTone(bass, bass, 1.5, isDungeon ? 'sawtooth' : 'sine', 0.028);
+      }
+      this.bgmStep += 1;
+    }, 620);
   }
 
   toggleMute() {

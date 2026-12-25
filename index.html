@@ -106,6 +106,8 @@
         <button id="btn-open-map" class="modern-btn">Карта <kbd>M</kbd></button>
         <button id="btn-open-inv" class="modern-btn">Посох <kbd>I</kbd></button>
         <button id="btn-open-talents" class="modern-btn">Таланты <kbd>T</kbd> <span id="talent-badge" style="color:#ffd740;font-weight:700"></span></button>
+        <button id="btn-open-quests" class="modern-btn">Квесты <kbd>J</kbd></button>
+        <button id="btn-toggle-mount" class="modern-btn">Скакун <kbd>G</kbd></button>
       </div>
     </div>
 
@@ -118,6 +120,10 @@
       <div class="modern-bar target-hp-bar">
         <div id="target-hp-bar" class="modern-fill target-fill" style="width:100%"></div>
         <span id="target-hp-text" class="modern-bar-text">100 / 100</span>
+      </div>
+      <div id="boss-stagger-wrap" class="modern-bar hidden" style="height:10px;margin-top:4px;background:rgba(15,12,24,0.8)">
+        <div id="boss-stagger-bar" class="modern-fill" style="width:0%;background:linear-gradient(90deg,#f59e0b,#fde047)"></div>
+        <span id="boss-stagger-text" class="modern-bar-text" style="font-size:9px">Пробитие 0%</span>
       </div>
       <div id="boss-cast-wrap" class="modern-bar cast-bar hidden">
         <div id="boss-cast-bar" class="modern-fill cast-fill" style="width:0%"></div>
@@ -393,6 +399,20 @@
         <button id="btn-close-airship" class="fantasy-btn small-btn">✕ Сойти</button>
       </div>
       <div id="airship-routes" class="item-list" style="margin-top:12px"></div>
+    </div>
+  </div>
+
+  <!-- Quest Log Modal [J] -->
+  <div id="quest-log-modal" class="modal-backdrop hidden">
+    <div class="glass-modal wide-box">
+      <div class="modal-top-row">
+        <div>
+          <div class="title-crest" style="margin-bottom:2px">✦ ЛЕТОПИСЬ ПОХОДА · 4 КОНТИНЕНТА И НЕБЕСНЫЕ ОСТРОВА ✦</div>
+          <h2 class="modal-title">Журнал Квестов</h2>
+        </div>
+        <button id="btn-close-quests" class="fantasy-btn small-btn">✕ Закрыть [J]</button>
+      </div>
+      <div id="quest-log-list" class="item-list" style="margin-top:12px;max-height:64vh;overflow-y:auto"></div>
     </div>
   </div>
 
