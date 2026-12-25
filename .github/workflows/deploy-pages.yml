@@ -26,24 +26,11 @@ jobs:
 
       - name: Automated JS Syntax Validation
         run: |
-          node -e "
-            const fs = require('fs'), path = require('path');
-            function walk(dir) {
-              for (const f of fs.readdirSync(dir)) {
-                const p = path.join(dir, f);
-                if (fs.statSync(p).isDirectory()) walk(p);
-                else if (p.endsWith('.js')) {
-                  const code = fs.readFileSync(p, 'utf8')
-                    .replace(/^import[\s\S]*?from\s+['"][^'"]+['"];?/gm, '')
-                    .replace(/^import\s+['"][^'"]+['"];?/gm, '')
-                    .replace(/^export\s+(default\s+)?/gm, '');
-                  require('vm').compileFunction(code, [], { filename: p });
-                  console.log('OK:', p);
-                }
-              }
-            }
-            walk('src');
-          "
+          for f in $(find src -name '*.js' | sort); do
+            cp "$f" /tmp/syntax_check.mjs
+            node --check /tmp/syntax_check.mjs
+            echo "OK: $f"
+          done
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
