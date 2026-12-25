@@ -1,3 +1,4 @@
+import { createWeather } from './weather.js';
 import { createStream } from './stream.js';
 import { TILE_SIZE } from '../data/frontier.js';
 import * as THREE from 'three';
@@ -102,6 +103,7 @@ export function buildWorld(scene, textures, models) {
       topColor: { value: new THREE.Color(0x0d152e) },
       midColor: { value: new THREE.Color(0x472f59) },
       horizonColor: { value: new THREE.Color(0xe68b45) },
+      daylight: { value: 1 },
       sunDir: { value: new THREE.Vector3(-0.52, 0.24, -0.82).normalize() }
     },
     vertexShader: `
@@ -117,14 +119,22 @@ export function buildWorld(scene, textures, models) {
       uniform vec3 midColor;
       uniform vec3 horizonColor;
       uniform vec3 sunDir;
+      uniform float daylight;
       varying vec3 vDir;
       void main() {
         float h = clamp(vDir.y, 0.0, 1.0);
         vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.26, h));
         col = mix(col, topColor, smoothstep(0.22, 0.72, h));
-        float sunAmt = max(dot(vDir, sunDir), 0.0);
-        col += vec3(1.0, 0.68, 0.30) * pow(sunAmt, 10.0) * 0.65;
-        col += vec3(1.0, 0.92, 0.72) * pow(sunAmt, 180.0) * 1.4;
+        vec3 ray = normalize(vDir);
+        float sunAmt = max(dot(ray, sunDir), 0.0);
+        float moon = max(dot(ray,-sunDir),0.);
+        col += vec3(.73,.85,1.)*(smoothstep(.9991,.9993,moon)+.28*pow(moon,100.))*(1.-daylight);
+        vec3 grid = ray*125.;
+        float star = fract(sin(dot(floor(grid),vec3(3.13,52.61,91.46)))*21351.);
+        col += vec3(.88,.9,1.)*step(.962,star)*(1.-smoothstep(.04,.23,length(fract(grid)-.5)))*(1.-daylight)*smoothstep(.03,.25,h);
+        col += vec3(2.,1.7,1.)*smoothstep(.9988,.9992,sunAmt)*daylight;
+        col += vec3(1.0, 0.68, 0.30) * pow(sunAmt, 10.0) * 0.65 * daylight;
+        col += vec3(1.0, 0.92, 0.72) * pow(sunAmt, 180.0) * 1.4 * daylight;
         gl_FragColor = vec4(col, 1.0);
       }
     `
@@ -157,7 +167,8 @@ export function buildWorld(scene, textures, models) {
 
   scene.fog = new THREE.FogExp2(0x362740, 0.0065);
 
-  scene.add(new THREE.HemisphereLight(0x9bb4ff, 0x3b281c, 0.85));
+  const ambient = new THREE.HemisphereLight(0x9bb4ff, 0x3b281c, 0.85);
+  scene.add(ambient);
   const sunLight = new THREE.DirectionalLight(0xffc97d, 1.75);
   sunLight.position.set(-75, 58, -95);
   sunLight.castShadow = true;
@@ -178,6 +189,9 @@ export function buildWorld(scene, textures, models) {
 
   const terrainMat = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0.04, vertexColors: true });
   terrainMat.onBeforeCompile = (shader) => {
+    const zone = c => ({value:new THREE.Vector3(c.cx,c.cz,c.radius)});
+    shader.uniforms.iceZone = zone(CONTINENTS.ice);
+    shader.uniforms.ashZone = zone(CONTINENTS.devil);
     shader.uniforms.uGrass = { value: textures.grass };
     shader.uniforms.uDirt = { value: textures.dirt };
     shader.uniforms.uStone = { value: textures.stone };
@@ -186,7 +200,7 @@ export function buildWorld(scene, textures, models) {
       .replace('#include <common>', '#include <common>\nvarying vec3 vWorldPos;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uGrass;\nuniform sampler2D uDirt;\nuniform sampler2D uStone;\nuniform sampler2D uAsh;\nvarying vec3 vWorldPos;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 iceZone; uniform vec3 ashZone; uniform sampler2D uGrass;\nuniform sampler2D uDirt;\nuniform sampler2D uStone;\nuniform sampler2D uAsh;\nvarying vec3 vWorldPos;')
       .replace(
         '#include <color_fragment>',
         `
@@ -202,6 +216,10 @@ export function buildWorld(scene, textures, models) {
         float wG = clamp(1.0 - wD - wS - wA, 0.0, 1.0);
         float macro = 0.92 + 0.12 * sin(vWorldPos.x * 0.05) * cos(vWorldPos.z * 0.05);
         diffuseColor.rgb = (cG * wG + cD * wD + cS * wS + cA * wA) * macro;
+        float snow = 1.-smoothstep(0.82,1.,length(vWorldPos.xz-iceZone.xy)/iceZone.z);
+        float cinder = 1.-smoothstep(0.82,1.,length(vWorldPos.xz-ashZone.xy)/ashZone.z);
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.69,.83,.97)*(.76+cS.r*.55)*macro,snow);
+        diffuseColor.rgb = mix(diffuseColor.rgb,(cA*.6+vec3(.08,.02,.025))*macro,cinder);
         `
       );
   };
@@ -215,7 +233,9 @@ export function buildWorld(scene, textures, models) {
     for (let i = 0; i < posAttr.count; i++) {
       const x = posAttr.getX(i);
       const z = posAttr.getZ(i);
-      posAttr.setY(i, getTerrainHeight(x, z));
+      // Sky traversal uses the bridge elevation, but only islands and clouds are visible.
+      const y = getTerrainHeight(x,z);
+      posAttr.setY(i, y === CONTINENTS.sky.baseY ? -6.5 : y);
 
       const wDirt = getPathFactor(x, z);
       let wStone = 0;
@@ -540,7 +560,8 @@ export function buildWorld(scene, textures, models) {
 
   // 7. FOREST TREES, ROCKS, DISTANT MOUNTAINS & LANTERN POSTS
   const isClear = (x, z) => {
-    if (getPathFactor(x, z) > 0.12) return false;
+    const y = getTerrainHeight(x,z);
+    if (y < 0 || y === CONTINENTS.sky.baseY || getPathFactor(x, z) > 0.12) return false;
     for (const loc of Object.values(WORLD_LOCATIONS)) {
       if (Math.hypot(x - loc.x, z - loc.z) < 20) return false;
     }
@@ -566,7 +587,7 @@ export function buildWorld(scene, textures, models) {
     sky.position.copy(pos);
     cloudGroup.position.set(pos.x, 0, pos.z);
     sunLight.target.position.copy(pos);
-    sunLight.position.set(pos.x - 75, pos.y + 58, pos.z - 95);
+
   }
 
   // NO scattered Bible pages on the ground!
@@ -654,6 +675,7 @@ export function buildWorld(scene, textures, models) {
   const multiWorld = buildContinentsAndOcean(scene, textures, addProp, getTerrainHeight, animatedProps);
 
   return {
+    weather: createWeather(scene, {sun:sunLight, ambient, rim:rimLight, sky:skyMat.uniforms, clouds:cloudGroup}, textures),
     follow, stream, animatedProps, riftLight, chests, biblePages, campfires,
     skyUniforms: skyMat.uniforms, churchDarkLight, dungeonPortals, colliders,
     ...multiWorld

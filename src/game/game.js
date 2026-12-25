@@ -2,6 +2,7 @@ import { Spells } from './spells.js';
 import { WORLD_RADIUS, FRONTIER } from '../data/frontier.js';
 import { DUNGEONS } from '../data/dungeons.js';
 import { CONTINENTS, TALENT_TREE, DEVIL_TRIALS, SKY_GOD_QUESTS } from '../data/continents.js';
+import { FACTIONS, RANGED_PERKS, FACTION_DIALOGUES } from '../data/factions.js';
 import { buildDungeonInstance } from '../world/dungeonBuilder.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -80,6 +81,12 @@ class BroakDangerSoulGame {
       trialBuffs: { damage: 0, maxHp: 0, defense: 0, crit: 0, lifesteal: 0, bossDamageMult: 0, hpPenaltyPct: 0 },
       shards: 3, // Enhancement shards (+1..+10 at any Blacksmith!)
       enhancements: { weapon: 0, stigma: 0, relic: 0 },
+      reputation: { rus: 0, ice: 0, gold: 0, pirates: 0 }, // 0..100 -> Faction Gifts!
+      rangedLevel: 1,
+      rangedXp: 0,
+      rangedXpToNext: 60,
+      rangedCooldown: 0,
+      rangedShotCount: 0,
       mounted: false,
       unlockedStones: [], // 'fire', 'lightning', 'water', 'air'
       activeStone: null,
@@ -128,7 +135,9 @@ class BroakDangerSoulGame {
       jarlQuestAccepted: false,
       jarlRewardClaimed: false,
       emperorQuestAccepted: false,
-      emperorRewardClaimed: false
+      emperorRewardClaimed: false,
+      peaceStep: 0, // 0..5: Kingdom I <-> II Peace/War Diplomacy Arc
+      shipStep: 0   // 0..5: Kingdom III Pirate Askeladd & Scientist Arkhip Flying Ship Arc
     };
 
     this.activeDungeon = null;
@@ -189,6 +198,27 @@ class BroakDangerSoulGame {
       if (eff.darkBonusSec) darkBonusSec += eff.darkBonusSec;
     }
 
+    // Apply Faction Gifts (unlocked at 100% Faction Authority!)
+    const rep = this.player.reputation || {};
+    let frostSpear = false;
+    let doubleShot = (this.player.rangedLevel || 1) >= 6;
+    Object.values(FACTIONS).forEach((f) => {
+      if ((rep[f.id] || 0) >= 100) {
+        const b = f.bonus;
+        if (b.defense) defense += b.defense;
+        if (b.healMult) healMult += b.healMult;
+        if (b.damage) bonusDamage += b.damage;
+        if (b.crit) crit += b.crit;
+        if (b.maxHp) bonusHp += b.maxHp;
+        if (b.cdr) cdr += b.cdr;
+        if (b.xpGoldMult) xpGoldMult += b.xpGoldMult;
+        if (b.speed) speed += b.speed;
+        if (b.lifesteal) lifesteal += b.lifesteal;
+        if (b.frostSpear) frostSpear = true;
+        if (b.doubleShot) doubleShot = true;
+      }
+    });
+
     const enh = this.player.enhancements || { weapon: 0, stigma: 0, relic: 0 };
     ['weapon', 'stigma', 'relic'].forEach((slotKey) => {
       const item = ITEMS[this.player.equipped[slotKey]];
@@ -221,7 +251,9 @@ class BroakDangerSoulGame {
       healMult,
       bossDamageMult,
       xpGoldMult,
-      darkBonusSec
+      darkBonusSec,
+      frostSpear,
+      doubleShot
     };
   }
 
@@ -277,6 +309,7 @@ class BroakDangerSoulGame {
   saveGame() {
     try {
       const data = {
+        worldHour: this.world.weather.hour,
         level: this.player.level,
         xp: this.player.xp,
         xpToNext: this.player.xpToNext,
@@ -289,6 +322,10 @@ class BroakDangerSoulGame {
         trialBuffs: this.player.trialBuffs,
         shards: this.player.shards,
         enhancements: this.player.enhancements,
+        reputation: this.player.reputation,
+        rangedLevel: this.player.rangedLevel,
+        rangedXp: this.player.rangedXp,
+        rangedXpToNext: this.player.rangedXpToNext,
         openedChests: this.world.chests.filter(c => c.opened).map(c => c.id),
         collectedPageIds: Array.from(this.collectedPageIds),
         unlockedStones: this.player.unlockedStones,
@@ -307,6 +344,7 @@ class BroakDangerSoulGame {
       const raw = localStorage.getItem('bds_save_v8');
       if (!raw) return;
       const d = JSON.parse(raw);
+      if (Number.isFinite(d.worldHour) && d.worldHour>=0 && d.worldHour<24) this.world.weather.hour = d.worldHour;
       this.player.level = d.level || 1;
       this.player.xp = d.xp || 0;
       this.player.xpToNext = d.xpToNext || 95;
@@ -318,6 +356,10 @@ class BroakDangerSoulGame {
       this.player.trialBuffs = { damage: 0, maxHp: 0, defense: 0, crit: 0, lifesteal: 0, bossDamageMult: 0, hpPenaltyPct: 0, ...(d.trialBuffs || {}) };
       this.player.shards = d.shards ?? 3;
       this.player.enhancements = { weapon: 0, stigma: 0, relic: 0, ...(d.enhancements || {}) };
+      this.player.reputation = { rus: 0, ice: 0, gold: 0, pirates: 0, ...(d.reputation || {}) };
+      this.player.rangedLevel = d.rangedLevel || 1;
+      this.player.rangedXp = d.rangedXp || 0;
+      this.player.rangedXpToNext = d.rangedXpToNext || 60;
       this.player.unlockedStones = d.unlockedStones || [];
       this.player.inventory = d.inventory || ['temple_staff', 'birch_amulet', 'novice_robe'];
       this.player.equipped = d.equipped || { weapon: 'temple_staff', stigma: 'birch_amulet', relic: 'novice_robe' };
@@ -439,6 +481,18 @@ class BroakDangerSoulGame {
     this.goldSmith.root.rotation.y = Math.PI / 2;
     this.scene.add(this.goldSmith.root);
 
+    // SCIENTIST ARKHIP (Solntsegrad Castle — Builds the Great Flying Ship!)
+    this.scientist = createHermitModel(this.models);
+    this.scientist.root.position.copy(this.world.scientistPos);
+    this.scientist.root.rotation.y = -Math.PI / 2;
+    this.scene.add(this.scientist.root);
+
+    // PIRATE CAPTAIN ASKELADD (Pirate Cove on southern shore of Continent III!)
+    this.askeladd = createKingModel(this.models);
+    this.askeladd.root.position.copy(this.world.askeladdPos);
+    this.askeladd.root.rotation.y = Math.PI;
+    this.scene.add(this.askeladd.root);
+
     // 3D Mount (Spectral Steed [G] — +80% speed!) attached to hero root
     this.mount = createMountModel();
     this.mount.root.visible = false;
@@ -458,7 +512,9 @@ class BroakDangerSoulGame {
       hermit: addMarker(this.hermit.root, 4.1),
       king: addMarker(this.king.root, 4.6),
       jarl: addMarker(this.jarl.root, 4.6),
-      emperor: addMarker(this.emperor.root, 4.6)
+      emperor: addMarker(this.emperor.root, 4.6),
+      scientist: addMarker(this.scientist.root, 4.2),
+      askeladd: addMarker(this.askeladd.root, 4.6)
     };
 
     // Living Townspeople across ALL 3 Kingdoms (8 Fort + 4 Ice Castle + 4 Gold Castle!)
@@ -561,6 +617,7 @@ class BroakDangerSoulGame {
       bossCastWrap: document.getElementById('boss-cast-wrap'),
       bossCastBar: document.getElementById('boss-cast-bar'),
       bossCastText: document.getElementById('boss-cast-text'),
+      weather: document.getElementById("weather-time"),
       zoneName: document.getElementById('zone-name'),
       bannerToast: document.getElementById('banner-toast'),
       interactPrompt: document.getElementById('interact-prompt'),
@@ -659,6 +716,7 @@ class BroakDangerSoulGame {
       if (code === 'KeyT') return this.toggleTalents();
       if (code === 'KeyJ') return this.toggleQuestLog();
       if (code === 'KeyG' && !this.modalOpen) return this.toggleMount();
+      if (code === 'KeyX' && !this.modalOpen) return this.useRangedAttack();
       if (code === 'Escape' && this.modalOpen) {
         this.ui.inventoryModal.classList.add('hidden');
         this.ui.mapModal.classList.add('hidden');
@@ -752,6 +810,7 @@ class BroakDangerSoulGame {
     document.getElementById('btn-open-quests')?.addEventListener('click', () => this.toggleQuestLog());
     document.getElementById('btn-close-quests')?.addEventListener('click', () => this.toggleQuestLog(false));
     document.getElementById('btn-toggle-mount')?.addEventListener('click', () => this.toggleMount());
+    document.getElementById('ranged-slot')?.addEventListener('click', () => this.useRangedAttack());
     document.getElementById('btn-close-airship')?.addEventListener('click', () => {
       document.getElementById('airship-modal')?.classList.add('hidden');
       this.modalOpen = false;
@@ -1330,13 +1389,26 @@ class BroakDangerSoulGame {
         return this.interactSkyAltar(alt);
       }
     }
+    if (this.scientist && this.player.pos.distanceTo(this.scientist.root.position) < 7.0) {
+      if (this.progress.shipStep === 4) return this.openDialogue('scientist_build_ship');
+      if (this.progress.shipStep >= 5) return this.showBanner('⛵ Великий Летучий Корабль уже готов! Лети в Ад (4-й континент) с любой пристани!');
+      return this.openDialogue('scientist_intro');
+    }
+    if (this.askeladd && this.player.pos.distanceTo(this.askeladd.root.position) < 7.5) {
+      if (this.progress.shipStep === 3 && this.progress.askeladdMateDefeated) return this.openDialogue('askeladd_respect');
+      if (this.progress.shipStep >= 4) return this.showBanner('🏴‍☠️ Капитан Аскелад: «Братство Пиратов с тобой, брат! Лети в Ад и сокруши Дьявола!»');
+      return this.openDialogue('askeladd_meet');
+    }
     if (this.jarl && this.player.pos.distanceTo(this.jarl.root.position) < 7.5) {
+      if (this.progress.peaceStep === 1) return this.openDialogue('peace_step2_ragnar');
+      if (this.progress.peaceStep === 3) return this.openDialogue('peace_step3_ragnar_done');
       const iceCleared = ['dungeon_cursed_forge', 'dungeon_stargazer_tower', 'dungeon_frost_tomb'].every((id) => (this.progress.clearedDungeons || []).includes(id));
       if (iceCleared && !this.progress.jarlRewardClaimed) return this.openDialogue('jarl_reward');
       return this.openDialogue('jarl_quest');
     }
     if (this.iceSmith && this.player.pos.distanceTo(this.iceSmith.root.position) < 7.0) return this.openShop('Ледяной Кузнец Бьёрн');
     if (this.emperor && this.player.pos.distanceTo(this.emperor.root.position) < 7.5) {
+      if ((this.progress.shipStep || 0) === 0) return this.openDialogue('pirate_step1_emperor');
       const goldCleared = ['dungeon_dragon_nest', 'dungeon_amber_caves', 'dungeon_sun_temple'].every((id) => (this.progress.clearedDungeons || []).includes(id));
       if (goldCleared && !this.progress.emperorRewardClaimed) return this.openDialogue('emperor_reward');
       return this.openDialogue('emperor_quest');
@@ -1344,6 +1416,8 @@ class BroakDangerSoulGame {
     if (this.goldSmith && this.player.pos.distanceTo(this.goldSmith.root.position) < 7.0) return this.openShop('Золотой Мастер Мирослав');
     if (this.player.pos.distanceTo(this.king.root.position) < 7.0) {
       if (this.progress.priestDefeated && !this.progress.kingRewardClaimed) return this.openDialogue('king_reward');
+      if (this.progress.peaceStep === 4) return this.openDialogue('peace_step4_vsevolod_done');
+      if (this.progress.kingRewardClaimed && (this.progress.peaceStep || 0) === 0) return this.openDialogue('peace_step1_vsevolod');
       return this.openDialogue('king_quest');
     }
     if ((this.villagers || []).some((v) => this.player.pos.distanceTo(v.pos) < 5.0)) {
@@ -1390,7 +1464,7 @@ class BroakDangerSoulGame {
   }
 
   openDialogue(key) {
-    const dlg = DIALOGUES[key];
+    const dlg = DIALOGUES[key] || FACTION_DIALOGUES[key];
     if (!dlg) return;
     this.modalOpen = true;
     this.ui.dialogueAvatar.textContent = dlg.avatar;
@@ -1464,11 +1538,94 @@ class BroakDangerSoulGame {
         this.progress.kingRewardClaimed = true;
         this.player.gold += 250;
         this.gainXp(260);
+        this.awardReputation('rus', 40);
         this.awardBiblePages(1, 'Королевская Казна Форта');
         sound.playQuestComplete();
-        this.showBanner('👑 Награда Княжьего Форта: +1 лист Библии, +250 🪙, +260 XP! Впереди 8 подземелий!');
+        this.showBanner('👑 Награда Княжьего Форта: +1 📜, +250 🪙, +40 Авторитета Руси! Поговори с Королём о войне с Североградом!');
         this.saveGame();
       }
+    } else if (action === 'peace_start') {
+      this.progress.peaceStep = 1;
+      sound.playQuestComplete();
+      this.showBanner('📜 Грамота Перемирия получена! Лети на дирижабле на Западный Континент к Ярлу Рагнару!');
+      this.saveGame();
+    } else if (action === 'peace_hunt_provocateurs') {
+      this.progress.peaceStep = 2;
+      // Spawn Devil Provocateur Leader east of Ice Castle!
+      const p = this.world.provocateurPos;
+      if (!this.enemies.some((e) => e.isProvocateur && e.alive)) {
+        const model = createEnemyModel('elite_knight', this.models, 'elite_knight');
+        model.root.position.copy(p);
+        this.scene.add(model.root);
+        this.enemies.push({
+          id: 'devil_provocateur', name: 'Провокатор Дьявола (Похититель Печати)', level: 12,
+          maxHp: 1150, hp: 1150, damage: 42, speed: 4.8, aggroRange: 24, attackRange: 3.4, attackCooldown: 1.5,
+          xp: 420, goldMin: 180, goldMax: 240, isBoss: true, isProvocateur: true,
+          model, pos: p.clone(), home: p.clone(), alive: true, stunTimer: 0, attackTimer: 1, specialTimer: 4, casting: null, phase: 1, hitFlash: 0, respawnTimer: 9999
+        });
+      }
+      sound.playBossRoar();
+      this.showBanner('⚔️ Провокатор Дьявола замечен к востоку от Замка Северограда! Верни Печать Севера!');
+      this.saveGame();
+    } else if (action === 'peace_sign_ice') {
+      this.progress.peaceStep = 4;
+      this.awardReputation('ice', 100);
+      this.gainXp(500);
+      sound.playQuestComplete();
+      this.showBanner('❄️ Клятва Льда подписана! Дар Рагнара открыт! Отнеси договор Королю Всеволоду!');
+      this.saveGame();
+    } else if (action === 'peace_complete') {
+      this.progress.peaceStep = 5;
+      this.awardReputation('rus', 100);
+      this.player.gold += 500;
+      this.player.talentPoints = (this.player.talentPoints || 0) + 2;
+      this.gainXp(650);
+      sound.playQuestComplete();
+      this.showBanner('👑🕊️ ВОЙНА ОСТАНОВЛЕНА! Дар Всеволода (+20% защиты, +50% лечения), +500 🪙, +2 Таланта!');
+      this.saveGame();
+    } else if (action === 'ship_start') {
+      this.progress.shipStep = 1;
+      sound.playQuestComplete();
+      this.showBanner('🔭 Найди Учёного Архипа у восточной стены Замка Солнцеграда!');
+      this.saveGame();
+    } else if (action === 'ship_to_askeladd') {
+      this.progress.shipStep = 2;
+      sound.playQuestComplete();
+      this.showBanner('🏴‍☠️ Отправляйся в Пиратскую Бухту на южном берегу Золотого Континента к Капитану Аскеладу!');
+      this.saveGame();
+    } else if (action === 'askeladd_duel') {
+      this.progress.shipStep = 3;
+      const p = this.world.askeladdPos.clone().add(new THREE.Vector3(6, 0, -4));
+      p.y = getTerrainHeight(p.x, p.z);
+      if (!this.enemies.some((e) => e.isAskeladdMate && e.alive)) {
+        const model = createEnemyModel('elite_knight', this.models, 'elite_knight');
+        model.root.position.copy(p);
+        this.scene.add(model.root);
+        this.enemies.push({
+          id: 'askeladd_mate', name: 'Старпом Аскелада · Железный Бьёрн', level: 20,
+          maxHp: 2100, hp: 2100, damage: 64, speed: 5.0, aggroRange: 26, attackRange: 3.6, attackCooldown: 1.45,
+          xp: 650, goldMin: 260, goldMax: 350, isBoss: true, isAskeladdMate: true,
+          model, pos: p.clone(), home: p.clone(), alive: true, stunTimer: 0, attackTimer: 1, specialTimer: 4, casting: null, phase: 1, hitFlash: 0, respawnTimer: 9999
+        });
+      }
+      sound.playBossRoar();
+      this.showBanner('⚔️ Поединок с Старпомом Аскелада начался прямо в бухте!');
+      this.saveGame();
+    } else if (action === 'askeladd_complete') {
+      this.progress.shipStep = 4;
+      this.awardReputation('pirates', 100);
+      this.gainXp(600);
+      sound.playQuestComplete();
+      this.showBanner('🏴‍☠️ Чертежи Парусов твои + Дар Аскелада (Двойной Залп)! Неси чертежи Учёному Архипу!');
+      this.saveGame();
+    } else if (action === 'ship_built') {
+      this.progress.shipStep = 5;
+      this.awardReputation('gold', 100);
+      this.player.talentPoints = (this.player.talentPoints || 0) + 2;
+      this.gainXp(900);
+      sound.playQuestComplete();
+      this.showBanner('⛵✨ ВЕЛИКИЙ ЛЕТУЧИЙ КОРАБЛЬ ПОСТРОЕН! Дар Империи открыт — теперь можно лететь в АД (4-й континент)!');
+      this.saveGame();
     } else if (action === 'accept_jarl_quest') {
       this.progress.jarlQuestAccepted = true;
       sound.playQuestComplete();
@@ -1738,6 +1895,20 @@ class BroakDangerSoulGame {
       this.unlockDivineStone('air');
       if (this.storyIndex < 7) this.storyIndex = 7;
       this.showBanner('🌪️ Проклятый Витязь повержен! Вы обрели Камень Воздуха! Путь в Северную Цитадель открыт!');
+    }
+    if (enemy.isProvocateur) {
+      this.progress.peaceStep = 3;
+      sound.playQuestComplete();
+      this.showBanner('❄️ Печать Севера возвращена! Вернись к Ярлу Рагнару в Замок Северограда!');
+      this.saveGame();
+      return;
+    }
+    if (enemy.isAskeladdMate) {
+      this.progress.askeladdMateDefeated = true;
+      sound.playQuestComplete();
+      this.showBanner('🏴‍☠️ Старпом Аскелада повержен! Поговори с Капитаном Аскеладом!');
+      this.saveGame();
+      return;
     }
     if (enemy.isSkyEcho && !this.progress.skyEchoKilled) {
       this.progress.skyEchoKilled = true;
@@ -2104,6 +2275,91 @@ class BroakDangerSoulGame {
     }
   }
 
+  // ===== FACTION AUTHORITY (REPUTATION) & RANGED MASTERY XP =====
+  awardReputation(factionId, amount) {
+    if (!this.player.reputation) this.player.reputation = { rus: 0, ice: 0, gold: 0, pirates: 0 };
+    const prev = this.player.reputation[factionId] || 0;
+    const next = Math.min(100, prev + amount);
+    this.player.reputation[factionId] = next;
+    this.getHeroStats();
+    const f = FACTIONS[factionId];
+    if (prev < 100 && next >= 100 && f) {
+      this.showBanner(`🏆 МАКС. АВТОРИТЕТ «${f.name}»! ОТКРЫТ ДАР: ${f.giftName} (${f.giftDesc})`);
+    }
+  }
+
+  gainRangedXp(xp) {
+    this.player.rangedXp = (this.player.rangedXp || 0) + xp;
+    while (this.player.rangedXp >= (this.player.rangedXpToNext || 60) && (this.player.rangedLevel || 1) < 20) {
+      this.player.rangedXp -= this.player.rangedXpToNext;
+      this.player.rangedLevel = (this.player.rangedLevel || 1) + 1;
+      this.player.rangedXpToNext = Math.round(this.player.rangedXpToNext * 1.35);
+      const perk = RANGED_PERKS.find((p) => p.level === this.player.rangedLevel);
+      sound.playQuestComplete();
+      this.showBanner(
+        perk
+          ? `🏹 МАСТЕРСТВО ДАЛЬНЕГО БОЯ УР.${this.player.rangedLevel}! ПЕРК: ${perk.name} (${perk.desc})`
+          : `🏹 Мастерство Дальнего Боя повышено до Ур.${this.player.rangedLevel}! (+8% урона дальних атак)`
+      );
+    }
+  }
+
+  useRangedAttack() {
+    if (!this.started || this.modalOpen || this.player.dead) return;
+    if ((this.player.rangedCooldown || 0) > 0) return;
+    if (this.player.mounted) this.toggleMount(false);
+
+    if (!this.selectedTarget || !this.selectedTarget.alive) this.cycleTarget();
+    const target = this.selectedTarget;
+    if (!target || !target.alive) return this.showBanner('🏹 Нет цели для выстрела! Нажмите Tab.');
+
+    const stats = this.getHeroStats();
+    const rLvl = this.player.rangedLevel || 1;
+    const maxRange = 18 + (rLvl >= 2 ? 4 : 0) + (target.isBoss ? 3 : 0);
+    if (this.player.pos.distanceTo(target.pos) > maxRange) {
+      return this.showBanner(`🏹 Цель слишком далеко (макс. ${maxRange}м)!`);
+    }
+
+    this.player.rangedCooldown = Math.max(0.45, 0.78 * (1 - (stats.cdr || 0)));
+    this.player.rangedShotCount = (this.player.rangedShotCount || 0) + 1;
+    this.player.yaw = Math.atan2(target.pos.x - this.player.pos.x, target.pos.z - this.player.pos.z);
+    this.player.attackAnimTimer = 0.42;
+    this.hero.playAnim('Spellcast_Shoot', 0.08, true);
+
+    const baseDmg = 20 + rLvl * 4 + stats.bonusDamage;
+    const rangedBonus = 1 + (rLvl >= 2 ? 0.15 : 0);
+    const critChance = stats.crit + (rLvl >= 4 ? 0.20 : 0);
+    const isCrit = Math.random() < critChance;
+    const dmg = Math.round(baseDmg * rangedBonus * stats.damageMult * (isCrit ? 1.65 : 1.0));
+    const isStormShot = rLvl >= 10 && this.player.rangedShotCount % 3 === 0;
+
+    const fireBolt = (delayMs, scaleDmg) => {
+      setTimeout(() => {
+        if (!target.alive) return;
+        this.spells.launch(this.hero.handGlow, target, 'light', isStormShot ? 0xffe466 : 0x7ce8ff, () => {
+          if (!target.alive) return;
+          const dealt = this.damageEnemy(target, Math.round(dmg * scaleDmg), isCrit, isCrit ? 'crit' : 'normal');
+          this.gainRangedXp(14);
+          if (stats.lifesteal > 0 && dealt > 0) {
+            this.player.hp = Math.min(this.player.maxHp, this.player.hp + Math.max(1, Math.round(dealt * stats.lifesteal)));
+          }
+          if (isStormShot) {
+            this.spawnShockwave(target.pos, 5.2, 0xffe466);
+            this.enemies.forEach((e) => {
+              if (e !== target && e.alive && e.pos.distanceTo(target.pos) <= 5.2) {
+                this.damageEnemy(e, Math.round(dmg * 0.65), true, 'crit');
+                if (!e.isBoss) e.stunTimer = Math.max(e.stunTimer, 1.2);
+              }
+            });
+          }
+        });
+      }, delayMs);
+    };
+
+    fireBolt(0, 1.0);
+    if (stats.doubleShot) fireBolt(120, 0.72);
+  }
+
   // ===== MOUNT [G] (SPECTRAL STEED +80% SPEED!) =====
   toggleMount(force) {
     if (this.activeDungeon) {
@@ -2147,16 +2403,52 @@ class BroakDangerSoulGame {
     const list = document.getElementById('quest-log-list');
     if (!list) return;
     list.innerHTML = '';
+
+    // 1. FACTION AUTHORITY & GIFTS
+    const rep = this.player.reputation || {};
+    const facHeader = document.createElement('div');
+    facHeader.className = 'section-label';
+    facHeader.textContent = 'Авторитет 4 Фракций и Постоянные Дары (100% = Дар активен!)';
+    list.appendChild(facHeader);
+    Object.values(FACTIONS).forEach((f) => {
+      const val = rep[f.id] || 0;
+      const card = document.createElement('div');
+      card.className = `item-card ${val >= 100 ? 'rarity-legendary' : 'rarity-rare'}`;
+      card.innerHTML = `<div class="item-icon">${f.icon}</div><div class="item-info"><div class="item-name">${f.name} · Авторитет: <b style="color:#ffd740">${val}%</b></div><div class="item-meta">${val >= 100 ? `<b style="color:#7cff9e">АКТИВЕН: ${f.giftName}</b> — ${f.giftDesc}` : `Награда за 100%: ${f.giftName} (${f.giftDesc})`}</div></div>`;
+      list.appendChild(card);
+    });
+
+    // 2. RANGED COMBAT MASTERY & PERKS
+    const rHeader = document.createElement('div');
+    rHeader.className = 'section-label';
+    rHeader.style.marginTop = '10px';
+    rHeader.textContent = `Мастерство Дальнего Боя [X] · Ур. ${this.player.rangedLevel || 1} (${this.player.rangedXp || 0}/${this.player.rangedXpToNext || 60} XP)`;
+    list.appendChild(rHeader);
+    RANGED_PERKS.forEach((p) => {
+      const unlocked = (this.player.rangedLevel || 1) >= p.level;
+      const card = document.createElement('div');
+      card.className = `item-card ${unlocked ? 'rarity-epic' : ''}`;
+      card.innerHTML = `<div class="item-icon">${unlocked ? '🏹' : '🔒'}</div><div class="item-info"><div class="item-name">Ур.${p.level} · ${p.name}</div><div class="item-meta">${p.desc}</div></div>`;
+      list.appendChild(card);
+    });
+
+    // 3. STORY ARCS & QUESTS
+    const qHeader = document.createElement('div');
+    qHeader.className = 'section-label';
+    qHeader.style.marginTop = '10px';
+    qHeader.textContent = 'Главные Сюжетные Арки и Квесты';
+    list.appendChild(qHeader);
     const cleared = this.progress.clearedDungeons || [];
     const iceDone = ['dungeon_cursed_forge', 'dungeon_stargazer_tower', 'dungeon_frost_tomb'].filter((id) => cleared.includes(id)).length;
     const goldDone = ['dungeon_dragon_nest', 'dungeon_amber_caves', 'dungeon_sun_temple'].filter((id) => cleared.includes(id)).length;
     const quests = [
-      { region: 'Континент I · Русь Света', name: 'Помощь Отшельника (1-й лист Библии)', done: !!this.progress.hermitPageClaimed, meta: 'Поговорите с Отшельником у избы' },
-      { region: 'Континент I · Княжий Форт', name: 'Одержимый Священник в Церкви Форта', done: !!this.progress.kingRewardClaimed, meta: this.progress.priestDefeated ? 'Вернитесь к Королю Всеволоду за наградой!' : 'Сразитесь с Отцом Мефодием в восточном дворе Форта' },
-      { region: 'Континент II · Ледяное Королевство', name: `Квест Ярла Рагнара: 3 Ледяных Данжа (${iceDone}/3)`, done: !!this.progress.jarlRewardClaimed, meta: 'Зачистите Данжи IV, V, VI на западном континенте и сдайте Ярлу' },
-      { region: 'Континент III · Золотая Империя', name: `Квест Императора: Древний Дракон и 3 Данжа (${goldDone}/3)`, done: !!this.progress.emperorRewardClaimed, meta: 'Сразите Огнекрылого Дракона (Данж VII) и Данжи VIII, IX' },
-      { region: 'Континент IV · Остров Дьявола', name: `3 Тяжёлых Выбора и Победа над Дьяволом (${this.progress.devilTrialsDone || 0}/3)`, done: !!this.progress.devilDefeated, meta: 'Пройдите 3 выбора у Врат Бездны и победите Дьявола в Данже X' },
-      { region: 'Небесные Острова · Царство Бога', name: `5 Небесных Испытаний Всевышнего (${this.progress.skyQuestStep || 0}/5)`, done: !!this.progress.soulRestored, meta: 'Прилетите на дирижабле после победы над Дьяволом и восстановите душу!' },
+      { region: 'Королевства I–II · Мир или Война', name: `Помирить Короля Всеволода и Ярла Рагнара (${this.progress.peaceStep || 0}/5)`, done: (this.progress.peaceStep || 0) >= 5, meta: 'Остановите войну между Русью и Североградом, найдя Провокаторов Дьявола!' },
+      { region: 'Королевство III · Пират Аскелад и Летучий Корабль', name: `Учёный Архип и Капитан Аскелад (${this.progress.shipStep || 0}/5)`, done: (this.progress.shipStep || 0) >= 5, meta: 'Поговорите с Императором, Учёным Архипом и Пиратом Аскеладом, чтобы построить Летучий Корабль в Ад!' },
+      { region: 'Континент I · Русь Света', name: 'Помощь Отшельника и Одержимый Священник Форта', done: !!this.progress.kingRewardClaimed, meta: 'Отшельник (+1 📜) и Церковь Княжьего Форта (+1 📜)' },
+      { region: 'Континент II · Ледяное Королевство', name: `3 Ледяных Данжа Северограда (${iceDone}/3)`, done: !!this.progress.jarlRewardClaimed, meta: 'Зачистите Данжи IV, V, VI и сдайте Ярлу Рагнару' },
+      { region: 'Континент III · Золотая Империя', name: `Огнекрылый Дракон и 3 Золотых Данжа (${goldDone}/3)`, done: !!this.progress.emperorRewardClaimed, meta: 'Сразите Дракона (Данж VII) и Данжи VIII, IX' },
+      { region: 'Континент IV · Ад (Остров Дьявола)', name: `3 Тяжёлых Выбора и Победа над Дьяволом (${this.progress.devilTrialsDone || 0}/3)`, done: !!this.progress.devilDefeated, meta: 'Требуется Летучий Корабль! Пройдите 3 выбора и победите Дьявола в Данже X' },
+      { region: 'Небесные Острова · Царство Бога', name: `5 Небесных Испытаний Всевышнего (${this.progress.skyQuestStep || 0}/5)`, done: !!this.progress.soulRestored, meta: 'После победы над Дьяволом вознеситесь на Летучем Корабле к Богу!' },
       { region: 'Великий Сбор Библии', name: `Собрать все 50 листов Библии (${this.player.pagesCount}/50)`, done: this.player.pagesCount >= 50, meta: 'Открывает форму Тёмной Сущности [8]' }
     ];
     quests.forEach((q) => {
@@ -2241,19 +2533,26 @@ class BroakDangerSoulGame {
 
     Object.values(CONTINENTS).forEach((c) => {
       if (c.id === fromContinentId) return;
-      const locked = c.isSky && !this.progress.devilDefeated;
+      const needsShip = (c.id === 'devil' || c.isSky) && (this.progress.shipStep || 0) < 5;
+      const needsDevil = c.isSky && !this.progress.devilDefeated;
+      const locked = needsShip || needsDevil;
       const div = document.createElement('div');
       div.className = `item-card ${c.isSky ? 'rarity-legendary' : c.id === 'devil' ? 'rarity-epic' : 'rarity-rare'}`;
+      const lockText = needsShip
+        ? '🔒 Нужен Великий Летучий Корабль! Помогите Учёному Архипу и Пирату Аскеладу на 3-м континенте!'
+        : needsDevil
+          ? '🔒 Победите Дьявола на 4-м континенте, чтобы подняться на Небесные Острова!'
+          : c.desc;
       div.innerHTML = `
         <div class="item-icon">${c.isSky ? '☁️' : c.id === 'devil' ? '😈' : c.id === 'ice' ? '❄️' : c.id === 'gold' ? '☀️' : '⛵'}</div>
         <div class="item-info">
           <div class="item-name">${c.name}${locked ? ' 🔒' : ''}</div>
-          <div class="item-meta">${locked ? 'Победите Дьявола на 4-м континенте, чтобы подняться на Небесные Острова!' : c.desc}</div>
+          <div class="item-meta">${lockText}</div>
         </div>
       `;
       div.addEventListener('click', () => {
         if (locked) {
-          this.showBanner('🔒 Небесные Острова откроются только после победы над Дьяволом на 4-м континенте!');
+          this.showBanner(lockText);
           return;
         }
         modal.classList.add('hidden');
@@ -2572,6 +2871,7 @@ class BroakDangerSoulGame {
       }
       if (nearby(this.selectedTarget)) this.useSkill(0);
     }
+    if (this.player.rangedCooldown > 0) this.player.rangedCooldown = Math.max(0, this.player.rangedCooldown - dt);
     this.player.curse = Math.max(0, this.player.curse - dt * 2.2);
     // Handle live cinematic 3D Airship Flight over the ocean & clouds!
     if (this.airshipFlight) {
@@ -3033,6 +3333,8 @@ class BroakDangerSoulGame {
       const dp = (this.world.dungeonPortals || []).find((p) => this.player.pos.distanceTo(p.pos) < 7.0);
       const skyAlt = (this.world.skyAltars || []).find((a) => !a.completed && this.player.pos.distanceTo(a.pos) < 7.0);
       if (dock) label = `🎈 ${dock.name} — Перелёт на Дирижабле`;
+      else if (this.scientist && this.player.pos.distanceTo(this.scientist.root.position) < 7.0) label = '🔭 Поговорить с Учёным Архипом (Летучий Корабль)';
+      else if (this.askeladd && this.player.pos.distanceTo(this.askeladd.root.position) < 7.5) label = '🏴‍☠️ Поговорить с Капитаном Аскеладом (Пиратская Бухта)';
       else if (this.jarl && this.player.pos.distanceTo(this.jarl.root.position) < 7.5) label = '❄️ Поговорить с Ярлом Рагнаром (Североград)';
       else if (this.iceSmith && this.player.pos.distanceTo(this.iceSmith.root.position) < 7.0) label = '⚒️ Ледяной Кузнец Бьёрн (Лавка и Заточка)';
       else if (this.emperor && this.player.pos.distanceTo(this.emperor.root.position) < 7.5) label = '☀️ Поговорить с Императором Святославом (Солнцеград)';
@@ -3072,15 +3374,12 @@ class BroakDangerSoulGame {
       const site = FRONTIER.find(s => Math.hypot(s.x-this.player.pos.x,s.z-this.player.pos.z)<35);
       this.ui.zoneName.textContent = site?.name || (bestD < 60 ? closestLoc.name : bestD > 95 ? 'Дальние земли' : 'Чёрный Бор');
 
-      // Smooth Dynamic Zone Weather / Sky / Fog Mood Transition!
-      if (closestLoc.mood && this.world.skyUniforms) {
-        const m = closestLoc.mood;
-        this.scene.fog.color.lerp(new THREE.Color(m.fog), 0.025);
-        this.scene.fog.density += (m.fogDensity - this.scene.fog.density) * 0.025;
-        this.world.skyUniforms.topColor.value.lerp(new THREE.Color(m.skyTop), 0.025);
-        this.world.skyUniforms.horizonColor.value.lerp(new THREE.Color(m.skyHorizon), 0.025);
-      }
+      this.zoneMood = closestLoc.mood;
+      const region = this.world.weather.region;
+      if (region && region.id !== 'rus' && bestD > 60) this.ui.zoneName.textContent = region.name.split(' · ')[region.isSky ? 0 : 1];
     }
+    const weatherLabel = this.world.weather.label;
+    if (weatherLabel !== this.ui.weather.textContent) this.ui.weather.textContent = weatherLabel;
 
     // Dynamic Procedural Background Music Theme Switcher (4 Themes!)
     if (this.started) {
@@ -3105,6 +3404,16 @@ class BroakDangerSoulGame {
       setM(this.questMarkers.king, !this.progress.kingQuestAccepted && !this.progress.kingRewardClaimed, this.progress.priestDefeated && !this.progress.kingRewardClaimed, 4.6);
       setM(this.questMarkers.jarl, !this.progress.jarlQuestAccepted && !this.progress.jarlRewardClaimed, iceDone && !this.progress.jarlRewardClaimed, 4.6);
       setM(this.questMarkers.emperor, !this.progress.emperorQuestAccepted && !this.progress.emperorRewardClaimed, goldDone && !this.progress.emperorRewardClaimed, 4.6);
+      if (this.questMarkers.scientist) setM(this.questMarkers.scientist, (this.progress.shipStep || 0) <= 1, this.progress.shipStep === 4, 4.2);
+      if (this.questMarkers.askeladd) setM(this.questMarkers.askeladd, this.progress.shipStep === 2, this.progress.shipStep === 3 && !!this.progress.askeladdMateDefeated, 4.6);
+    }
+    const rSlot = document.getElementById('ranged-slot');
+    if (rSlot) {
+      const cdEl = rSlot.querySelector('.skill-cd');
+      if (cdEl) {
+        cdEl.classList.toggle('active', (this.player.rangedCooldown || 0) > 0);
+        cdEl.textContent = (this.player.rangedCooldown || 0) > 0 ? this.player.rangedCooldown.toFixed(1) : '';
+      }
     }
 
     if (!this.nextRadar || this.elapsed >= this.nextRadar) {
@@ -3220,6 +3529,9 @@ class BroakDangerSoulGame {
     this.updateEnemies(dt);
     this.updateTelegraphsAndVFX(dt);
     this.updateCamera(dt);
+    this.world.weather.update(this.player.pos, this.started ? dt : 0, this.elapsed,
+      !!this.activeDungeon, this.zoneMood, this.renderer.domElement.height);
+    this.bloomPass.strength = this.world.weather.bloom;
     this.updateHUD();
     this.composer.render();
   }

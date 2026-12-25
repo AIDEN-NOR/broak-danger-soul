@@ -915,3 +915,18 @@ html, body {
 #hud #action-bar .skill-key { text-shadow: 0 1px 2px #000,0 0 4px #000 }
 #hud #action-bar .skill-slot.chain-ready { border-color: #fffdd1 }
 #hud #action-bar .skill-lock { background: #0c1525ed; height: 17px }
+
+#weather-time {
+  position: absolute;
+  top: calc(100% + 21px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  white-space: nowrap;
+  font: 600 12px/1.3 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #ffe2a6;
+  background: #0c1924e6;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #e6bf784d;
+}

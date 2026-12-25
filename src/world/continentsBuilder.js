@@ -158,6 +158,42 @@ export function buildContinentsAndOcean(scene, textures, addProp, getTerrainHeig
   // 3. CONTINENT III: GREAT GOLDEN EMPIRE CASTLE (SOLNTSEGRAD)
   buildKingdomCastle(CONTINENTS.gold.castle.x, CONTINENTS.gold.castle.z, 'banner_red', 0xffd24d, 0xf2d28b);
 
+  // Scientist Arkhip's Arcane Workshop inside Solntsegrad Castle (x=742, z=-4)
+  const scX = CONTINENTS.gold.castle.x + 22, scZ = CONTINENTS.gold.castle.z + 36;
+  const scY = getTerrainHeight(scX, scZ);
+  addProp('smith_table', scX + 3, scZ, 0.3, 1.35);
+  const orrery = new THREE.Mesh(
+    new THREE.TorusKnotGeometry(1.1, 0.16, 48, 8),
+    new THREE.MeshBasicMaterial({ color: 0x7ce8ff })
+  );
+  orrery.position.set(scX + 3, scY + 2.8, scZ);
+  scene.add(orrery);
+  animatedProps.push((t) => { orrery.rotation.y = t * 1.3; orrery.rotation.x = t * 0.7; });
+
+  // Pirate Captain Askeladd's Cove on the southern shore of Continent III (x=635, z=105)
+  const pX = 635, pZ = 105;
+  const pY = getTerrainHeight(pX, pZ);
+  addProp('banner_red', pX - 6, pZ - 4, 0.2, 1.7);
+  addProp('banner_red', pX + 6, pZ - 4, -0.2, 1.7);
+  addProp('barrel', pX - 4, pZ + 2, 0.4, 1.3);
+  addProp('barrel', pX + 5, pZ + 3, 1.1, 1.3);
+  addProp('torch_lit', pX - 5, pZ + 5, 0, 1.4);
+  addProp('torch_lit', pX + 5, pZ + 5, 0, 1.4);
+  const pirateShip = createAirshipMesh(0xff2e44);
+  pirateShip.group.position.set(pX - 14, pY + 2.5, pZ + 12);
+  pirateShip.group.rotation.y = 0.7;
+  scene.add(pirateShip.group);
+  animatedProps.push((t) => {
+    pirateShip.group.position.y = pY + 2.5 + Math.sin(t * 1.7) * 0.6;
+    pirateShip.propGroup.rotation.z = t * 5.0;
+  });
+
+  // Devil Provocateurs' Camp on Continent II (Ice Kingdom, east of castle: x=-635, z=52)
+  const prX = -635, prZ = 52;
+  addProp('banner_red', prX - 5, prZ - 4, 0, 1.5);
+  addProp('banner_red', prX + 5, prZ - 4, 0, 1.5);
+  addProp('torch_lit', prX, prZ - 5, 0, 1.4);
+
   // 4. CONTINENT IV: DEVIL'S OBSIDIAN CITADEL & GATE OF 3 HARD MORAL TRIALS
   const dc = CONTINENTS.devil.castle;
   const dcy = getTerrainHeight(dc.x, dc.z);
@@ -322,6 +358,9 @@ export function buildContinentsAndOcean(scene, textures, addProp, getTerrainHeig
     flyingAirship,
     devilAltarPos,
     godThronePos,
-    skyAltars
+    skyAltars,
+    scientistPos: new THREE.Vector3(scX, scY, scZ),
+    askeladdPos: new THREE.Vector3(pX, pY, pZ),
+    provocateurPos: new THREE.Vector3(prX, getTerrainHeight(prX, prZ), prZ)
   };
 }

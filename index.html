@@ -136,6 +136,7 @@
       <div class="minimap-modern">
         <canvas id="minimap-canvas" width="160" height="160"></canvas>
         <div class="minimap-n">С</div>
+        <div id="weather-time"></div>
         <div id="zone-name" class="zone-pill">Избушка Отшельника</div>
       </div>
     </div>
@@ -162,6 +163,10 @@
             <path fill="#fffde1" d="M9 22L27 4 13 22Z"/>
             <path fill="#ffbf46" d="M3 19L6 17 16 26 13 29 10 25 5 31 1 28 7 23Z"/>
           </svg></span><span class="skill-name">Удар</span>
+          <div class="skill-lock hidden"></div><div class="skill-cd"></div>
+        </div>
+        <div class="skill-slot" id="ranged-slot" title="Дальняя атака [X] — качает Опыт и Перки Дальнего Боя!">
+          <span class="skill-key">X</span><span class="skill-icon">🏹</span><span class="skill-name">Выстрел</span>
           <div class="skill-lock hidden"></div><div class="skill-cd"></div>
         </div>
         <div class="skill-slot" data-skill="1" title="Пепельный Коготь [2] — Открывает Цепочку I [3]">
@@ -407,8 +412,8 @@
     <div class="glass-modal wide-box">
       <div class="modal-top-row">
         <div>
-          <div class="title-crest" style="margin-bottom:2px">✦ ЛЕТОПИСЬ ПОХОДА · 4 КОНТИНЕНТА И НЕБЕСНЫЕ ОСТРОВА ✦</div>
-          <h2 class="modal-title">Журнал Квестов</h2>
+          <div class="title-crest" style="margin-bottom:2px">✦ АВТОРИТЕТ 4 ФРАКЦИЙ · ДАЛЬНИЙ БОЙ · ЛЕТОПИСЬ КВЕСТОВ ✦</div>
+          <h2 class="modal-title">Журнал Квестов, Авторитет и Дальний Бой</h2>
         </div>
         <button id="btn-close-quests" class="fantasy-btn small-btn">✕ Закрыть [J]</button>
       </div>
