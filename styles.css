@@ -930,3 +930,51 @@ html, body {
   border-radius: 4px;
   box-shadow: inset 0 0 0 1px #e6bf784d;
 }
+
+#travel-tools {
+  position: absolute;
+  top: calc(100% + 50px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  pointer-events: auto;
+  white-space: nowrap;
+}
+#travel-tools button {
+  cursor: pointer;
+  background: #0c1924ee;
+  color: #f9eacf;
+  border: 1px solid #e6bf7860;
+  border-radius: 5px;
+  padding: 6px;
+  font: 600 11px system-ui, sans-serif;
+}
+#travel-tools button:hover, #travel-tools [aria-pressed="true"] {
+  border-color: #83eedb;
+  background: #124342;
+  color: #a4ffef;
+}
+#travel-tools button:disabled { opacity: .5; cursor: default }
+#run-button[aria-pressed="true"] span { display: none }
+#run-button[aria-pressed="true"]::after { content: 'Стоп' }
+
+/* Keep currencies and all five shortcuts inside the hero panel. */
+#hud .compact-bar {
+  display: grid;
+  grid-template-columns: repeat(15, minmax(0, 1fr));
+  gap: 5px 0;
+  padding: 6px;
+}
+#hud .compact-bar .stat-chip { grid-column: span 5; text-align: center }
+#hud .compact-bar .modern-btn {
+  grid-column: span 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  gap: 3px;
+  padding: 3px 0;
+  border-top: 1px solid #efcc8633;
+}
+#talent-badge { position: absolute; left: 70%; bottom: 4px; font-size: 10px }

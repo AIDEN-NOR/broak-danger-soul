@@ -43,9 +43,9 @@
       </div>
       <div class="title-controls">
         <span><b>WASD</b> — Ходьба</span>
-        <span><b>ЛКМ / ПКМ / Трекпад / Q-E / ← →</b> — Поворот камеры 360°</span>
+        <span><b>ЛКМ / ПКМ / Трекпад / ← →</b> — Поворот камеры 360°</span>
         <span><b>T</b> — Таланты</span>
-        <span><b>V</b> — Разворот 180°</span>
+        <span><b>V</b> — Разворот · <b>K</b> — Тряска камеры</span>
         <span><b>1</b> — Удерживать для атаки</span>
         <span><b>Shift</b> — Уклонение · затем 1 для контрудара</span>
         <span><b>R</b> — Камень Стихии</span>
@@ -137,6 +137,10 @@
         <canvas id="minimap-canvas" width="160" height="160"></canvas>
         <div class="minimap-n">С</div>
         <div id="weather-time"></div>
+        <div id="travel-tools">
+          <button type="button" id="focus-button" title="Повернуть камеру к цели задания"><kbd>Z</kbd> К цели</button>
+          <button type="button" id="run-button" aria-pressed="false" title="Автобег по направлению камеры"><kbd>B</kbd> <span>Автобег</span></button>
+        </div>
         <div id="zone-name" class="zone-pill">Избушка Отшельника</div>
       </div>
     </div>

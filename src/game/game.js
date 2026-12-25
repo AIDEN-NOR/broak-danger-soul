@@ -58,6 +58,10 @@ class BroakDangerSoulGame {
     this.targetCamPitch = 0.34;
     this.camDistance = 10.5;
     this.shakeTimer = 0;
+    this.autoRun = false;
+    this.cameraShake = localStorage.getItem('bds_camera_shake') !== 'off';
+    this.routeTarget = null;
+    this.rideLift = 0;
     this.airshipFlight = null;
 
     this.player = {
@@ -625,6 +629,8 @@ class BroakDangerSoulGame {
       bossCastWrap: document.getElementById('boss-cast-wrap'),
       bossCastBar: document.getElementById('boss-cast-bar'),
       bossCastText: document.getElementById('boss-cast-text'),
+      runButton: document.getElementById('run-button'),
+      focusButton: document.getElementById('focus-button'),
       weather: document.getElementById("weather-time"),
       zoneName: document.getElementById('zone-name'),
       bannerToast: document.getElementById('banner-toast'),
@@ -713,7 +719,10 @@ class BroakDangerSoulGame {
       this.composer.setSize(window.innerWidth, window.innerHeight);
     });
 
+    this.ui.runButton.onclick = () => this.toggleRun();
+    this.ui.focusButton.onclick = () => this.faceWaypoint();
     window.addEventListener('blur', () => {
+      this.autoRun = false;
       this.keys = {};
       this.isOrbiting = false;
       if (this.started && !this.modalOpen) this.toggleInventory(true);
@@ -726,6 +735,15 @@ class BroakDangerSoulGame {
         .some(el => !el.classList.contains('hidden'))) return;
       this.keys[code] = true;
       if (!this.started || this.player.dead) return;
+      if (['KeyW','KeyS','ArrowUp','ArrowDown','KeyE','Escape'].includes(code)) this.autoRun = false;
+      if (!this.modalOpen && code === 'KeyB') return this.toggleRun();
+      if (!this.modalOpen && code === 'KeyZ') return this.faceWaypoint();
+      if (!this.modalOpen && code === 'KeyK') {
+        this.cameraShake = !this.cameraShake;
+        localStorage.setItem('bds_camera_shake', this.cameraShake ? 'on' : 'off');
+        this.showBanner(this.cameraShake ? 'Тряска камеры включена' : 'Тряска камеры отключена');
+        return;
+      }
       if (code === 'KeyH' && !this.modalOpen) {
         this.ui.hud.classList.toggle('hidden');
         return;
@@ -873,6 +891,8 @@ class BroakDangerSoulGame {
     if (!this.player.activeStone) return this.showBanner('Сначала найдите Божественный Камень по сюжету (в Часовне или у Кузнеца)!');
     if (this.player.stoneCooldown > 0) return;
 
+    this.autoRun = false;
+    if (this.player.mounted) this.toggleMount(false);
     const stone = DIVINE_STONES[this.player.activeStone];
     const stats = this.getHeroStats();
 
@@ -1746,8 +1766,9 @@ class BroakDangerSoulGame {
     const forward = new THREE.Vector3(-Math.sin(this.camYaw), 0, -Math.cos(this.camYaw));
     const right = new THREE.Vector3(Math.cos(this.camYaw), 0, -Math.sin(this.camYaw));
     const dir = new THREE.Vector3();
-    if (this.keys.KeyW) dir.add(forward);
-    if (this.keys.KeyS) dir.sub(forward);
+    if (this.autoRun || this.keys.KeyW || this.keys.ArrowUp) dir.add(forward);
+    this.autoRun = false;
+    if (this.keys.KeyS || this.keys.ArrowDown) dir.sub(forward);
     if (this.keys.KeyD) dir.add(right);
     if (this.keys.KeyA) dir.sub(right);
     if (dir.lengthSq() < 0.01) dir.set(Math.sin(this.player.yaw), 0, Math.cos(this.player.yaw));
@@ -1774,7 +1795,6 @@ class BroakDangerSoulGame {
 
   useSkill(idx) {
     if (!this.started || this.modalOpen || this.player.dead) return;
-    if (this.player.mounted) this.toggleMount(false);
     const skill = SKILLS[idx];
     if (!skill) return;
     if (this.player.level < skill.unlockLevel) return this.showBanner(`🔒 Умение «${skill.name}» откроется на Уровне ${skill.unlockLevel}!`);
@@ -1802,6 +1822,8 @@ class BroakDangerSoulGame {
     const counter = idx === 0 && this.counterTime > 0;
     const reach = (counter ? 12 : skill.range) + (target.isBoss ? 2.8 : 0);
     if (this.player.pos.distanceTo(target.pos) > reach) return this.showBanner('Цель слишком далеко!');
+    this.autoRun = false;
+    if (this.player.mounted) this.toggleMount(false);
     if (counter) this.counterTime = 0;
 
     this.player.yaw = Math.atan2(target.pos.x - this.player.pos.x, target.pos.z - this.player.pos.z);
@@ -1999,6 +2021,7 @@ class BroakDangerSoulGame {
       return;
     }
     const stats = this.getHeroStats();
+    this.autoRun = false;
     const dmg = Math.max(1, Math.round(amount * (1 - stats.defense)));
     this.player.hp = Math.max(0, this.player.hp - dmg);
     sound.playHurt(); this.shakeTimer = 0.16;
@@ -2007,13 +2030,15 @@ class BroakDangerSoulGame {
   }
 
   respawnPlayer() {
+    this.autoRun = false;
+    if (this.player.mounted) this.toggleMount(false);
     if (this.activeDungeon) this.exitDungeon(true);
     this.counterTime = 0;
     this.player.dead = false; this.modalOpen = false; this.ui.deathModal.classList.add('hidden');
     this.player.hp = this.player.maxHp; this.player.curse = 0;
     this.player.pos.set(0, getTerrainHeight(0, 42), 42);
     this.player.yaw = Math.PI;
-    this.camYaw = 0;
+    this.camYaw = this.targetCamYaw = 0;
     this.hero.root.position.copy(this.player.pos);
     this.clearTelegraphs();
   }
@@ -2022,6 +2047,8 @@ class BroakDangerSoulGame {
   // 8 EPIC 10-MINUTE DUNGEONS (5 CHAMBERS + 2 MINI-BOSSES + MAIN BOSS / DRAGON)
   // =========================================================================
   enterDungeon(dungeonDef) {
+    this.autoRun = false;
+    if (this.player.mounted) this.toggleMount(false);
     if (this.activeDungeon) return;
     this.spells.clear();
     this.clearTelegraphs();
@@ -2048,7 +2075,7 @@ class BroakDangerSoulGame {
     // Move hero into Room 0 looking straight forward (-Z) into the dungeon!
     this.player.pos.copy(inst.spawnPos);
     this.player.yaw = Math.PI;
-    this.camYaw = 0;
+    this.camYaw = this.targetCamYaw = 0;
     this.hero.root.position.copy(this.player.pos);
 
     this.scene.fog.color.setHex(dungeonDef.theme.fog);
@@ -2365,7 +2392,6 @@ class BroakDangerSoulGame {
   useRangedAttack() {
     if (!this.started || this.modalOpen || this.player.dead) return;
     if ((this.player.rangedCooldown || 0) > 0) return;
-    if (this.player.mounted) this.toggleMount(false);
 
     if (!this.selectedTarget || !this.selectedTarget.alive) this.cycleTarget();
     const target = this.selectedTarget;
@@ -2378,6 +2404,8 @@ class BroakDangerSoulGame {
       return this.showBanner(`🏹 Цель слишком далеко (макс. ${maxRange}м)!`);
     }
 
+    this.autoRun = false;
+    if (this.player.mounted) this.toggleMount(false);
     this.player.rangedCooldown = Math.max(0.45, 0.78 * (1 - (stats.cdr || 0)));
     this.player.rangedShotCount = (this.player.rangedShotCount || 0) + 1;
     this.player.yaw = Math.atan2(target.pos.x - this.player.pos.x, target.pos.z - this.player.pos.z);
@@ -2419,9 +2447,25 @@ class BroakDangerSoulGame {
   }
 
   // ===== MOUNT [G] (SPECTRAL STEED +80% SPEED!) =====
+  toggleRun() {
+    if (this.airshipFlight || this.modalOpen || this.player.dead) return;
+    if (this.activeDungeon) return this.showBanner('Автобег доступен в открытом мире');
+    this.autoRun = !this.autoRun;
+    this.blockedTime = 0;
+  }
+
+  faceWaypoint() {
+    if (this.airshipFlight || this.modalOpen || this.player.dead || !this.routeTarget || this.activeDungeon) return;
+    const dx = this.routeTarget.x - this.player.pos.x;
+    const dz = this.routeTarget.z - this.player.pos.z;
+    // Rotate along the shortest arc even after several complete camera turns.
+    const delta = Math.atan2(-dx, -dz) - this.camYaw;
+    this.targetCamYaw = this.camYaw + Math.atan2(Math.sin(delta), Math.cos(delta));
+  }
+
   toggleMount(force) {
-    if (this.activeDungeon) {
-      if (this.player.mounted) { this.player.mounted = false; if (this.mount) this.mount.root.visible = false; }
+    if (this.airshipFlight && force !== false) return;
+    if (this.activeDungeon && force !== false) {
       return this.showBanner('🐎 Внутри подземелий нельзя призывать скакуна!');
     }
     const next = typeof force === 'boolean' ? force : !this.player.mounted;
@@ -2625,6 +2669,8 @@ class BroakDangerSoulGame {
   }
 
   startAirshipFlight(targetContinentId) {
+    this.autoRun = false;
+    if (this.player.mounted) this.toggleMount(false);
     const dest = CONTINENTS[targetContinentId];
     if (!dest) return;
     const startPos = this.player.pos.clone();
@@ -2961,6 +3007,7 @@ class BroakDangerSoulGame {
     if (this.keys.ArrowRight) this.targetCamYaw -= dt * 2.5;
 
     const stats = this.getHeroStats();
+    const oldX = this.player.pos.x, oldZ = this.player.pos.z;
     let moving = false;
     if (this.player.dashTimer > 0) {
       this.player.dashTimer -= dt;
@@ -2970,7 +3017,7 @@ class BroakDangerSoulGame {
       const forward = new THREE.Vector3(-Math.sin(this.camYaw), 0, -Math.cos(this.camYaw));
       const right = new THREE.Vector3(Math.cos(this.camYaw), 0, -Math.sin(this.camYaw));
       const move = new THREE.Vector3();
-      if (this.keys.KeyW || this.keys.ArrowUp) move.add(forward);
+      if (this.autoRun || this.keys.KeyW || this.keys.ArrowUp) move.add(forward);
       if (this.keys.KeyS || this.keys.ArrowDown) move.sub(forward);
       if (this.keys.KeyD) move.add(right);
       if (this.keys.KeyA) move.sub(right);
@@ -3015,22 +3062,36 @@ class BroakDangerSoulGame {
         }
       }
     }
-    if (this.mount && this.player.mounted) {
-      this.mount.animate(this.elapsed, moving);
-    }
-
-    if (this.keys.Space && this.player.onGround) { this.player.velY = 8.8; this.player.onGround = false; }
-    this.player.velY -= 22 * dt;
-    this.player.pos.y += this.player.velY * dt;
-    const groundY = this.getGroundY(this.player.pos.x, this.player.pos.z);
+    let groundY = this.getGroundY(this.player.pos.x, this.player.pos.z);
     if (!this.activeDungeon && groundY < -1.6) {
-      // Prevent walking into deep ocean — nudge back toward shore & hint about Airships!
-      this.player.pos.addScaledVector(new THREE.Vector3(-Math.sin(this.player.yaw), 0, -Math.cos(this.player.yaw)), 1.6);
+      // Reject only the unsafe step. Never push along a stale facing direction.
+      const previous = this.getGroundY(oldX, oldZ);
+      if (previous >= -1.6) {
+        this.player.pos.x = oldX;
+        this.player.pos.z = oldZ;
+        groundY = previous;
+      }
+      this.autoRun = false;
+      this.player.dashTimer = 0;
       if (!this.oceanWarnTimer || this.elapsed > this.oceanWarnTimer) {
         this.oceanWarnTimer = this.elapsed + 4;
         this.showBanner('🌊 Глубокий океан! Отправляйтесь к Пристани Дирижаблей, чтобы перелететь на другой континент!');
       }
     }
+    const distance = Math.hypot(this.player.pos.x-oldX, this.player.pos.z-oldZ);
+    moving = moving && distance > dt * 0.1;
+    if (this.autoRun) {
+      this.blockedTime = distance < stats.speed * dt * 0.25 ? this.blockedTime + dt : 0;
+      if (this.blockedTime > 0.32 || (this.routeTarget &&
+        Math.hypot(this.routeTarget.x-oldX,this.routeTarget.z-oldZ)>=3.5 &&
+        Math.hypot(this.routeTarget.x-this.player.pos.x,this.routeTarget.z-this.player.pos.z)<3.5)) {
+        this.autoRun = false;
+      }
+    }
+    if (this.mount && this.player.mounted) this.mount.animate(this.elapsed, moving);
+    if (this.keys.Space && this.player.onGround) { this.player.velY = 8.8; this.player.onGround = false; }
+    this.player.velY -= 22 * dt;
+    this.player.pos.y += this.player.velY * dt;
     if (this.player.pos.y <= groundY) { this.player.pos.y = groundY; this.player.velY = 0; this.player.onGround = true; }
 
     if (this.destination && Math.hypot(this.destination.x-this.player.pos.x, this.destination.z-this.player.pos.z)<9) this.destination = null;
@@ -3241,12 +3302,14 @@ class BroakDangerSoulGame {
     // Smooth interpolated 360° camera yaw & pitch!
     this.camYaw += (this.targetCamYaw - this.camYaw) * Math.min(1, dt * 14);
     this.camPitch += (this.targetCamPitch - this.camPitch) * Math.min(1, dt * 14);
-    const lookTarget = this.player.pos.clone().add(new THREE.Vector3(0, 1.9, 0));
+    this.rideLift += ((this.player.mounted ? 1 : 0) - this.rideLift) * (1 - Math.exp(-7 * dt));
+    const lookTarget = this.player.pos.clone().add(new THREE.Vector3(0, 1.9 + this.rideLift, 0));
     const horiz = Math.cos(this.camPitch) * this.camDistance;
     const vert = Math.sin(this.camPitch) * this.camDistance;
     const desired = new THREE.Vector3(lookTarget.x + Math.sin(this.camYaw) * horiz, lookTarget.y + vert, lookTarget.z + Math.cos(this.camYaw) * horiz);
     const minG = this.getGroundY(desired.x, desired.z) + 0.9;
     if (desired.y < minG) desired.y = minG;
+    if (!this.cameraShake) this.shakeTimer = 0;
     if (this.shakeTimer > 0) { this.shakeTimer -= dt; desired.x += (Math.random() - 0.5) * 0.4; desired.y += (Math.random() - 0.5) * 0.4; }
     this.camera.position.lerp(desired, this.camera.position.distanceTo(desired) > 40 ? 1 : Math.min(1, dt * 14));
     this.camera.lookAt(lookTarget);
@@ -3279,6 +3342,10 @@ class BroakDangerSoulGame {
     this.bearing.style.transform = 'rotate(' + (Math.atan2(dx, -dz) + this.camYaw) + 'rad)';
     if (!this.destination && step.id === 'step_free' && !search) this.ui.storyStepObj.textContent = 'Все листы собраны · Тёмная Сущность [8] доступна';
     this.bearing.hidden = dist < 2 || (!this.destination && step.id === 'step_free' && !search);
+    this.routeTarget = this.bearing.hidden || this.activeDungeon || this.airshipFlight ? null : tp;
+    this.ui.focusButton.disabled = !this.routeTarget;
+    this.ui.runButton.disabled = !!(this.activeDungeon || this.airshipFlight);
+    this.ui.runButton.setAttribute('aria-pressed',String(this.autoRun));
     const danger = this.telegraphs.filter(t => this.inDanger(t))
       .sort((a,b) => (a.duration-a.elapsed) - (b.duration-b.elapsed))[0];
     const left = danger && danger.duration - danger.elapsed;
@@ -3522,6 +3589,25 @@ class BroakDangerSoulGame {
     }
     this.enemies.forEach((e) => { if (e.alive) drawDot(e.pos.x, e.pos.z, e.isBoss ? '#ff2e1f' : e.isElite ? '#b866ff' : '#ff6b4a', e.isBoss ? 6 : e.isElite ? 5 : 3.0, e.isBoss ? '☠' : e.isElite ? '⚔' : ''); });
 
+    if (this.routeTarget) {
+      const dx = (this.routeTarget.x-this.player.pos.x)*scale;
+      const dz = (this.routeTarget.z-this.player.pos.z)*scale;
+      const length = Math.hypot(dx,dz);
+      if (length > 12) {
+        ctx.save();
+        ctx.translate(half,half);
+        ctx.rotate(Math.atan2(dz,dx));
+        ctx.strokeStyle = '#7cf4e4';
+        ctx.setLineDash([3,4]);
+        ctx.beginPath(); ctx.moveTo(9,0); ctx.lineTo(Math.min(length,69),0); ctx.stroke();
+        ctx.translate(Math.min(length,69),0);
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#143a41';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(6,0); ctx.lineTo(-4,-4); ctx.lineTo(-4,4); ctx.closePath();
+        ctx.fill(); ctx.stroke(); ctx.restore();
+      }
+    }
     ctx.save(); ctx.translate(half, half); ctx.rotate(-this.player.yaw + Math.PI);
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(4.5, 5); ctx.lineTo(-4.5, 5); ctx.closePath(); ctx.fill();
     ctx.restore();
@@ -3531,6 +3617,7 @@ class BroakDangerSoulGame {
     requestAnimationFrame(() => this.animate());
     const dt = Math.min(0.05, this.clock.getDelta());
     if (this.modalOpen) {
+      this.autoRun = false;
       this.keys = {};
       this.isOrbiting = false;
       if (document.pointerLockElement) document.exitPointerLock();
