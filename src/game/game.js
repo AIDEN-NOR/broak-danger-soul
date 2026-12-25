@@ -1082,7 +1082,7 @@ class BroakDangerSoulGame {
       this.spawnProjectile(this.player.pos.clone().add(new THREE.Vector3(0, 1.7, 0)), target.pos.clone().add(new THREE.Vector3(0, 1.4, 0)), 0x7ce8ff);
       dealt += this.damageEnemy(target, rawDamage, isCrit, 'normal');
       this.spawnBurst(target.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0x7ce8ff, 22);
-    else if (skill.id === 'archangel_judgment') {
+    } else if (skill.id === 'archangel_judgment') {
       sound.playArchangelWing(); this.shakeTimer = 0.25; this.spawnSkyPillar(target.pos, 0xfff099); this.spawnShockwave(target.pos, skill.aoeRadius, 0xfff099);
       this.enemies.forEach((e) => { if (e.alive && e.pos.distanceTo(target.pos) <= skill.aoeRadius + (e.isBoss ? 2 : 0)) { dealt += this.damageEnemy(e, rawDamage, true, 'crit'); if (!e.isBoss) e.stunTimer = skill.stunDuration; } });
     } else if (skill.id === 'archangel_wing') {
