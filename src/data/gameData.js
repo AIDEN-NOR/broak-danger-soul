@@ -275,16 +275,16 @@ export const ITEMS = {
   }
 };
 
-// Large 360x360 World Map with 3 Castles & 9 Distinct Locations
+// Large 360x360 World Map with 3 Castles, Dynamic Zone Moods & Fast-Travel Points
 export const WORLD_LOCATIONS = {
-  hermitHut: { x: 0, z: 36, name: 'Избушка Отшельника' },
-  chapel: { x: 48, z: 26, name: 'Заброшенная Часовня' },
-  westCastle: { x: -54, z: 18, name: 'Замок Западного Острога' },
-  forestClearing: { x: -6, z: -4, name: 'Опушка Чёрного Бора' },
-  ancientShrine: { x: 44, z: -24, name: 'Древнее Капище и Озеро' },
-  wolfDen: { x: 64, z: -64, name: 'Волчья Чаща (Логово)' },
-  pogostCastle: { x: -62, z: -46, name: 'Крепость Старого Погоста' },
-  bossCastle: { x: 0, z: -92, name: 'Цитадель Разлома (Северный Замок)' }
+  hermitHut: { x: 0, z: 36, name: 'Избушка Отшельника', mood: { fog: 0x3a2a3e, fogDensity: 0.0060, skyTop: 0x0f1833, skyHorizon: 0xe68b45 } },
+  chapel: { x: 48, z: 26, name: 'Заброшенная Часовня', mood: { fog: 0x453238, fogDensity: 0.0062, skyTop: 0x161d3a, skyHorizon: 0xf09b52 } },
+  westCastle: { x: -54, z: 18, name: 'Замок Западного Острога', mood: { fog: 0x352c3f, fogDensity: 0.0064, skyTop: 0x101830, skyHorizon: 0xd98448 } },
+  forestClearing: { x: -6, z: -4, name: 'Опушка Чёрного Бора', mood: { fog: 0x2e293d, fogDensity: 0.0068, skyTop: 0x0d152e, skyHorizon: 0xd17c42 } },
+  ancientShrine: { x: 44, z: -24, name: 'Древнее Капище и Озеро', mood: { fog: 0x1d3842, fogDensity: 0.0066, skyTop: 0x0a2230, skyHorizon: 0x5cc4c9 } },
+  wolfDen: { x: 64, z: -64, name: 'Волчья Чаща (Логово)', mood: { fog: 0x362028, fogDensity: 0.0074, skyTop: 0x1a0e18, skyHorizon: 0xb8462c } },
+  pogostCastle: { x: -62, z: -46, name: 'Крепость Старого Погоста', mood: { fog: 0x221b38, fogDensity: 0.0078, skyTop: 0x0b091c, skyHorizon: 0x6c4aa8 } },
+  bossCastle: { x: 0, z: -92, name: 'Цитадель Разлома (Северный Замок)', mood: { fog: 0x3d141b, fogDensity: 0.0082, skyTop: 0x1a050b, skyHorizon: 0xd9381e } }
 };
 
 // Guided NPC-to-NPC Story Chain (Leads player across the whole 360x360 world!)
@@ -486,6 +486,29 @@ export const DIALOGUES = {
       'Ха-ха-ха! Переписчик одолел моего Стража Цитадели! Неужели ты до сих пор не понял, ПОЧЕМУ моя сделка дала трещину?\n\n' +
       'Вернись к Отшельнику и спроси, чья кровь течёт в твоих жилах… и попробуй собрать все 50 листов, если осмелишься пробудить Тёмную Сущность!',
     choices: [{ label: 'Вернуться к Отшельнику за разгадкой!', action: 'after_devil_vision', style: 'primary' }]
+  },
+  yaropolk_story: {
+    speaker: 'Княжич Ярополк',
+    role: 'Раненый Витязь на перекрёстке',
+    avatar: '🛡️',
+    text:
+      'Стой, странник… Не пугайся, я видел в бою и пострашнее твоего рога. Когда Дьявол открыл Разлом на севере, наши три заставы пали за одну ночь.\n\n' +
+      'Говорят, в каждом замке его слуги спрятали по три священных листа — из них бьёт такой свет, что нечисть сама боится их трогать. Возьми мои зелья, переписчик — ты единственная надежда этих земель!',
+    choices: [
+      { label: 'Принять 2 зелья и 40 золота · «Я верну мир этим землям!»', action: 'yaropolk_gift', style: 'primary' }
+    ]
+  },
+  zlata_lore: {
+    speaker: 'Ведунья Злата',
+    role: 'Хранительница Озера Духа',
+    avatar: '🔮',
+    text:
+      'Я слышу звон двух душ в твоей груди, потомок небесного света… Знаешь ли ты о Четырёх Божественных Камнях?\n\n' +
+      '🔥 Огонь Сварога сжигает скверну. ⚡ Молния Перуна карает целые стаи. 💧 Вода Нави гасит твой внутренний жар. 🌪️ Воздух Стрибога разбрасывает врагов.\n\n' +
+      'Вставляй их в посох в окне [I] — и помни: собрав все 50 листов Библии, ты сможешь на миг слиться со своей Тёмной Сущностью [8] и сокрушить любого врага!',
+    choices: [
+      { label: 'Благодарю за мудрость, Ведунья! (+50 XP)', action: 'zlata_blessing', style: 'light-choice' }
+    ]
   },
   hermit_finale: {
     speaker: 'Отшельник',

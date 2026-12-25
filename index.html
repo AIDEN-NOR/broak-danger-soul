@@ -20,7 +20,7 @@
   <!-- Title Screen -->
   <div id="title-screen" class="overlay-screen">
     <div class="title-card">
-      <div class="title-crest">✦ v0.7 · 3 ЗАМКА · 50 ЛИСТОВ БИБЛИИ · 4 БОЖЕСТВЕННЫХ КАМНЯ ✦</div>
+      <div class="title-crest">✦ v0.8 · ЖИВОЙ МИР · КАРТА ТЕЛЕПОРТОВ · 3D МАГИЯ · АВТОСОХРАНЕНИЕ ✦</div>
       <h1 class="game-title">BROAK DANGER SOUL</h1>
       <p class="game-subtitle">Пепел и Свет · Эпическая 3D RPG Старинной Руси</p>
       <div class="title-lore">
@@ -28,15 +28,19 @@
         Собери <strong>50 листов</strong>, чтобы открыть форму <strong>Тёмной Сущности [8]</strong>, и вставляй в посох
         <strong>Божественные Камни</strong> (⚡ Молния · 🔥 Огонь · 💧 Вода · 🌪️ Воздух)!
       </div>
-      <button id="btn-start" class="fantasy-btn primary" disabled>Загрузка 3D-мира…</button>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+        <button id="btn-start" class="fantasy-btn primary" disabled>Загрузка 3D-мира…</button>
+        <button id="btn-reset-save" class="fantasy-btn hidden">Сбросить сохранение</button>
+      </div>
       <div class="title-controls">
         <span><b>WASD</b> — Ходьба</span>
         <span><b>ПКМ</b> — Камера</span>
         <span><b>1–7</b> — Скиллы</span>
         <span><b>R</b> — Камень Стихии</span>
-        <span><b>8</b> — Тёмная Сущность (50 листов)</span>
+        <span><b>8</b> — Тёмная Сущность</span>
+        <span><b>M</b> — Карта и Телепорт</span>
         <span><b>I</b> — Посох и Камни</span>
-        <span><b>E</b> — Диалог / Лут</span>
+        <span><b>E</b> — Диалог</span>
       </div>
     </div>
   </div>
@@ -86,7 +90,8 @@
         </span>
         <span class="stat-chip">🪙 <b id="gold-count">30</b></span>
         <span class="stat-chip">🧪 <b id="potion-count">3</b></span>
-        <button id="btn-open-inv" class="modern-btn">🎒 Посох и Камни [I]</button>
+        <button id="btn-open-map" class="modern-btn">🗺️ Карта [M]</button>
+        <button id="btn-open-inv" class="modern-btn">🎒 Посох [I]</button>
       </div>
     </div>
 
@@ -188,6 +193,31 @@
         <div class="skill-slot" id="dash-slot" title="Рывок / Уклонение [Shift]">
           <span class="skill-key">Shift</span><span class="skill-icon">💨</span><span class="skill-name">Рывок</span>
           <div class="skill-cd"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- World Map & Fast-Travel Modal [M] -->
+  <div id="map-modal" class="modal-backdrop hidden">
+    <div class="glass-modal wide-box">
+      <div class="modal-top-row">
+        <div>
+          <div class="title-crest" style="margin-bottom:2px">✦ КАРТА СТАРИННОЙ РУСИ · БЫСТРОЕ ПЕРЕМЕЩЕНИЕ ✦</div>
+          <h2 class="modal-title">Карта Мира и 3 Замка</h2>
+        </div>
+        <button id="btn-close-map" class="fantasy-btn small-btn">✕ Закрыть [M]</button>
+      </div>
+      <div class="inv-grid">
+        <div class="inv-col" style="display:flex;flex-direction:column;align-items:center">
+          <canvas id="worldmap-canvas" width="320" height="320" class="worldmap-canvas"></canvas>
+          <div style="font-size:11px;color:#b8aa94;margin-top:8px">
+            🟡 Листы-нычки · 🟠 Замковые листы · 🟣 Элита · 🔴 Босс
+          </div>
+        </div>
+        <div class="inv-col">
+          <div class="section-label">Быстрое перемещение (телепорт)</div>
+          <div id="fast-travel-list" class="item-list"></div>
         </div>
       </div>
     </div>

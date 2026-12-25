@@ -88,7 +88,9 @@ class BroakDangerSoulGame {
       wolfLeaderKilled: false,
       spiritResolved: false,
       eliteKnightKilled: false,
-      bossDefeated: false
+      bossDefeated: false,
+      yaropolkGifted: false,
+      zlataBlessed: false
     };
 
     this.enemies = [];
@@ -96,6 +98,9 @@ class BroakDangerSoulGame {
     this.vfxList = [];
     this.telegraphs = [];
     this.emberTimer = 0;
+    this.campfireHealTimer = 0;
+    this.autosaveTimer = 0;
+    this.collectedPageIds = new Set();
 
     this.initRendererAndComposer();
     this.initUI();
@@ -178,13 +183,85 @@ class BroakDangerSoulGame {
     });
     this.world = buildWorld(this.scene, this.textures, this.models);
     this.initEntities();
+    this.loadSave();
     this.getHeroStats();
     this.player.hp = this.player.maxHp;
     this.ready = true;
 
     startBtn.disabled = false;
-    startBtn.textContent = 'Начать приключение';
+    startBtn.textContent = localStorage.getItem('bds_save_v8') ? 'Продолжить приключение' : 'Начать приключение';
+    if (localStorage.getItem('bds_save_v8')) {
+      document.getElementById('btn-reset-save').classList.remove('hidden');
+    }
     this.animate();
+  }
+
+  saveGame() {
+    try {
+      const data = {
+        level: this.player.level,
+        xp: this.player.xp,
+        xpToNext: this.player.xpToNext,
+        gold: this.player.gold,
+        potions: this.player.potions,
+        moralPath: this.player.moralPath,
+        pagesCount: this.player.pagesCount,
+        collectedPageIds: Array.from(this.collectedPageIds),
+        unlockedStones: this.player.unlockedStones,
+        activeStone: this.player.activeStone,
+        equipped: this.player.equipped,
+        inventory: this.player.inventory,
+        storyIndex: this.storyIndex,
+        progress: this.progress
+      };
+      localStorage.setItem('bds_save_v8', JSON.stringify(data));
+    } catch (_) {}
+  }
+
+  loadSave() {
+    try {
+      const raw = localStorage.getItem('bds_save_v8');
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      this.player.level = d.level || 1;
+      this.player.xp = d.xp || 0;
+      this.player.xpToNext = d.xpToNext || 95;
+      this.player.gold = d.gold ?? 30;
+      this.player.potions = d.potions ?? 3;
+      this.player.moralPath = d.moralPath || null;
+      this.player.unlockedStones = d.unlockedStones || [];
+      this.player.inventory = d.inventory || ['temple_staff', 'birch_amulet', 'novice_robe'];
+      this.player.equipped = d.equipped || { weapon: 'temple_staff', stigma: 'birch_amulet', relic: 'novice_robe' };
+      this.storyIndex = d.storyIndex || 0;
+      this.progress = { ...this.progress, ...(d.progress || {}) };
+
+      if (Array.isArray(d.collectedPageIds)) {
+        this.collectedPageIds = new Set(d.collectedPageIds);
+        (this.world.biblePages || []).forEach((p) => {
+          if (this.collectedPageIds.has(p.id)) {
+            p.collected = true;
+            p.group.visible = false;
+          }
+        });
+        this.player.pagesCount = this.collectedPageIds.size;
+      }
+
+      if (d.activeStone && this.player.unlockedStones.includes(d.activeStone)) {
+        this.socketDivineStone(d.activeStone, true);
+      } else {
+        const wep = ITEMS[this.player.equipped.weapon];
+        if (wep && wep.visual) this.hero.setWeaponVisual(wep.visual);
+      }
+      if (this.player.moralPath) {
+        this.ui.moralBadge.classList.remove('hidden', 'light', 'dark');
+        this.ui.moralBadge.classList.add(this.player.moralPath);
+        this.ui.moralBadge.textContent = this.player.moralPath === 'light' ? 'Свет' : 'Пепел';
+        this.hero.auraRing.material.color.setHex(this.player.moralPath === 'light' ? 0x7ce8ff : 0xff5a22);
+        this.hero.auraRing.material.opacity = 0.65;
+        if (this.progress.spiritResolved) this.spirit.chains.visible = false;
+        if (this.player.moralPath === 'dark') this.spirit.root.visible = false;
+      }
+    } catch (_) {}
   }
 
   initEntities() {
@@ -226,6 +303,20 @@ class BroakDangerSoulGame {
     this.spirit = createSpiritModel();
     this.spirit.root.position.set(sx, getTerrainHeight(sx, sz), sz);
     this.scene.add(this.spirit.root);
+
+    // NPC 5: Prince Yaropolk (Wounded Knight at Crossroads)
+    const yx = -24, yz = 24;
+    this.yaropolk = createBlacksmithModel(this.models);
+    this.yaropolk.root.position.set(yx, getTerrainHeight(yx, yz), yz);
+    this.yaropolk.root.rotation.y = 0.9;
+    this.scene.add(this.yaropolk.root);
+
+    // NPC 6: Seer Zlata (Wise Woman by the Spirit Pond)
+    const zx = 35, zz = -14;
+    this.zlata = createHermitModel(this.models);
+    this.zlata.root.position.set(zx, getTerrainHeight(zx, zz), zz);
+    this.zlata.root.rotation.y = -0.6;
+    this.scene.add(this.zlata.root);
 
     this.spawnEnemies();
   }
@@ -297,6 +388,9 @@ class BroakDangerSoulGame {
       dialogueRole: document.getElementById('dialogue-role'),
       dialogueText: document.getElementById('dialogue-text'),
       dialogueChoices: document.getElementById('dialogue-choices'),
+      mapModal: document.getElementById('map-modal'),
+      worldmapCtx: document.getElementById('worldmap-canvas').getContext('2d'),
+      fastTravelList: document.getElementById('fast-travel-list'),
       inventoryModal: document.getElementById('inventory-modal'),
       stonesRow: document.getElementById('stones-row'),
       equippedSlots: document.getElementById('equipped-slots'),
@@ -331,6 +425,12 @@ class BroakDangerSoulGame {
       this.showBanner('Следуйте по компасу сверху: поговорите с Отшельником [E]!');
     });
 
+    document.getElementById('btn-reset-save').addEventListener('click', () => {
+      localStorage.removeItem('bds_save_v8');
+      window.location.reload();
+    });
+    document.getElementById('btn-open-map').addEventListener('click', () => this.toggleWorldMap());
+    document.getElementById('btn-close-map').addEventListener('click', () => this.toggleWorldMap(false));
     document.getElementById('btn-open-inv').addEventListener('click', () => this.toggleInventory());
     document.getElementById('btn-close-inv').addEventListener('click', () => this.toggleInventory(false));
     document.getElementById('btn-close-shop').addEventListener('click', () => { this.ui.shopModal.classList.add('hidden'); this.modalOpen = false; });
@@ -356,8 +456,10 @@ class BroakDangerSoulGame {
       this.keys[code] = true;
       if (!this.started || this.player.dead) return;
       if (code === 'KeyI') return this.toggleInventory();
+      if (code === 'KeyM') return this.toggleWorldMap();
       if (code === 'Escape' && this.modalOpen) {
         this.ui.inventoryModal.classList.add('hidden');
+        this.ui.mapModal.classList.add('hidden');
         this.ui.shopModal.classList.add('hidden');
         this.modalOpen = false;
         return;
@@ -377,7 +479,7 @@ class BroakDangerSoulGame {
       else if (code === 'Digit5') this.useSkill(4);
       else if (code === 'Digit6') this.useSkill(5);
       else if (code === 'Digit7') this.useSkill(6);
-      else if (code === 'KeyM') {
+      else if (code === 'KeyN') {
         const muted = sound.toggleMute();
         this.showBanner(muted ? '🔇 Звук выключен' : '🔊 Звук включён');
       }
@@ -416,7 +518,7 @@ class BroakDangerSoulGame {
     this.socketDivineStone(stoneId);
   }
 
-  socketDivineStone(stoneId) {
+  socketDivineStone(stoneId, silent = false) {
     const stone = DIVINE_STONES[stoneId];
     if (!stone || !this.player.unlockedStones.includes(stoneId)) return;
     this.player.activeStone = stoneId;
@@ -429,8 +531,11 @@ class BroakDangerSoulGame {
     this.ui.stoneSlotName.textContent = stone.element;
     this.ui.stoneSlotLock.classList.add('hidden');
     this.ui.stoneSlot.style.borderColor = stone.cssColor;
-    sound.playQuestComplete();
-    this.showBanner(`💎 В посох вставлен ${stone.name}! Нажмите [R] → ${stone.skillName}`);
+    if (!silent) {
+      sound.playQuestComplete();
+      this.showBanner(`💎 В посох вставлен ${stone.name}! Нажмите [R] → ${stone.skillName}`);
+      this.saveGame();
+    }
   }
 
   useDivineStoneSkill() {
@@ -498,14 +603,22 @@ class BroakDangerSoulGame {
     this.shakeTimer = 0.25;
     if (stone.id === 'fire') {
       sound.playRiftBurst();
-      this.spawnSkyPillar(target.pos, stone.colorHex);
+      this.spawnMeteor(target.pos, stone.colorHex);
       this.spawnShockwave(target.pos, stone.aoeRadius, stone.colorHex);
       this.spawnBurst(target.pos.clone().add(new THREE.Vector3(0, 1.6, 0)), stone.colorHex, 38);
     } else {
-      // Lightning Chain!
+      // Jagged 3D Lightning Chain Bolts between hit enemies!
       sound.playArchangelWing();
       this.spawnSkyPillar(target.pos, stone.colorHex);
       this.spawnShockwave(target.pos, stone.aoeRadius, stone.colorHex);
+      let prevPos = this.player.pos.clone().add(new THREE.Vector3(0, 1.8, 0));
+      this.enemies.forEach((e) => {
+        if (e.alive && e.pos.distanceTo(target.pos) <= stone.aoeRadius + (e.isBoss ? 2.2 : 0)) {
+          const ep = e.pos.clone().add(new THREE.Vector3(0, 1.6, 0));
+          this.spawnLightningBolt(prevPos, ep, stone.colorHex);
+          prevPos = ep;
+        }
+      });
     }
 
     this.enemies.forEach((e) => {
@@ -535,6 +648,80 @@ class BroakDangerSoulGame {
     this.spawnShockwave(this.player.pos, 8.0, 0xff1e4d);
     this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 2.0, 0)), 0xff1e4d, 55);
     this.showBanner('😈 ПРОБУЖДЕНИЕ ТЁМНОЙ СУЩНОСТИ! (+80% урона, +25% вампиризма, ускорение на 12с!)');
+  }
+
+  // ===== WORLD MAP & FAST TRAVEL [M] =====
+  toggleWorldMap(forceState) {
+    const isHidden = this.ui.mapModal.classList.contains('hidden');
+    const shouldOpen = forceState !== undefined ? forceState : isHidden;
+    if (shouldOpen) {
+      this.ui.inventoryModal.classList.add('hidden');
+      this.ui.shopModal.classList.add('hidden');
+      this.renderWorldMapUI();
+      this.ui.mapModal.classList.remove('hidden');
+      this.modalOpen = true;
+    } else {
+      this.ui.mapModal.classList.add('hidden');
+      this.modalOpen = false;
+    }
+  }
+
+  renderWorldMapUI() {
+    const ctx = this.ui.worldmapCtx;
+    const s = 320, half = s / 2;
+    ctx.clearRect(0, 0, s, s);
+    ctx.fillStyle = '#121c17';
+    ctx.fillRect(0, 0, s, s);
+
+    // Grid lines
+    ctx.strokeStyle = 'rgba(245, 200, 105, 0.1)';
+    for (let g = 40; g < s; g += 40) {
+      ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, s); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(s, g); ctx.stroke();
+    }
+
+    const toW = (wx, wz) => ({ x: half + wx * 1.15, y: half + (wz + 25) * 1.15 });
+
+    // Remaining 50 Bible Pages
+    (this.world.biblePages || []).forEach((p) => {
+      if (p.collected) return;
+      const pt = toW(p.pos.x, p.pos.z);
+      ctx.fillStyle = p.castle ? '#ff7b29' : '#ffe066';
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, p.castle ? 3.5 : 2.3, 0, Math.PI * 2); ctx.fill();
+    });
+
+    // Landmarks
+    Object.values(WORLD_LOCATIONS).forEach((loc) => {
+      const pt = toW(loc.x, loc.z);
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#efe5d4';
+      ctx.font = 'bold 9px sans-serif';
+      ctx.fillText(loc.name.split(' ')[0], pt.x - 14, pt.y - 7);
+    });
+
+    // Player marker
+    const pp = toW(this.player.pos.x, this.player.pos.z);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(pp.x, pp.y, 5.5, 0, Math.PI * 2); ctx.fill();
+
+    // Fast-Travel Buttons
+    this.ui.fastTravelList.innerHTML = '';
+    Object.values(WORLD_LOCATIONS).forEach((loc) => {
+      const div = document.createElement('div');
+      div.className = 'item-card rarity-rare';
+      div.innerHTML = `<div class="item-icon">🧭</div><div class="item-info"><div class="item-name">${loc.name}</div><div class="item-meta">Нажмите для быстрого перемещения</div></div>`;
+      div.addEventListener('click', () => {
+        const ty = getTerrainHeight(loc.x, loc.z + 5);
+        this.player.pos.set(loc.x, ty, loc.z + 5);
+        this.hero.root.position.copy(this.player.pos);
+        this.toggleWorldMap(false);
+        sound.playHeal();
+        this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0x7ce8ff, 26);
+        this.showBanner(`✨ Перемещение: ${loc.name}`);
+      });
+      this.ui.fastTravelList.appendChild(div);
+    });
   }
 
   // ===== INVENTORY & STONES UI =====
@@ -692,6 +879,8 @@ class BroakDangerSoulGame {
     if (this.player.pos.distanceTo(this.hermit.root.position) < 6.5) return this.openHermitDialogue();
     if (this.player.pos.distanceTo(this.seraphim.root.position) < 6.5) return this.openDialogue('seraphim_story');
     if (this.player.pos.distanceTo(this.blacksmith.root.position) < 7.0) return this.openBlacksmithInteraction();
+    if (this.player.pos.distanceTo(this.yaropolk.root.position) < 6.5) return this.openDialogue('yaropolk_story');
+    if (this.player.pos.distanceTo(this.zlata.root.position) < 6.5) return this.openDialogue('zlata_lore');
     if (!this.progress.spiritResolved && this.player.pos.distanceTo(this.spirit.root.position) < 7.5) return this.openDialogue('spirit_choice');
 
     for (const ch of this.world.chests || []) {
@@ -765,8 +954,26 @@ class BroakDangerSoulGame {
     } else if (action === 'after_devil_vision') {
       if (this.storyIndex < 8) this.storyIndex = 8;
       this.showBanner('Вернитесь к Отшельнику за разгадкой крови Архангела!');
+    } else if (action === 'yaropolk_gift') {
+      if (!this.progress.yaropolkGifted) {
+        this.progress.yaropolkGifted = true;
+        this.player.potions += 2;
+        this.player.gold += 40;
+        sound.playQuestComplete();
+        this.showBanner('🛡️ Княжич Ярополк передал вам +2 зелья и +40 золота!');
+        this.saveGame();
+      }
+    } else if (action === 'zlata_blessing') {
+      if (!this.progress.zlataBlessed) {
+        this.progress.zlataBlessed = true;
+        this.gainXp(50);
+        sound.playHeal();
+        this.showBanner('🔮 Благословение Ведуньи Златы (+50 XP)!');
+        this.saveGame();
+      }
     } else if (action === 'trigger_finale') {
       this.storyIndex = 9;
+      this.saveGame();
       this.showChapterFinale();
     }
   }
@@ -868,7 +1075,11 @@ class BroakDangerSoulGame {
     else if (skill.id === 'rift_burst') {
       sound.playRiftBurst(); this.shakeTimer = 0.22; this.spawnShockwave(target.pos, skill.aoeRadius, 0xff451a);
       this.enemies.forEach((e) => { if (e.alive && e.pos.distanceTo(target.pos) <= skill.aoeRadius + (e.isBoss ? 2.2 : 0)) dealt += this.damageEnemy(e, rawDamage, isCrit, 'fire'); });
-    } else if (skill.id === 'light_spear') { sound.playHeal(); dealt += this.damageEnemy(target, rawDamage, isCrit, 'normal'); this.spawnBurst(target.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0x7ce8ff, 22); }
+    } else if (skill.id === 'light_spear') {
+      sound.playHeal();
+      this.spawnProjectile(this.player.pos.clone().add(new THREE.Vector3(0, 1.7, 0)), target.pos.clone().add(new THREE.Vector3(0, 1.4, 0)), 0x7ce8ff);
+      dealt += this.damageEnemy(target, rawDamage, isCrit, 'normal');
+      this.spawnBurst(target.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0x7ce8ff, 22);
     else if (skill.id === 'archangel_judgment') {
       sound.playArchangelWing(); this.shakeTimer = 0.25; this.spawnSkyPillar(target.pos, 0xfff099); this.spawnShockwave(target.pos, skill.aoeRadius, 0xfff099);
       this.enemies.forEach((e) => { if (e.alive && e.pos.distanceTo(target.pos) <= skill.aoeRadius + (e.isBoss ? 2 : 0)) { dealt += this.damageEnemy(e, rawDamage, true, 'crit'); if (!e.isBoss) e.stunTimer = skill.stunDuration; } });
@@ -973,6 +1184,44 @@ class BroakDangerSoulGame {
       if (unlocked.length > 0) this.showBanner(`✦ УРОВЕНЬ ${this.player.level}! ОТКРЫТО УМЕНИЕ: ${unlocked.map((s) => `[${s.key}] ${s.name}`).join(', ')}!`);
       else this.showBanner(`✦ НОВЫЙ УРОВЕНЬ ${this.player.level}!`);
     }
+  }
+
+  spawnProjectile(fromPos, toPos, colorHex) {
+    const spear = new THREE.Mesh(
+      new THREE.ConeGeometry(0.14, 1.4, 6),
+      new THREE.MeshBasicMaterial({ color: colorHex })
+    );
+    spear.position.copy(fromPos);
+    spear.lookAt(toPos);
+    spear.rotateX(Math.PI / 2);
+    this.scene.add(spear);
+    this.vfxList.push({ mesh: spear, from: fromPos.clone(), to: toPos.clone(), life: 0.22, maxLife: 0.22, type: 'projectile' });
+  }
+
+  spawnMeteor(targetPos, colorHex) {
+    const start = targetPos.clone().add(new THREE.Vector3(4, 18, -4));
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.1, 1), new THREE.MeshBasicMaterial({ color: colorHex }));
+    rock.position.copy(start);
+    this.scene.add(rock);
+    this.vfxList.push({ mesh: rock, from: start, to: targetPos.clone().add(new THREE.Vector3(0, 0.5, 0)), life: 0.34, maxLife: 0.34, type: 'projectile' });
+  }
+
+  spawnLightningBolt(fromPos, toPos, colorHex) {
+    const pts = [];
+    for (let i = 0; i <= 6; i++) {
+      const t = i / 6;
+      const p = new THREE.Vector3().lerpVectors(fromPos, toPos, t);
+      if (i > 0 && i < 6) {
+        p.x += (Math.random() - 0.5) * 1.1;
+        p.y += (Math.random() - 0.5) * 0.9;
+        p.z += (Math.random() - 0.5) * 1.1;
+      }
+      pts.push(p);
+    }
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: colorHex }));
+    this.scene.add(line);
+    this.vfxList.push({ mesh: line, life: 0.28, maxLife: 0.28, type: 'bolt' });
   }
 
   spawnSkyPillar(pos, colorHex) {
@@ -1087,7 +1336,8 @@ class BroakDangerSoulGame {
       if (!p.collected && this.player.pos.distanceTo(p.pos) < 3.2) {
         p.collected = true;
         p.group.visible = false;
-        this.player.pagesCount += 1;
+        this.collectedPageIds.add(p.id);
+        this.player.pagesCount = this.collectedPageIds.size;
         this.getHeroStats();
         this.gainXp(18);
         sound.playQuestComplete();
@@ -1096,7 +1346,26 @@ class BroakDangerSoulGame {
         if (this.player.pagesCount === 50) {
           this.showBanner('😈 ВСЕ 50 ЛИСТОВ СОБРАНЫ! ОТКРЫТА ФОРМА ТЁМНОЙ СУЩНОСТИ [8]!');
         }
+        this.saveGame();
       }
+    }
+
+    // Healing near Campfires!
+    this.campfireHealTimer -= dt;
+    if (this.campfireHealTimer <= 0 && this.player.hp < this.player.maxHp) {
+      const nearFire = (this.world.campfires || []).some((cf) => this.player.pos.distanceTo(cf) < 6.0);
+      if (nearFire) {
+        this.campfireHealTimer = 1.1;
+        this.player.hp = Math.min(this.player.maxHp, this.player.hp + 12);
+        this.spawnFloatingText(this.player.pos.clone().add(new THREE.Vector3(0, 2.1, 0)), '+12 🔥', 'heal');
+      }
+    }
+
+    // Periodic Autosave every 15s
+    this.autosaveTimer += dt;
+    if (this.autosaveTimer >= 15) {
+      this.autosaveTimer = 0;
+      this.saveGame();
     }
 
     // Dark Entity Form Visual Scale & Crimson Glow!
@@ -1218,6 +1487,7 @@ class BroakDangerSoulGame {
       else if (v.type === 'ember') { v.mesh.position.addScaledVector(v.vel, dt); v.mesh.scale.setScalar(r); }
       else if (v.type === 'ring') { v.mesh.scale.setScalar(1 + (1 - r) * v.targetScale); v.mesh.material.opacity = r * 0.9; }
       else if (v.type === 'pillar') { v.mesh.scale.set(r, 1, r); v.mesh.material.opacity = r * 0.85; }
+      else if (v.type === 'projectile') { v.mesh.position.lerpVectors(v.from, v.to, 1 - r); }
     }
   }
 
@@ -1326,6 +1596,8 @@ class BroakDangerSoulGame {
     if (this.player.pos.distanceTo(this.hermit.root.position) < 6.5) label = 'Поговорить с Отшельником';
     else if (this.player.pos.distanceTo(this.seraphim.root.position) < 6.5) label = 'Поговорить с Братом Серафимом (Камень Огня)';
     else if (this.player.pos.distanceTo(this.blacksmith.root.position) < 7.0) label = 'Кузнец Добрыня (Замок и Лавка)';
+    else if (this.player.pos.distanceTo(this.yaropolk.root.position) < 6.5) label = 'Поговорить с Княжичем Ярополком';
+    else if (this.player.pos.distanceTo(this.zlata.root.position) < 6.5) label = 'Поговорить с Ведуньей Златой';
     else if (!this.progress.spiritResolved && this.player.pos.distanceTo(this.spirit.root.position) < 7.5) label = 'Пленённый Лесной Дух (Камень Воды)';
     else {
       const ch = (this.world.chests || []).find((c) => !c.opened && this.player.pos.distanceTo(c.pos) < 5.5);
@@ -1334,12 +1606,21 @@ class BroakDangerSoulGame {
     this.ui.interactPrompt.classList.toggle('hidden', !label);
     if (label) this.ui.interactLabel.textContent = label;
 
-    let closestZone = 'Чёрный Бор', bestD = 28;
+    let closestLoc = WORLD_LOCATIONS.forestClearing, bestD = 999;
     Object.values(WORLD_LOCATIONS).forEach((loc) => {
       const d = Math.hypot(this.player.pos.x - loc.x, this.player.pos.z - loc.z);
-      if (d < bestD) { bestD = d; closestZone = loc.name; }
+      if (d < bestD) { bestD = d; closestLoc = loc; }
     });
-    this.ui.zoneName.textContent = closestZone;
+    this.ui.zoneName.textContent = bestD < 32 ? closestLoc.name : 'Чёрный Бор';
+
+    // Smooth Dynamic Zone Weather / Sky / Fog Mood Transition!
+    if (closestLoc.mood && this.world.skyUniforms) {
+      const m = closestLoc.mood;
+      this.scene.fog.color.lerp(new THREE.Color(m.fog), 0.025);
+      this.scene.fog.density += (m.fogDensity - this.scene.fog.density) * 0.025;
+      this.world.skyUniforms.topColor.value.lerp(new THREE.Color(m.skyTop), 0.025);
+      this.world.skyUniforms.horizonColor.value.lerp(new THREE.Color(m.skyHorizon), 0.025);
+    }
 
     this.drawMinimap();
   }
@@ -1383,9 +1664,13 @@ class BroakDangerSoulGame {
     if (this.hermit.mixer) this.hermit.mixer.update(dt);
     if (this.seraphim.mixer) this.seraphim.mixer.update(dt);
     if (this.blacksmith.mixer) this.blacksmith.mixer.update(dt);
+    if (this.yaropolk.mixer) this.yaropolk.mixer.update(dt);
+    if (this.zlata.mixer) this.zlata.mixer.update(dt);
     this.blacksmith.forgeMarker.rotation.y = this.elapsed * 2.2;
+    this.yaropolk.forgeMarker.rotation.y = this.elapsed * 2.0;
     this.hermit.questMarker.rotation.y = this.elapsed * 1.6;
     this.seraphim.questMarker.rotation.y = this.elapsed * 1.6;
+    this.zlata.questMarker.rotation.y = this.elapsed * 1.6;
     if (this.spirit.root.visible) {
       this.spirit.core.position.y = 2.2 + Math.sin(this.elapsed * 2.5) * 0.22;
       this.spirit.chains.rotation.z = -this.elapsed * 1.1;

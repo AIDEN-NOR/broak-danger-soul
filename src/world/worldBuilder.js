@@ -458,5 +458,44 @@ export function buildWorld(scene, textures, models) {
   scene.add(spores);
   animatedProps.push((t) => { spores.position.y = Math.sin(t * 0.7) * 0.65; });
 
-  return { animatedProps, riftLight, chests, biblePages };
+  // 10. LIVING FAUNA: CIRCLING FLOCKS OF DARK FOREST RAVENS OVERHEAD
+  const birdMat = new THREE.MeshBasicMaterial({ color: 0x16121f, side: THREE.DoubleSide });
+  const birds = [];
+  for (let i = 0; i < 14; i++) {
+    const bird = new THREE.Group();
+    const wingL = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.35), birdMat);
+    wingL.position.x = -0.45;
+    const wingR = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.35), birdMat);
+    wingR.position.x = 0.45;
+    bird.add(wingL, wingR);
+    scene.add(bird);
+    birds.push({
+      group: bird, wingL, wingR,
+      cx: (i % 3 === 0 ? 0 : i % 3 === 1 ? -48 : 42),
+      cz: (i % 3 === 0 ? -45 : i % 3 === 1 ? -18 : 6),
+      rad: 22 + (i % 4) * 9,
+      height: 22 + (i % 5) * 4,
+      speed: 0.25 + (i % 3) * 0.08,
+      phase: i * 1.1
+    });
+  }
+  animatedProps.push((t) => {
+    birds.forEach((b) => {
+      const a = t * b.speed + b.phase;
+      b.group.position.set(b.cx + Math.cos(a) * b.rad, b.height + Math.sin(t * 1.3 + b.phase) * 1.2, b.cz + Math.sin(a) * b.rad);
+      b.group.rotation.y = -a;
+      const flap = Math.sin(t * 9.5 + b.phase) * 0.55;
+      b.wingL.rotation.z = flap;
+      b.wingR.rotation.z = -flap;
+    });
+  });
+
+  // 11. HEALING CAMPFIRES (Rest near fire to restore HP!)
+  const campfires = [
+    new THREE.Vector3(fireX, getTerrainHeight(fireX, fireZ), fireZ),
+    new THREE.Vector3(WORLD_LOCATIONS.westCastle.x - 2, getTerrainHeight(WORLD_LOCATIONS.westCastle.x - 2, WORLD_LOCATIONS.westCastle.z - 2), WORLD_LOCATIONS.westCastle.z - 2),
+    new THREE.Vector3(WORLD_LOCATIONS.chapel.x, getTerrainHeight(WORLD_LOCATIONS.chapel.x, WORLD_LOCATIONS.chapel.z + 3), WORLD_LOCATIONS.chapel.z + 3)
+  ];
+
+  return { animatedProps, riftLight, chests, biblePages, campfires, skyUniforms: skyMat.uniforms };
 }
