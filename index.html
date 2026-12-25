@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Broak Danger Soul — Глава I: Семь Страниц Души</title>
+  <title>Broak Danger Soul — Большой Мир · 50 Листов · Стихии</title>
   <link rel="stylesheet" href="./styles.css" />
   <script type="importmap">
     {
@@ -20,219 +20,199 @@
   <!-- Title Screen -->
   <div id="title-screen" class="overlay-screen">
     <div class="title-card">
-      <div class="title-crest">✦ ГЛАВА I · v0.6 СЕМЬ СТРАНИЦ БИБЛИИ И 6 КВЕСТОВ ✦</div>
+      <div class="title-crest">✦ v0.7 · 3 ЗАМКА · 50 ЛИСТОВ БИБЛИИ · 4 БОЖЕСТВЕННЫХ КАМНЯ ✦</div>
       <h1 class="game-title">BROAK DANGER SOUL</h1>
-      <p class="game-subtitle">Пепел и Свет · Эпическая RPG Старинной Руси</p>
+      <p class="game-subtitle">Пепел и Свет · Эпическая 3D RPG Старинной Руси</p>
       <div class="title-lore">
-        Простодушный служитель храма писал <strong>Библию</strong>, но был обманут Дьяволом.
-        Священная книга разлетелась на <strong>7 страниц</strong>, а душа героя раскололась, оставив ему
-        <strong>один рог</strong> и <strong>обгоревшую руку</strong>. Прокачивайтесь, открывайте новые умения,
-        выполняйте квесты по всему миру и соберите все 7 страниц, чтобы восстановить свою душу!
+        Дьявол разорвал твою <strong>Библию на 50 листов</strong>: в трёх замках спрятано по 3 листа, а остальные разбросаны тайниками по огромному миру.
+        Собери <strong>50 листов</strong>, чтобы открыть форму <strong>Тёмной Сущности [8]</strong>, и вставляй в посох
+        <strong>Божественные Камни</strong> (⚡ Молния · 🔥 Огонь · 💧 Вода · 🌪️ Воздух)!
       </div>
       <button id="btn-start" class="fantasy-btn primary" disabled>Загрузка 3D-мира…</button>
       <div class="title-controls">
         <span><b>WASD</b> — Ходьба</span>
         <span><b>ПКМ</b> — Камера</span>
-        <span><b>Shift</b> — Рывок</span>
-        <span><b>1–7</b> — Умения (открываются с уровнем!)</span>
-        <span><b>J</b> — Журнал и Страницы</span>
-        <span><b>I</b> — Снаряжение</span>
-        <span><b>E</b> — Диалог / Сундук</span>
+        <span><b>1–7</b> — Скиллы</span>
+        <span><b>R</b> — Камень Стихии</span>
+        <span><b>8</b> — Тёмная Сущность (50 листов)</span>
+        <span><b>I</b> — Посох и Камни</span>
+        <span><b>E</b> — Диалог / Лут</span>
       </div>
     </div>
   </div>
 
-  <!-- In-Game HUD (Aion / WoW Style) -->
+  <!-- Modern Dark-Fantasy Glassmorphic HUD -->
   <div id="hud" class="hidden">
-    <!-- Top Left: Player Unit Frame + Currency, Bible Pages & Buttons -->
+    <!-- Top Center: Modern Compass & Active Story Quest Waypoint -->
+    <div id="compass-bar" class="compass-bar">
+      <div class="compass-header">
+        <span id="story-step-title" class="compass-title">Глава I · Пробуждение</span>
+        <span id="compass-dist" class="compass-dist">12 м · ⬆</span>
+      </div>
+      <div id="story-step-obj" class="compass-obj">Поговорите с Отшельником у костра (E)</div>
+    </div>
+
+    <!-- Top Left: Sleek Player Unit Frame + Pages & Currencies -->
     <div id="top-left-stack">
-      <div id="player-frame" class="unit-frame">
-        <div class="portrait-ring">
-          <div class="portrait-icon">🔥</div>
-          <div id="player-level" class="level-badge">1</div>
+      <div id="player-frame" class="glass-panel player-panel">
+        <div class="avatar-wrap">
+          <div class="avatar-glyph" id="avatar-glyph">🔥</div>
+          <div id="player-level" class="lvl-pill">1</div>
         </div>
-        <div class="unit-bars">
-          <div class="unit-header">
-            <span class="unit-name">Переписчик</span>
-            <span id="moral-badge" class="moral-badge hidden"></span>
+        <div class="vitals-col">
+          <div class="vitals-top">
+            <span class="hero-label">Переписчик</span>
+            <span id="moral-badge" class="tag-pill hidden"></span>
+            <span id="stone-badge" class="tag-pill stone-tag hidden"></span>
           </div>
-          <div class="bar-wrap hp-wrap">
-            <div id="player-hp-bar" class="bar-fill hp-fill" style="width: 100%"></div>
-            <span id="player-hp-text" class="bar-text">160 / 160</span>
+          <div class="modern-bar hp-bar">
+            <div id="player-hp-bar" class="modern-fill hp-fill" style="width:100%"></div>
+            <span id="player-hp-text" class="modern-bar-text">160 / 160</span>
           </div>
-          <div class="bar-wrap curse-wrap" title="Жар Проклятия (Обгоревшая рука)">
-            <div id="player-curse-bar" class="bar-fill curse-fill" style="width: 0%"></div>
-            <span id="player-curse-text" class="bar-text">Проклятие: 0%</span>
+          <div class="modern-bar curse-bar">
+            <div id="player-curse-bar" class="modern-fill curse-fill" style="width:0%"></div>
+            <span id="player-curse-text" class="modern-bar-text">Проклятие 0%</span>
           </div>
-          <div class="bar-wrap xp-wrap">
-            <div id="player-xp-bar" class="bar-fill xp-fill" style="width: 0%"></div>
+          <div class="modern-bar xp-bar">
+            <div id="player-xp-bar" class="modern-fill xp-fill" style="width:0%"></div>
           </div>
         </div>
       </div>
 
-      <div class="currency-bar">
-        <span class="currency-pill" title="Собранные страницы Библии">📜 <b id="pages-count">0 / 7</b></span>
-        <span class="currency-pill">🪙 <b id="gold-count">30</b></span>
-        <span class="currency-pill">🧪 <b id="potion-count">3</b></span>
-      </div>
-      <div class="currency-bar">
-        <button id="btn-open-journal" class="hud-mini-btn">📖 Журнал и Страницы [J]</button>
-        <button id="btn-open-inv" class="hud-mini-btn">🎒 Снаряжение [I]</button>
+      <!-- 50 Bible Pages Progress + Gold + Buttons -->
+      <div class="glass-panel compact-bar">
+        <span class="stat-chip pages-chip" title="Соберите 50 листов, чтобы открыть Тёмную Сущность [8]!">
+          📜 <b id="pages-count">0 / 50</b>
+        </span>
+        <span class="stat-chip">🪙 <b id="gold-count">30</b></span>
+        <span class="stat-chip">🧪 <b id="potion-count">3</b></span>
+        <button id="btn-open-inv" class="modern-btn">🎒 Посох и Камни [I]</button>
       </div>
     </div>
 
-    <!-- Top Center: Target & Boss Cast Frame -->
-    <div id="target-frame" class="target-frame hidden">
-      <div class="target-header">
-        <span id="target-name" class="target-name">Враг</span>
-        <span id="target-level" class="target-level">Ур. 1</span>
+    <!-- Target Frame (Below Compass when targeting an enemy) -->
+    <div id="target-frame" class="glass-panel target-panel hidden">
+      <div class="target-top">
+        <span id="target-name" class="target-title">Враг</span>
+        <span id="target-level" class="target-lvl">Ур. 1</span>
       </div>
-      <div class="bar-wrap target-hp-wrap">
-        <div id="target-hp-bar" class="bar-fill target-hp-fill" style="width: 100%"></div>
-        <span id="target-hp-text" class="bar-text">100 / 100</span>
+      <div class="modern-bar target-hp-bar">
+        <div id="target-hp-bar" class="modern-fill target-fill" style="width:100%"></div>
+        <span id="target-hp-text" class="modern-bar-text">100 / 100</span>
       </div>
-      <div id="boss-cast-wrap" class="bar-wrap cast-wrap hidden">
-        <div id="boss-cast-bar" class="bar-fill cast-fill" style="width: 0%"></div>
-        <span id="boss-cast-text" class="bar-text">Дыхание Пепла</span>
+      <div id="boss-cast-wrap" class="modern-bar cast-bar hidden">
+        <div id="boss-cast-bar" class="modern-fill cast-fill" style="width:0%"></div>
+        <span id="boss-cast-text" class="modern-bar-text">Дыхание Пепла</span>
       </div>
     </div>
 
-    <!-- Top Right: Minimap & Multi-Quest Tracker -->
+    <!-- Top Right: Circular Minimap + Zone Pill -->
     <div id="top-right-panel">
-      <div class="minimap-shell">
-        <canvas id="minimap-canvas" width="150" height="150"></canvas>
-        <div class="minimap-compass">С</div>
-        <div id="zone-name" class="zone-name">Избушка Отшельника</div>
-      </div>
-
-      <div id="quest-tracker" class="quest-tracker">
-        <div class="quest-tracker-title">✦ ЗАДАНИЯ [J] · СТРАНИЦЫ: <span id="tracker-pages">0/7</span></div>
-        <div id="quest-tracker-list" class="quest-tracker-list"></div>
+      <div class="minimap-modern">
+        <canvas id="minimap-canvas" width="160" height="160"></canvas>
+        <div class="minimap-n">С</div>
+        <div id="zone-name" class="zone-pill">Избушка Отшельника</div>
       </div>
     </div>
 
-    <!-- Center Toast / Banner -->
+    <!-- Center Notification Toast -->
     <div id="banner-toast" class="banner-toast hidden"></div>
 
-    <!-- Interact Prompt -->
+    <!-- Context Interact Prompt -->
     <div id="interact-prompt" class="interact-prompt hidden">
       Нажмите <b>[E]</b> — <span id="interact-label">Поговорить</span>
     </div>
 
-    <!-- Floating Damage Numbers Layer -->
+    <!-- Floating Damage Numbers -->
     <div id="floating-text-layer"></div>
 
-    <!-- Bottom Center: 7-Skill Progressive Action Bar -->
+    <!-- Bottom Center: Modern Action Bar (1-7 + [R] Divine Stone + [8] Dark Entity + [F] Potion + [Shift] Dash) -->
     <div id="action-bar-container">
       <div id="chain-hint" class="chain-hint hidden">✦ ЦЕПОЧКА ГОТОВА! ✦</div>
-      <div id="action-bar" class="action-bar">
+      <div id="action-bar" class="glass-panel modern-action-bar">
         <div class="skill-slot" data-skill="0" title="Удар оружием [1]">
-          <span class="skill-key">1</span>
-          <span class="skill-icon">⚔️</span>
-          <span class="skill-name">Удар</span>
-          <div class="skill-lock hidden"></div>
-          <div class="skill-cd"></div>
+          <span class="skill-key">1</span><span class="skill-icon">⚔️</span><span class="skill-name">Удар</span>
+          <div class="skill-lock hidden"></div><div class="skill-cd"></div>
         </div>
         <div class="skill-slot" data-skill="1" title="Пепельный Коготь [2] — Открывает Цепочку I [3]">
-          <span class="skill-key">2</span>
-          <span class="skill-icon">🔥</span>
-          <span class="skill-name">Коготь</span>
-          <div class="skill-lock hidden"></div>
-          <div class="skill-cd"></div>
+          <span class="skill-key">2</span><span class="skill-icon">🔥</span><span class="skill-name">Коготь</span>
+          <div class="skill-lock hidden"></div><div class="skill-cd"></div>
         </div>
-        <div class="skill-slot chain-slot" data-skill="2" title="Вспышка Разлома [3] — Открывается на Ур. 2! Цепочка после [2]">
-          <span class="skill-key">3</span>
-          <span class="skill-icon">💥</span>
-          <span class="skill-name">Разлом</span>
-          <div class="skill-lock hidden">Ур.2</div>
-          <div class="skill-cd"></div>
+        <div class="skill-slot chain-slot" data-skill="2" title="Вспышка Разлома [3] — Ур. 2 · Цепочка I">
+          <span class="skill-key">3</span><span class="skill-icon">💥</span><span class="skill-name">Разлом</span>
+          <div class="skill-lock hidden">Ур.2</div><div class="skill-cd"></div>
         </div>
-        <div class="skill-slot" data-skill="3" title="Копьё Света [4] — Открывается на Ур. 3! Открывает Цепочку II [5]">
-          <span class="skill-key">4</span>
-          <span class="skill-icon">🔱</span>
-          <span class="skill-name">Копьё</span>
-          <div class="skill-lock hidden">Ур.3</div>
-          <div class="skill-cd"></div>
+        <div class="skill-slot" data-skill="3" title="Копьё Света [4] — Ур. 3 · Открывает Цепочку II [5]">
+          <span class="skill-key">4</span><span class="skill-icon">🔱</span><span class="skill-name">Копьё</span>
+          <div class="skill-lock hidden">Ур.3</div><div class="skill-cd"></div>
         </div>
-        <div class="skill-slot chain-slot" data-skill="4" title="Суд Архангела [5] — Открывается на Ур. 4! Цепочка после [4] + Оглушение">
-          <span class="skill-key">5</span>
-          <span class="skill-icon">⚡</span>
-          <span class="skill-name">Суд</span>
-          <div class="skill-lock hidden">Ур.4</div>
-          <div class="skill-cd"></div>
+        <div class="skill-slot chain-slot" data-skill="4" title="Суд Архангела [5] — Ур. 4 · Цепочка II + Оглушение">
+          <span class="skill-key">5</span><span class="skill-icon">⚡</span><span class="skill-name">Суд</span>
+          <div class="skill-lock hidden">Ур.4</div><div class="skill-cd"></div>
         </div>
-        <div class="skill-slot" data-skill="5" title="Печать Исцеления [6] — Лечение и сброс Проклятия">
-          <span class="skill-key">6</span>
-          <span class="skill-icon">✨</span>
-          <span class="skill-name">Свет</span>
-          <div class="skill-lock hidden"></div>
-          <div class="skill-cd"></div>
+        <div class="skill-slot" data-skill="5" title="Печать Исцеления [6]">
+          <span class="skill-key">6</span><span class="skill-icon">✨</span><span class="skill-name">Свет</span>
+          <div class="skill-lock hidden"></div><div class="skill-cd"></div>
         </div>
-        <div class="skill-slot" data-skill="6" title="Крылья Архангела [7] — Открывается на Ур. 5! Ульта">
-          <span class="skill-key">7</span>
-          <span class="skill-icon">🪽</span>
-          <span class="skill-name">Крылья</span>
-          <div class="skill-lock hidden">Ур.5</div>
-          <div class="skill-cd"></div>
+        <div class="skill-slot" data-skill="6" title="Крылья Архангела [7] — Ур. 5">
+          <span class="skill-key">7</span><span class="skill-icon">🪽</span><span class="skill-name">Крылья</span>
+          <div class="skill-lock hidden">Ур.5</div><div class="skill-cd"></div>
         </div>
-        <div class="skill-divider"></div>
-        <div class="skill-slot potion-slot" id="potion-slot" title="Зелье лечения [F] (+75 HP)">
-          <span class="skill-key">F</span>
-          <span class="skill-icon">🧪</span>
-          <span class="skill-name" id="potion-slot-count">x3</span>
-          <div class="skill-cd"></div>
-        </div>
-        <div class="skill-slot dash-slot" id="dash-slot" title="Рывок / Уклонение [Shift]">
-          <span class="skill-key">Shift</span>
-          <span class="skill-icon">💨</span>
-          <span class="skill-name">Рывок</span>
-          <div class="skill-cd"></div>
-        </div>
-      </div>
-      <div class="mini-controls-hint">
-        WASD — движение · ПКМ — камера · Tab — цель · J — квесты/Библия · I — экипировка · F — зелье · E — действие
-      </div>
-    </div>
-  </div>
 
-  <!-- Quest Journal & Bible Pages Modal [J] -->
-  <div id="journal-modal" class="modal-backdrop hidden">
-    <div class="parchment-box wide-box">
-      <div class="modal-top-row">
-        <div>
-          <div class="title-crest" style="margin-bottom:2px">✦ ВОССТАНОВЛЕНИЕ ДУШИ · 7 СТРАНИЦ БИБЛИИ ✦</div>
-          <h2 class="modal-title">Журнал Квестов и Священной Книги</h2>
+        <div class="bar-sep"></div>
+
+        <!-- Divine Stone Skill Slot [R] -->
+        <div class="skill-slot stone-slot" id="stone-slot" title="Умение Божественного Камня в посохе [R]">
+          <span class="skill-key">R</span>
+          <span class="skill-icon" id="stone-slot-icon">💎</span>
+          <span class="skill-name" id="stone-slot-name">Камень</span>
+          <div class="skill-lock" id="stone-slot-lock">Нет</div>
+          <div class="skill-cd"></div>
         </div>
-        <button id="btn-close-journal" class="fantasy-btn small-btn">✕ Закрыть [J]</button>
-      </div>
-      <div class="inv-grid">
-        <div class="inv-col">
-          <div class="section-label">Задания Главы I (6 квестов)</div>
-          <div id="journal-quests-list" class="item-list"></div>
+
+        <!-- Dark Entity Ultimate Form [8] (Unlocks at 50 Bible Pages!) -->
+        <div class="skill-slot dark-entity-slot" id="dark-entity-slot" title="Тёмная Сущность [8] — Открывается при сборе 50 листов Библии!">
+          <span class="skill-key">8</span>
+          <span class="skill-icon">😈</span>
+          <span class="skill-name">Сущность</span>
+          <div class="skill-lock" id="dark-entity-lock">0/50</div>
+          <div class="skill-cd"></div>
         </div>
-        <div class="inv-col">
-          <div class="section-label">Страницы Библии (+10 HP и +3 урона за каждую)</div>
-          <div id="journal-pages-list" class="item-list"></div>
+
+        <div class="bar-sep"></div>
+
+        <div class="skill-slot" id="potion-slot" title="Зелье лечения [F] (+75 HP)">
+          <span class="skill-key">F</span><span class="skill-icon">🧪</span><span class="skill-name" id="potion-slot-count">x3</span>
+          <div class="skill-cd"></div>
+        </div>
+        <div class="skill-slot" id="dash-slot" title="Рывок / Уклонение [Shift]">
+          <span class="skill-key">Shift</span><span class="skill-icon">💨</span><span class="skill-name">Рывок</span>
+          <div class="skill-cd"></div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Inventory & Equipment Modal [I] -->
+  <!-- Equipment + Divine Staff Stones Modal [I] -->
   <div id="inventory-modal" class="modal-backdrop hidden">
-    <div class="parchment-box wide-box">
+    <div class="glass-modal wide-box">
       <div class="modal-top-row">
         <div>
-          <div class="title-crest" style="margin-bottom:2px">✦ ЭКИПИРОВКА И СТИГМЫ ✦</div>
-          <h2 class="modal-title">Снаряжение Переписчика</h2>
+          <div class="title-crest" style="margin-bottom:2px">✦ ПОСОХ · БОЖЕСТВЕННЫЕ КАМНИ · ЭКИПИРОВКА ✦</div>
+          <h2 class="modal-title">Снаряжение и Камни Стихий</h2>
         </div>
         <button id="btn-close-inv" class="fantasy-btn small-btn">✕ Закрыть [I]</button>
       </div>
-      <div class="inv-grid">
+
+      <!-- 4 Divine Stones Socket Row -->
+      <div class="section-label">Божественные Камни в Посох (нажмите на найденный камень, чтобы вставить → умение [R])</div>
+      <div id="stones-row" class="stones-row"></div>
+
+      <div class="inv-grid" style="margin-top:14px">
         <div class="inv-col">
           <div class="section-label">Надето на герое</div>
           <div id="equipped-slots" class="slot-list"></div>
-          <div class="section-label" style="margin-top:14px">Характеристики</div>
+          <div class="section-label" style="margin-top:12px">Характеристики</div>
           <div id="hero-stats-box" class="stats-box"></div>
         </div>
         <div class="inv-col">
@@ -245,19 +225,16 @@
 
   <!-- Blacksmith Forge & Shop Modal -->
   <div id="shop-modal" class="modal-backdrop hidden">
-    <div class="parchment-box wide-box">
+    <div class="glass-modal wide-box">
       <div class="modal-top-row">
         <div class="dialogue-speaker-row" style="margin:0;padding:0;border:none">
           <span class="dialogue-avatar">⚒️</span>
           <div>
             <div class="dialogue-speaker">Кузнец Добрыня</div>
-            <div class="dialogue-role">Оружейник Забытого Острога · Ваше золото: <b id="shop-gold">0</b> 🪙</div>
+            <div class="dialogue-role">Замок Западного Острога · Ваше золото: <b id="shop-gold">0</b> 🪙</div>
           </div>
         </div>
         <button id="btn-close-shop" class="fantasy-btn small-btn">✕ Уйти</button>
-      </div>
-      <div class="dialogue-text" style="margin:12px 0">
-        «Здравствуй, меченый! Открой 2 древних сундука в бору — отдам тебе Страницу IV, что нашёл в кузне. А за золото выкую лучший клинок!»
       </div>
       <div id="shop-list" class="item-list shop-grid"></div>
     </div>
@@ -265,7 +242,7 @@
 
   <!-- Dialogue / Moral Choice Modal -->
   <div id="dialogue-modal" class="modal-backdrop hidden">
-    <div class="parchment-box">
+    <div class="glass-modal">
       <div class="dialogue-speaker-row">
         <span id="dialogue-avatar" class="dialogue-avatar">🧙‍♂️</span>
         <div>
@@ -278,28 +255,26 @@
     </div>
   </div>
 
-  <!-- Chapter 1 Finale / Victory Modal -->
+  <!-- Chapter 1 Finale Modal -->
   <div id="finale-modal" class="modal-backdrop hidden">
-    <div class="parchment-box finale-box">
-      <div class="title-crest">✦ ГЛАВА I ЗАВЕРШЕНА ✦</div>
-      <h2 class="finale-title">Библия Света и Кровь Архангела</h2>
+    <div class="glass-modal finale-box">
+      <div class="title-crest">✦ СЮЖЕТ ГЛАВЫ I ПРОЙДЕН ✦</div>
+      <h2 class="finale-title">Кровь Архангела и 50 Листов</h2>
       <div id="finale-text" class="dialogue-text"></div>
       <div id="finale-summary" class="finale-summary"></div>
       <div class="dialogue-choices">
-        <button id="btn-continue-world" class="fantasy-btn primary">Продолжить исследовать мир</button>
-        <button id="btn-restart" class="fantasy-btn">Начать Главу I заново</button>
+        <button id="btn-continue-world" class="fantasy-btn primary">Продолжить собирать 50 листов</button>
+        <button id="btn-restart" class="fantasy-btn">Начать заново</button>
       </div>
     </div>
   </div>
 
-  <!-- Death / Respawn Modal -->
+  <!-- Death Modal -->
   <div id="death-modal" class="modal-backdrop hidden">
-    <div class="parchment-box death-box">
+    <div class="glass-modal death-box">
       <h2 class="death-title">Пламя поглотило тебя…</h2>
-      <p class="dialogue-text">
-        Но светлая половина души не даёт тебе сгинуть. Отшельник вынес тебя обратно к костру.
-      </p>
-      <button id="btn-respawn" class="fantasy-btn primary">Очнуться у избы Отшельника</button>
+      <p class="dialogue-text">Светлая половина души возвращает тебя к костру Отшельника.</p>
+      <button id="btn-respawn" class="fantasy-btn primary">Очнуться у избы</button>
     </div>
   </div>
 

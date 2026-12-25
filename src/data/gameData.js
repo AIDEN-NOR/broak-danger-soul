@@ -1,4 +1,5 @@
-// Broak Danger Soul — v0.6: Progressive Skill Unlocks, 6 Quests, 7 Bible Pages, 8 World Zones
+// Broak Danger Soul — v0.7: 360x360 Map, 3 Castles, 50 Collectible Bible Pages -> Dark Entity Form,
+// 4 Divine Staff Stones (Lightning / Fire / Water / Air), Guided NPC-to-NPC Story Chain & Modern HUD
 
 export const SKILLS = [
   {
@@ -7,7 +8,7 @@ export const SKILLS = [
     name: 'Удар',
     unlockLevel: 1,
     cooldown: 0.65,
-    range: 4.5,
+    range: 4.6,
     damage: 18,
     curseDelta: -5,
     type: 'melee',
@@ -19,10 +20,10 @@ export const SKILLS = [
     key: '2',
     name: 'Коготь',
     unlockLevel: 1,
-    cooldown: 2.6,
-    range: 7.0,
+    cooldown: 2.5,
+    range: 7.2,
     damage: 32,
-    curseDelta: 22,
+    curseDelta: 20,
     type: 'fire',
     opensChain: 'fire',
     chainWindow: 4.0,
@@ -37,43 +38,43 @@ export const SKILLS = [
     cooldown: 3.4,
     range: 8.5,
     aoeRadius: 4.8,
-    damage: 56,
-    curseDelta: 24,
+    damage: 58,
+    curseDelta: 22,
     requiresChain: 'fire',
     type: 'chain_aoe',
     color: 0xff2e2e,
-    description: 'Открывается на Ур. 2! Цепочка I после [2]: огненный взрыв по площади.'
+    description: 'Ур. 2 · Цепочка I после [2]: огненный взрыв по площади.'
   },
   {
     id: 'light_spear',
     key: '4',
     name: 'Копьё',
     unlockLevel: 3,
-    cooldown: 3.2,
-    range: 13.5,
-    damage: 30,
+    cooldown: 3.0,
+    range: 14.0,
+    damage: 32,
     curseDelta: -10,
     type: 'light',
     opensChain: 'light',
     chainWindow: 4.0,
     color: 0x7ce8ff,
-    description: 'Открывается на Ур. 3! Дальнобойное копьё света. Открывает Цепочку II [5]!'
+    description: 'Ур. 3 · Дальнобойное копьё света. Открывает Цепочку II [5]!'
   },
   {
     id: 'archangel_judgment',
     key: '5',
     name: 'Суд',
     unlockLevel: 4,
-    cooldown: 5.5,
-    range: 12.0,
-    aoeRadius: 3.8,
-    damage: 66,
+    cooldown: 5.2,
+    range: 12.5,
+    aoeRadius: 4.0,
+    damage: 68,
     stunDuration: 2.2,
     curseDelta: -18,
     requiresChain: 'light',
     type: 'chain_stun',
     color: 0xfff099,
-    description: 'Открывается на Ур. 4! Цепочка II после [4]: столб света + оглушение 2.2 сек!'
+    description: 'Ур. 4 · Цепочка II после [4]: небесный столб света + оглушение 2.2с!'
   },
   {
     id: 'light_seal',
@@ -82,135 +83,90 @@ export const SKILLS = [
     unlockLevel: 1,
     cooldown: 8.0,
     range: 0,
-    heal: 54,
-    curseDelta: -48,
+    heal: 56,
+    curseDelta: -50,
     type: 'heal',
     color: 0x66ffbb,
-    description: 'Печать Исцеления: восстанавливает здоровье и снимает перегрев Проклятия.'
+    description: 'Печать Исцеления: восстанавливает HP и сбрасывает Жар Проклятия.'
   },
   {
     id: 'archangel_wing',
     key: '7',
     name: 'Крылья',
     unlockLevel: 5,
-    cooldown: 11.5,
-    range: 10.0,
-    aoeRadius: 4.8,
-    damage: 92,
+    cooldown: 11.0,
+    range: 10.5,
+    aoeRadius: 5.0,
+    damage: 96,
     curseDelta: -15,
     type: 'ultimate',
     color: 0xffe484,
-    description: 'Открывается на Ур. 5! Раскрывает крылья Архангела, ускоряет героя и обрушивает удар!'
+    description: 'Ур. 5 · Призрачные крылья Архангела, ускорение и сокрушительный удар!'
   }
 ];
 
-export const BIBLE_PAGES = [
-  {
-    id: 1,
-    title: 'Страница I · Слово в Начале',
-    source: 'Найдена в Заброшенной Часовне (юго-восток)',
-    excerpt: '«В тишине старой часовни я выводил золотом первые строки Священного Писания, веря, что чистое слово укроет Русь от тьмы…»'
+// 4 Divine Stones socketable into the Hero's Staff -> unlocks Elemental Skill [R]!
+export const DIVINE_STONES = {
+  fire: {
+    id: 'fire',
+    name: 'Камень Огня (Искра Сварога)',
+    element: 'Огонь',
+    skillName: 'Метеор Пепла',
+    icon: '🔥',
+    colorHex: 0xff5a1f,
+    cssColor: '#ff6a2b',
+    cooldown: 6.5,
+    range: 12.0,
+    aoeRadius: 5.2,
+    damage: 74,
+    desc: 'Вставляется в посох: обрушивает огненный метеор по площади [R]!'
   },
-  {
-    id: 2,
-    title: 'Страница II · Обман Искусителя',
-    source: 'Награда Отшельника за изгнание Лесных Бесов',
-    excerpt: '«Путник в чёрном плаще предложил мне дивные чернила из звёздной сажи. Лишь когда перо коснулось листа, я услышал смех Дьявола…»'
+  lightning: {
+    id: 'lightning',
+    name: 'Камень Молнии (Перунов Громовик)',
+    element: 'Молния',
+    skillName: 'Грозовая Цепь',
+    icon: '⚡',
+    colorHex: 0x6ee7ff,
+    cssColor: '#56dcff',
+    cooldown: 6.0,
+    range: 13.5,
+    aoeRadius: 6.8,
+    damage: 66,
+    stunDuration: 1.5,
+    desc: 'Вставляется в посох: цепная молния по всем врагам рядом + оглушение 1.5с [R]!'
   },
-  {
-    id: 3,
-    title: 'Страница III · Расколотая Душа',
-    source: 'Награда Брата Серафима за очищение Волчьей Чащи',
-    excerpt: '«Огонь сжёг мою правую руку, а на челе пробился рог. Книга разлетелась на семь листов, и с каждым листом улетела частица моей души.»'
+  water: {
+    id: 'water',
+    name: 'Камень Воды (Слеза Нави)',
+    element: 'Вода',
+    skillName: 'Прилив Очищения',
+    icon: '💧',
+    colorHex: 0x2ec4ff,
+    cssColor: '#38bdf8',
+    cooldown: 7.0,
+    range: 10.0,
+    aoeRadius: 5.5,
+    damage: 48,
+    heal: 65,
+    desc: 'Вставляется в посох: волна студёной воды бьёт врагов, лечит +65 HP и снимает Проклятие [R]!'
   },
-  {
-    id: 4,
-    title: 'Страница IV · Испытание Стали',
-    source: 'Награда Кузнеца Добрыни за поиск древних сундуков',
-    excerpt: '«Даже в изгнании добрые люди не отвернулись от меня. Кузнец сказал: вера без меча слаба, но меч без души — лишь железо.»'
-  },
-  {
-    id: 5,
-    title: 'Страница V · Весы Света и Пепла',
-    source: 'Обретена у Древнего Капища (Выбор Души)',
-    excerpt: '«Между Явью и Навью нет лёгких дорог. Каждое решение либо разжигает пламя проклятия, либо пробуждает дремавший во мне свет.»'
-  },
-  {
-    id: 6,
-    title: 'Страница VI · Память Погоста',
-    source: 'Выбита с Проклятого Витязя на Старом Погосте',
-    excerpt: '«Павшие дружинники шепчут о небесном воине, некогда спустившемся на русскую землю. Почему их тени склоняются перед моим светом?»'
-  },
-  {
-    id: 7,
-    title: 'Страница VII · Кровь Архангела',
-    source: 'Возвращена после победы над Владыкой Пепла',
-    excerpt: '«Семь страниц сошлись воедино. Теперь я знаю, почему Дьявол не смог забрать мою душу: в моих жилах течёт кровь Архангела!»'
+  air: {
+    id: 'air',
+    name: 'Камень Воздуха (Дыхание Стрибога)',
+    element: 'Воздух',
+    skillName: 'Вихрь Небес',
+    icon: '🌪️',
+    colorHex: 0xb8ffd9,
+    cssColor: '#6ee7b7',
+    cooldown: 5.5,
+    range: 9.0,
+    aoeRadius: 6.5,
+    damage: 58,
+    knockback: 7.5,
+    desc: 'Вставляется в посох: ураганный вихрь отбрасывает всех врагов вокруг и ускоряет героя [R]!'
   }
-];
-
-export const QUESTS = [
-  {
-    id: 'q_chapel_imps',
-    title: '1. Утраченные Страницы',
-    giver: 'Отшельник (Избушка)',
-    desc: 'Заберите Страницу I в Заброшенной Часовне (юго-восток) и изгоните 3 Лесных Бесов на опушке.',
-    rewardText: 'Страница II · 80 XP · 45 🪙',
-    rewardPage: 2,
-    rewardXp: 80,
-    rewardGold: 45
-  },
-  {
-    id: 'q_wolf_den',
-    title: '2. Очищение Волчьей Чащи',
-    giver: 'Брат Серафим (Часовня, юго-восток)',
-    desc: 'Одолейте 3 Осквернённых Разбойников и победите Вожака Чащи на северо-востоке.',
-    rewardText: 'Страница III · 130 XP · 90 🪙',
-    rewardPage: 3,
-    rewardXp: 130,
-    rewardGold: 90
-  },
-  {
-    id: 'q_dobrynya_chests',
-    title: '3. Сталь для Переписчика',
-    giver: 'Кузнец Добрыня (Острог, запад)',
-    desc: 'Откройте 2 древних золотых сундука в мире (ищите ★ на мини-карте).',
-    rewardText: 'Страница IV · 100 XP · 80 🪙 · 2 зелья',
-    rewardPage: 4,
-    rewardXp: 100,
-    rewardGold: 80
-  },
-  {
-    id: 'q_spirit_choice',
-    title: '4. Весы Души',
-    giver: 'Пленённый Дух (Капище, восток)',
-    desc: 'Найдите Древнее Капище на востоке и решите судьбу Пленённого Лесного Духа.',
-    rewardText: 'Страница V · Баф Души · 110 XP',
-    rewardPage: 5,
-    rewardXp: 110,
-    rewardGold: 50
-  },
-  {
-    id: 'q_pogost_knight',
-    title: '5. Страж Старого Погоста',
-    giver: 'Старый Погост (северо-запад)',
-    desc: 'Победите элитного Проклятого Витязя Погоста в руинах на северо-западе.',
-    rewardText: 'Страница VI · Плащ Тени Нави · 160 XP',
-    rewardPage: 6,
-    rewardXp: 160,
-    rewardGold: 80
-  },
-  {
-    id: 'q_final_boss',
-    title: '6. Последняя Страница Библии',
-    giver: 'Святилище Разлома (север)',
-    desc: 'Прокачайтесь до Ур. 4–5, победите Владыку Пепла на севере и вернитесь к Отшельнику.',
-    rewardText: 'Страница VII · Гримуар Архангела · Финал Главы I',
-    rewardPage: 7,
-    rewardXp: 280,
-    rewardGold: 180
-  }
-];
+};
 
 export const ITEMS = {
   temple_staff: {
@@ -222,7 +178,7 @@ export const ITEMS = {
     visual: 'staff',
     price: 0,
     stats: { damage: 4 },
-    desc: 'Старый резной посох из родного храма (+4 урона).'
+    desc: 'Старый резной посох с гнездом под Божественный Камень (+4 урона).'
   },
   dawn_blade: {
     id: 'dawn_blade',
@@ -232,8 +188,8 @@ export const ITEMS = {
     icon: '⚔️',
     visual: 'sword',
     price: 65,
-    stats: { damage: 15, crit: 0.10 },
-    desc: 'Кованый клинок Добрыни (+15 урона, +10% крит).'
+    stats: { damage: 16, crit: 0.10 },
+    desc: 'Кованый клинок Добрыни (+16 урона, +10% крит).'
   },
   vityaz_axe: {
     id: 'vityaz_axe',
@@ -248,14 +204,14 @@ export const ITEMS = {
   },
   archangel_grimoire: {
     id: 'archangel_grimoire',
-    name: 'Восстановленная Библия Света',
+    name: 'Библия Небесного Света',
     slot: 'weapon',
     rarity: 'legendary',
     icon: '📖',
     visual: 'grimoire',
     price: 220,
-    stats: { damage: 40, crit: 0.16, lifesteal: 0.14 },
-    desc: 'Священная книга небесного пламени (+40 урона, +16% крит, +14% вампиризм).'
+    stats: { damage: 42, crit: 0.16, lifesteal: 0.14 },
+    desc: 'Священная книга (+42 урона, +16% крит, +14% вампиризм).'
   },
   birch_amulet: {
     id: 'birch_amulet',
@@ -265,7 +221,7 @@ export const ITEMS = {
     icon: '🌿',
     price: 0,
     stats: { maxHp: 20 },
-    desc: 'Простой лесной оберег (+20 HP).'
+    desc: 'Лесной оберег Отшельника (+20 HP).'
   },
   perun_seal: {
     id: 'perun_seal',
@@ -274,8 +230,8 @@ export const ITEMS = {
     rarity: 'rare',
     icon: '⚡',
     price: 85,
-    stats: { damage: 12, crit: 0.08 },
-    desc: 'Древняя руна грозы (+12 урона, +8% крит).'
+    stats: { damage: 14, crit: 0.08 },
+    desc: 'Древняя руна грозы (+14 урона, +8% крит).'
   },
   archangel_shard: {
     id: 'archangel_shard',
@@ -284,8 +240,8 @@ export const ITEMS = {
     rarity: 'legendary',
     icon: '🪽',
     price: 180,
-    stats: { maxHp: 55, lifesteal: 0.15, damage: 14 },
-    desc: 'Осколок небесной души (+55 HP, +14 урона, +15% вампиризм).'
+    stats: { maxHp: 60, lifesteal: 0.15, damage: 16 },
+    desc: 'Осколок небесной души (+60 HP, +16 урона, +15% вампиризм).'
   },
   novice_robe: {
     id: 'novice_robe',
@@ -304,8 +260,8 @@ export const ITEMS = {
     rarity: 'rare',
     icon: '🛡️',
     price: 90,
-    stats: { defense: 0.16, maxHp: 40 },
-    desc: 'Кольчужная накидка (+16% защиты, +40 HP).'
+    stats: { defense: 0.16, maxHp: 45 },
+    desc: 'Кольчужная накидка (+16% защиты, +45 HP).'
   },
   nav_cloak: {
     id: 'nav_cloak',
@@ -314,10 +270,86 @@ export const ITEMS = {
     rarity: 'epic',
     icon: '🌑',
     price: 155,
-    stats: { speed: 2.0, crit: 0.14, defense: 0.10 },
-    desc: 'Плащ межмирья (+20% скорости бега, +14% крит, +10% защиты).'
+    stats: { speed: 2.2, crit: 0.14, defense: 0.10 },
+    desc: 'Плащ межмирья (+22% скорости бега, +14% крит, +10% защиты).'
   }
 };
+
+// Large 360x360 World Map with 3 Castles & 9 Distinct Locations
+export const WORLD_LOCATIONS = {
+  hermitHut: { x: 0, z: 36, name: 'Избушка Отшельника' },
+  chapel: { x: 48, z: 26, name: 'Заброшенная Часовня' },
+  westCastle: { x: -54, z: 18, name: 'Замок Западного Острога' },
+  forestClearing: { x: -6, z: -4, name: 'Опушка Чёрного Бора' },
+  ancientShrine: { x: 44, z: -24, name: 'Древнее Капище и Озеро' },
+  wolfDen: { x: 64, z: -64, name: 'Волчья Чаща (Логово)' },
+  pogostCastle: { x: -62, z: -46, name: 'Крепость Старого Погоста' },
+  bossCastle: { x: 0, z: -92, name: 'Цитадель Разлома (Северный Замок)' }
+};
+
+// Guided NPC-to-NPC Story Chain (Leads player across the whole 360x360 world!)
+export const STORY_STEPS = [
+  {
+    id: 'step_hermit',
+    title: 'Глава I · Пробуждение',
+    objective: 'Поговорите с Отшельником у костра (E)',
+    targetPos: () => WORLD_LOCATIONS.hermitHut
+  },
+  {
+    id: 'step_seraphim',
+    title: 'Путь к Часовне',
+    objective: 'Найдите Брата Серафима в Заброшенной Часовне (юго-восток) за Камнем Огня',
+    targetPos: () => WORLD_LOCATIONS.chapel
+  },
+  {
+    id: 'step_imps',
+    title: 'Испытание Пламенем',
+    objective: (p) => `Изгоните Лесных Бесов на опушке (${Math.min(3, p.impsKilled)}/3) и идите к Кузнецу в Западный Замок`,
+    targetPos: (p) => (p.impsKilled < 3 ? WORLD_LOCATIONS.forestClearing : WORLD_LOCATIONS.westCastle)
+  },
+  {
+    id: 'step_dobrynya',
+    title: 'Замок Западного Острога',
+    objective: 'Поговорите с Кузнецом Добрыней в Западном Замке (получите Камень Молнии ⚡)',
+    targetPos: () => WORLD_LOCATIONS.westCastle
+  },
+  {
+    id: 'step_wolf_den',
+    title: 'Охота в Волчьей Чаще',
+    objective: (p) => `Одолейте Вожака Волчьей Чащи на северо-востоке (${p.wolfLeaderKilled ? 1 : 0}/1)`,
+    targetPos: () => WORLD_LOCATIONS.wolfDen
+  },
+  {
+    id: 'step_spirit',
+    title: 'Весы Души и Камень Воды',
+    objective: 'Поговорите с Пленённым Духом на Древнем Капище (восток) и получите Камень Воды 💧',
+    targetPos: () => WORLD_LOCATIONS.ancientShrine
+  },
+  {
+    id: 'step_pogost',
+    title: 'Крепость Старого Погоста',
+    objective: 'Победите Проклятого Витязя в Крепости Погоста (северо-запад) ради Камня Воздуха 🌪️',
+    targetPos: () => WORLD_LOCATIONS.pogostCastle
+  },
+  {
+    id: 'step_boss',
+    title: 'Цитадель Разлома',
+    objective: 'Сразите Владыку Пепла в Северном Замке (соберите листы Библии для Тёмной Сущности!)',
+    targetPos: () => WORLD_LOCATIONS.bossCastle
+  },
+  {
+    id: 'step_finale',
+    title: 'Тайна Крови Архангела',
+    objective: 'Вернитесь к Отшельнику у избы за разгадкой проклятия',
+    targetPos: () => WORLD_LOCATIONS.hermitHut
+  },
+  {
+    id: 'step_free',
+    title: 'Свободное исследование',
+    objective: (p, pages) => `Соберите все 50 листов Библии (${pages}/50), чтобы открыть форму Тёмной Сущности [8]!`,
+    targetPos: () => WORLD_LOCATIONS.bossCastle
+  }
+];
 
 export const ENEMY_TEMPLATES = {
   imp: {
@@ -327,12 +359,12 @@ export const ENEMY_TEMPLATES = {
     maxHp: 78,
     damage: 10,
     speed: 4.3,
-    aggroRange: 12,
+    aggroRange: 13,
     attackRange: 2.5,
     attackCooldown: 1.5,
     xp: 45,
-    goldMin: 15,
-    goldMax: 25,
+    goldMin: 16,
+    goldMax: 26,
     isBoss: false
   },
   wolf: {
@@ -342,27 +374,27 @@ export const ENEMY_TEMPLATES = {
     maxHp: 125,
     damage: 14,
     speed: 5.1,
-    aggroRange: 13,
+    aggroRange: 14,
     attackRange: 2.7,
     attackCooldown: 1.4,
-    xp: 65,
-    goldMin: 25,
-    goldMax: 40,
+    xp: 68,
+    goldMin: 26,
+    goldMax: 42,
     isBoss: false
   },
   wolf_leader: {
     id: 'wolf_leader',
     name: 'Вожак Волчьей Чащи',
     level: 3,
-    maxHp: 220,
-    damage: 18,
+    maxHp: 230,
+    damage: 19,
     speed: 5.2,
-    aggroRange: 14,
+    aggroRange: 15,
     attackRange: 2.9,
     attackCooldown: 1.45,
-    xp: 120,
-    goldMin: 55,
-    goldMax: 80,
+    xp: 140,
+    goldMin: 60,
+    goldMax: 85,
     isBoss: false,
     isElite: true,
     modelKey: 'wolf'
@@ -371,46 +403,35 @@ export const ENEMY_TEMPLATES = {
     id: 'elite_knight',
     name: 'Проклятый Витязь Погоста',
     level: 4,
-    maxHp: 300,
-    damage: 21,
+    maxHp: 320,
+    damage: 22,
     speed: 4.5,
-    aggroRange: 15,
+    aggroRange: 16,
     attackRange: 3.1,
     attackCooldown: 1.55,
-    xp: 165,
-    goldMin: 75,
-    goldMax: 105,
+    xp: 185,
+    goldMin: 80,
+    goldMax: 115,
     isBoss: false,
     isElite: true,
     dropItem: 'nav_cloak'
   },
   boss_serpent: {
     id: 'boss_serpent',
-    name: 'Владыка Пепла (Страж Разлома)',
+    name: 'Владыка Пепла (Страж Цитадели)',
     level: 5,
-    maxHp: 640,
-    damage: 26,
-    speed: 3.7,
-    aggroRange: 18,
+    maxHp: 680,
+    damage: 27,
+    speed: 3.8,
+    aggroRange: 19,
     attackRange: 4.4,
-    attackCooldown: 1.85,
-    xp: 300,
-    goldMin: 160,
-    goldMax: 210,
+    attackCooldown: 1.8,
+    xp: 320,
+    goldMin: 180,
+    goldMax: 240,
     isBoss: true,
     dropItem: 'archangel_grimoire'
   }
-};
-
-export const WORLD_LOCATIONS = {
-  hermitHut: { x: 0, z: 22, name: 'Избушка Отшельника' },
-  chapel: { x: 34, z: 18, name: 'Заброшенная Часовня' },
-  outpost: { x: -32, z: 12, name: 'Кузница Добрыни (Острог)' },
-  forestClearing: { x: -4, z: -2, name: 'Опушка Чёрного Бора' },
-  ancientShrine: { x: 28, z: -18, name: 'Древнее Капище' },
-  wolfDen: { x: 40, z: -44, name: 'Волчья Чаща (Логово)' },
-  oldPogost: { x: -40, z: -30, name: 'Старый Погост (Руины)' },
-  bossArena: { x: 0, z: -60, name: 'Святилище Разлома' }
 };
 
 export const DIALOGUES = {
@@ -419,51 +440,51 @@ export const DIALOGUES = {
     role: 'Наставник Чёрного Бора',
     avatar: '🧙‍♂️',
     text:
-      'Очнулся, переписчик? Три дня ты бредил у костра… Не бойся, твой рог и обгоревшая рука меня не пугают.\n\n' +
-      'Когда ты писал свою Библию в старой часовне, хитрый Дьявол подсунул тебе проклятые чернила. Книга разлетелась на СЕМЬ СТРАНИЦ — и вместе с ними раскололась твоя душа.\n\n' +
-      'Собери все 7 Страниц Библии, чтобы восстановить душу и открыть спящие в тебе умения! Начни с Заброшенной Часовни на юго-востоке (там осталась Страница I) и изгони 3 Лесных Бесов на опушке. Открой Журнал [J], чтобы видеть все 6 заданий.',
-    choices: [
-      { label: 'Я соберу все 7 Страниц и верну свою душу!', action: 'accept_main', style: 'primary' }
-    ]
+      'Очнулся, переписчик? Дьявол разорвал твою Библию на 50 священных листов, и вместе с ними раскололась твоя душа.\n\n' +
+      'В трёх замках Руси спрятано по 3 листа, а остальные разбросаны тайниками по лесам и руинам. Когда соберёшь все 50 листов — пробудится форма Тёмной Сущности [8]!\n\n' +
+      'Сначала иди на юго-восток к Брату Серафиму в Заброшенную Часовню — он хранит первый Божественный Камень для твоего посоха.',
+    choices: [{ label: 'Отправляюсь в Заброшенную Часовню!', action: 'to_seraphim', style: 'primary' }]
   },
-  hermit_progress: {
-    speaker: 'Отшельник',
-    role: 'Наставник Чёрного Бора',
-    avatar: '🧙‍♂️',
-    text:
-      'Каждая найденная Страница Библии лечит твою расколотую душу и делает тебя сильнее! С ростом уровня в тебе откроются новые цепочки умений ([3] на Ур. 2, [4] на Ур. 3, [5] на Ур. 4 и [7] Крылья на Ур. 5).\n\n' +
-      'Загляни к Брату Серафиму в Часовне (юго-восток) и к Кузнецу Добрыне в Остроге (запад) — у них есть важные поручения и страницы!',
-    choices: [{ label: 'Продолжаю поиски!', action: 'close', style: 'primary' }]
-  },
-  seraphim_quest: {
+  seraphim_story: {
     speaker: 'Брат Серафим',
     role: 'Старый Пономарь Часовни',
     avatar: '📜',
     text:
-      'Слава Небесам, ты жив! Я сохранил в руинах часовни светящуюся Страницу I твоей Библии — забери её прямо у алтаря.\n\n' +
-      'Но третью страницу утащили Осквернённые Разбойники в Волчью Чащу на северо-востоке! Одолей троих разбойников и их Вожака — и я помогу тебе расшифровать найденный лист.',
-    choices: [{ label: 'Я очищу Волчью Чащу и верну Страницу III!', action: 'accept_wolf', style: 'primary' }]
+      'Слава Небесам, ты жив! Возьми этот Божественный Камень Огня 🔥 — вставь его в посох (он откроет стихийное умение [R])!\n\n' +
+      'Теперь прогони трёх Лесных Бесов с центральной опушки и отправляйся в Замок Западного Острога к Кузнецу Добрыне — у него есть Камень Молнии ⚡ и листы твоей Библии.',
+    choices: [{ label: '🔥 Принять Камень Огня и идти на опушку!', action: 'grant_fire_stone', style: 'primary' }]
+  },
+  dobrynya_story: {
+    speaker: 'Кузнец Добрыня',
+    role: 'Мастер Замка Западного Острога',
+    avatar: '⚒️',
+    text:
+      'Добро пожаловать в Западный Замок, меченый! В моих башнях спрятаны 3 листа твоей книги — поищи их вдоль стен.\n\n' +
+      'Держи Божественный Камень Молнии ⚡ для посоха (меняй камни в окне [I] в любой момент!). А теперь направляйся в Волчью Чащу на северо-востоке — одолей их Вожака!',
+    choices: [
+      { label: '⚡ Принять Камень Молнии и открыть Лавку Кузнеца', action: 'grant_lightning_and_shop', style: 'primary' },
+      { label: '⚡ Принять Камень Молнии и отправиться в Волчью Чащу', action: 'grant_lightning', style: '' }
+    ]
   },
   spirit_choice: {
     speaker: 'Пленённый Лесной Дух',
-    role: 'Хранитель старого бора',
+    role: 'Хранитель Древнего Капища',
     avatar: '🌿',
     text:
-      'Путник с одним рогом… Цепи Дьявола держат меня и пятую страницу твоей священной книги!\n\n' +
-      'Разбей мои оковы Светом — и я дарую тебе защиту бора и Страницу V. Или поглоти мою искру Обгоревшей рукой, чтобы стать вдвое свирепее.',
+      'Путник с одним рогом… Цепи Дьявола держат меня у этого озера! Освободи меня Светом — или поглоти силу Обгоревшей рукой.\n\n' +
+      'За любой выбор ты получишь Божественный Камень Воды 💧 для посоха! После этого путь в Крепость Старого Погоста (северо-запад) откроется.',
     choices: [
-      { label: '✨ Освободить Духа Светом (+30% защиты и Страница V)', action: 'choose_light', style: 'light-choice' },
-      { label: '🔥 Поглотить силу Обгоревшей рукой (+30% урона огнём и Страница V)', action: 'choose_dark', style: 'dark-choice' }
+      { label: '✨ Освободить Духа Светом (+30% защиты + Камень Воды 💧)', action: 'choose_light', style: 'light-choice' },
+      { label: '🔥 Поглотить силу Обгоревшей рукой (+30% урона огнём + Камень Воды 💧)', action: 'choose_dark', style: 'dark-choice' }
     ]
   },
   devil_vision: {
-    speaker: 'Дьявол (Видение из Разлома)',
+    speaker: 'Дьявол (Видение из Цитадели)',
     role: 'Искуситель и Владыка Сделки',
     avatar: '😈',
     text:
-      'Ха-ха-ха! Переписчик одолел моего Стража и почти собрал свою разорванную Библию!\n\n' +
-      'Неужели ты до сих пор не понял, ПОЧЕМУ моя сделка дала трещину, когда ты коснулся проклятых чернил? Что-то внутри тебя обожгло даже меня…\n\n' +
-      'Вернись к старику-отшельнику и спроси, чья кровь течёт в твоих жилах!',
+      'Ха-ха-ха! Переписчик одолел моего Стража Цитадели! Неужели ты до сих пор не понял, ПОЧЕМУ моя сделка дала трещину?\n\n' +
+      'Вернись к Отшельнику и спроси, чья кровь течёт в твоих жилах… и попробуй собрать все 50 листов, если осмелишься пробудить Тёмную Сущность!',
     choices: [{ label: 'Вернуться к Отшельнику за разгадкой!', action: 'after_devil_vision', style: 'primary' }]
   },
   hermit_finale: {
@@ -471,9 +492,8 @@ export const DIALOGUES = {
     role: 'Наставник Чёрного Бора',
     avatar: '🧙‍♂️',
     text:
-      'Ты одолел Владыку Пепла и восстановил свет своей Библии. Пришло время открыть главную тайну.\n\n' +
-      'В твоём роду течёт кровь самого АРХАНГЕЛА. Когда тьма попыталась забрать твою душу, небесная половина отбила удар и расколола проклятие.\n\n' +
-      'Теперь в тебе сошлись Свет Небес и Пламя Бездны. Ты — единственный, кто способен достать Дьявола в Княжем Граде!',
-    choices: [{ label: '✦ Завершить Главу I', action: 'trigger_finale', style: 'primary' }]
+      'Время открыть правду: в твоём роду течёт кровь самого АРХАНГЕЛА. Когда тьма ударила по твоей душе, небесная половина отбила удар и расколола проклятие.\n\n' +
+      'Собери все 50 листов Библии по замкам и тайникам, чтобы пробудить форму Тёмной Сущности [8] — и готовься к походу в Княжий Град!',
+    choices: [{ label: '✦ Завершить сюжет Главы I', action: 'trigger_finale', style: 'primary' }]
   }
 };
