@@ -421,6 +421,18 @@
     </div>
   </div>
 
+  <!-- Interactive 3D Prologue Cutscene Overlay -->
+  <div id="cutscene-overlay" class="hidden" style="position:fixed;inset:0;pointer-events:none;z-index:60;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:28px">
+    <button id="btn-cutscene-skip" class="fantasy-btn small-btn" style="position:fixed;top:20px;right:24px;pointer-events:auto">Пропустить пролог ⏭</button>
+    <div class="glass-modal" style="max-width:740px;width:92%;pointer-events:auto;border:1px solid rgba(255,195,95,0.45);box-shadow:0 0 40px rgba(0,0,0,0.85)">
+      <div id="cutscene-speaker" class="title-crest" style="margin-bottom:6px;text-align:left">ПРОЛОГ</div>
+      <div id="cutscene-text" class="dialogue-text" style="font-size:15px;line-height:1.55;margin-bottom:14px"></div>
+      <div style="display:flex;justify-content:flex-end">
+        <button id="btn-cutscene-next" class="fantasy-btn primary">Далее</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Death Modal -->
   <div id="death-modal" class="modal-backdrop hidden">
     <div class="glass-modal death-box">

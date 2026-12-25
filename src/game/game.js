@@ -1,4 +1,5 @@
 import { Spells } from './spells.js';
+import { IntroCutscene } from './introCutscene.js';
 import { WORLD_RADIUS, FRONTIER } from '../data/frontier.js';
 import { DUNGEONS } from '../data/dungeons.js';
 import { CONTINENTS, TALENT_TREE, DEVIL_TRIALS, SKY_GOD_QUESTS } from '../data/continents.js';
@@ -137,7 +138,8 @@ class BroakDangerSoulGame {
       emperorQuestAccepted: false,
       emperorRewardClaimed: false,
       peaceStep: 0, // 0..5: Kingdom I <-> II Peace/War Diplomacy Arc
-      shipStep: 0   // 0..5: Kingdom III Pirate Askeladd & Scientist Arkhip Flying Ship Arc
+      shipStep: 0,  // 0..5: Kingdom III Pirate Askeladd & Scientist Arkhip Flying Ship Arc
+      introSeen: false
     };
 
     this.activeDungeon = null;
@@ -668,10 +670,21 @@ class BroakDangerSoulGame {
     document.getElementById('btn-start').addEventListener('click', () => {
       if (!this.ready) return;
       sound.init();
-      this.started = true;
       this.ui.titleScreen.classList.add('hidden');
-      this.ui.hud.classList.remove('hidden');
-      this.showBanner('Удерживайте 1 для ударов · Shift перед попаданием открывает контрудар');
+      if (!this.progress.introSeen) {
+        this.introCutscene = new IntroCutscene(this.scene, this.camera, this.hero, () => {
+          this.progress.introSeen = true;
+          this.started = true;
+          this.ui.hud.classList.remove('hidden');
+          this.showBanner('📜 Очнувшись у Избы Отшельника, подойди к нему [E] за 1-м уцелевшим листом Библии!');
+          this.saveGame();
+        });
+        this.introCutscene.start();
+      } else {
+        this.started = true;
+        this.ui.hud.classList.remove('hidden');
+        this.showBanner('Удерживайте 1 для ударов · X — Дальняя атака · Shift — Уклонение');
+      }
     });
 
     document.getElementById('btn-reset-save').addEventListener('click', () => {
@@ -3568,6 +3581,12 @@ class BroakDangerSoulGame {
 
     if (this.visionDelay > 0 && (this.visionDelay -= dt) <= 0) {
       this.openDialogue('devil_vision');
+      return;
+    }
+    if (this.introCutscene && this.introCutscene.active) {
+      this.introCutscene.update(dt, this.elapsed);
+      if (this.hero.mixer) this.hero.mixer.update(dt);
+      this.composer.render();
       return;
     }
     this.updatePlayer(dt);
