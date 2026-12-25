@@ -459,11 +459,16 @@ class BroakDangerSoulGame {
     this.king.root.rotation.y = Math.PI;
     this.scene.add(this.king.root);
 
-    // CONTINENT II (ICE KINGDOM): Jarl Ragnar + Ice Blacksmith Bjorn!
+    // CONTINENT II (ICE KINGDOM): Jarl Ragnar + Demon Advisor Malgor + Ice Blacksmith Bjorn!
     const ic = CONTINENTS.ice.castle;
     this.jarl = createKingModel(this.models);
     this.jarl.root.position.set(ic.x, getTerrainHeight(ic.x, ic.z - 12), ic.z - 12);
     this.scene.add(this.jarl.root);
+
+    this.demonAdvisor = createHermitModel(this.models);
+    this.demonAdvisor.root.position.set(ic.x - 7, getTerrainHeight(ic.x - 7, ic.z - 10), ic.z - 10);
+    this.demonAdvisor.root.rotation.y = 0.5;
+    this.scene.add(this.demonAdvisor.root);
 
     this.iceSmith = createBlacksmithModel(this.models);
     this.iceSmith.root.position.set(ic.x + 18, getTerrainHeight(ic.x + 18, ic.z + 6), ic.z + 6);
@@ -514,7 +519,8 @@ class BroakDangerSoulGame {
       jarl: addMarker(this.jarl.root, 4.6),
       emperor: addMarker(this.emperor.root, 4.6),
       scientist: addMarker(this.scientist.root, 4.2),
-      askeladd: addMarker(this.askeladd.root, 4.6)
+      askeladd: addMarker(this.askeladd.root, 4.6),
+      advisor: addMarker(this.demonAdvisor.root, 4.2)
     };
 
     // Living Townspeople across ALL 3 Kingdoms (8 Fort + 4 Ice Castle + 4 Gold Castle!)
@@ -1399,9 +1405,14 @@ class BroakDangerSoulGame {
       if (this.progress.shipStep >= 4) return this.showBanner('🏴‍☠️ Капитан Аскелад: «Братство Пиратов с тобой, брат! Лети в Ад и сокруши Дьявола!»');
       return this.openDialogue('askeladd_meet');
     }
+    if (this.demonAdvisor && this.demonAdvisor.root.visible && this.player.pos.distanceTo(this.demonAdvisor.root.position) < 7.0) {
+      if (this.progress.peaceStep === 3) return this.openDialogue('advisor_expose');
+      if (this.progress.peaceStep === 2 && !this.progress.advisorTaskStarted) return this.openDialogue('advisor_trust_1');
+      return this.openDialogue('advisor_trust_1');
+    }
     if (this.jarl && this.player.pos.distanceTo(this.jarl.root.position) < 7.5) {
       if (this.progress.peaceStep === 1) return this.openDialogue('peace_step2_ragnar');
-      if (this.progress.peaceStep === 3) return this.openDialogue('peace_step3_ragnar_done');
+      if (this.progress.peaceStep === 3.5) return this.openDialogue('peace_step3_ragnar_done');
       const iceCleared = ['dungeon_cursed_forge', 'dungeon_stargazer_tower', 'dungeon_frost_tomb'].every((id) => (this.progress.clearedDungeons || []).includes(id));
       if (iceCleared && !this.progress.jarlRewardClaimed) return this.openDialogue('jarl_reward');
       return this.openDialogue('jarl_quest');
@@ -1549,23 +1560,49 @@ class BroakDangerSoulGame {
       sound.playQuestComplete();
       this.showBanner('📜 Грамота Перемирия получена! Лети на дирижабле на Западный Континент к Ярлу Рагнару!');
       this.saveGame();
+    } else if (action === 'peace_meet_advisor') {
+      this.progress.peaceStep = 2;
+      sound.playQuestComplete();
+      this.showBanner('🎭 Поговори с Советником Малгором рядом с троном Ярла и вотрись к нему в доверие!');
+      this.saveGame();
     } else if (action === 'peace_hunt_provocateurs') {
       this.progress.peaceStep = 2;
-      // Spawn Devil Provocateur Leader east of Ice Castle!
+      this.progress.advisorTaskStarted = true;
+      // Spawn Courier Guard east of Ice Castle for Malgor's trust test!
       const p = this.world.provocateurPos;
       if (!this.enemies.some((e) => e.isProvocateur && e.alive)) {
         const model = createEnemyModel('elite_knight', this.models, 'elite_knight');
         model.root.position.copy(p);
         this.scene.add(model.root);
         this.enemies.push({
-          id: 'devil_provocateur', name: 'Провокатор Дьявола (Похититель Печати)', level: 12,
+          id: 'devil_provocateur', name: 'Тайный Агент Малгора (Грамота Войны)', level: 12,
           maxHp: 1150, hp: 1150, damage: 42, speed: 4.8, aggroRange: 24, attackRange: 3.4, attackCooldown: 1.5,
           xp: 420, goldMin: 180, goldMax: 240, isBoss: true, isProvocateur: true,
           model, pos: p.clone(), home: p.clone(), alive: true, stunTimer: 0, attackTimer: 1, specialTimer: 4, casting: null, phase: 1, hitFlash: 0, respawnTimer: 9999
         });
       }
       sound.playBossRoar();
-      this.showBanner('⚔️ Провокатор Дьявола замечен к востоку от Замка Северограда! Верни Печать Севера!');
+      this.showBanner('🎭 Забери Грамоту Войны у восточного лагеря Северограда и вернись к Советнику Малгору!');
+      this.saveGame();
+    } else if (action === 'advisor_boss_fight') {
+      // Malgor drops his disguise and transforms into a Winged Demon Boss right in the castle courtyard!
+      if (this.demonAdvisor) this.demonAdvisor.root.visible = false;
+      const p = this.demonAdvisor ? this.demonAdvisor.root.position.clone().add(new THREE.Vector3(0, 0, 8)) : this.player.pos.clone().add(new THREE.Vector3(0, 0, 6));
+      p.y = getTerrainHeight(p.x, p.z);
+      const model = createEnemyModel('devil_boss', this.models, 'devil_boss');
+      model.meshRoot.scale.setScalar(1.05);
+      model.baseScale = 1.05;
+      model.root.position.copy(p);
+      this.scene.add(model.root);
+      this.enemies.push({
+        id: 'malgor_demon_boss', name: 'Советник Малгор · Помощник Демона', level: 15,
+        maxHp: 2200, hp: 2200, damage: 56, speed: 5.0, aggroRange: 34, attackRange: 4.2, attackCooldown: 1.5,
+        xp: 750, goldMin: 300, goldMax: 400, isBoss: true, isDemonAdvisorBoss: true,
+        model, pos: p.clone(), home: p.clone(), alive: true, stunTimer: 0, attackTimer: 1, specialTimer: 3.5, casting: null, phase: 1, hitFlash: 0, respawnTimer: 9999
+      });
+      sound.playBossRoar();
+      this.shakeTimer = 0.55;
+      this.showBanner('😈 СОВЕТНИК МАЛГОР СБРОСИЛ МАСКУ! Срази Помощника Демона прямо во дворе Северограда!');
       this.saveGame();
     } else if (action === 'peace_sign_ice') {
       this.progress.peaceStep = 4;
@@ -1899,7 +1936,15 @@ class BroakDangerSoulGame {
     if (enemy.isProvocateur) {
       this.progress.peaceStep = 3;
       sound.playQuestComplete();
-      this.showBanner('❄️ Печать Севера возвращена! Вернись к Ярлу Рагнару в Замок Северограда!');
+      this.showBanner('📜 Грамота Войны у тебя! Вернись к Советнику Малгору и разоблачи его перед Ярлом!');
+      this.saveGame();
+      return;
+    }
+    if (enemy.isDemonAdvisorBoss) {
+      this.progress.peaceStep = 3.5;
+      this.player.shards = (this.player.shards || 0) + 3;
+      sound.playQuestComplete();
+      this.showBanner('😈✨ Помощник Демона Малгор повержен! Поговори с Ярлом Рагнаром — война остановлена!');
       this.saveGame();
       return;
     }
@@ -3335,6 +3380,7 @@ class BroakDangerSoulGame {
       if (dock) label = `🎈 ${dock.name} — Перелёт на Дирижабле`;
       else if (this.scientist && this.player.pos.distanceTo(this.scientist.root.position) < 7.0) label = '🔭 Поговорить с Учёным Архипом (Летучий Корабль)';
       else if (this.askeladd && this.player.pos.distanceTo(this.askeladd.root.position) < 7.5) label = '🏴‍☠️ Поговорить с Капитаном Аскеладом (Пиратская Бухта)';
+      else if (this.demonAdvisor && this.demonAdvisor.root.visible && this.player.pos.distanceTo(this.demonAdvisor.root.position) < 7.0) label = '🦹 Поговорить с Советником Малгором (Придворный Ярла)';
       else if (this.jarl && this.player.pos.distanceTo(this.jarl.root.position) < 7.5) label = '❄️ Поговорить с Ярлом Рагнаром (Североград)';
       else if (this.iceSmith && this.player.pos.distanceTo(this.iceSmith.root.position) < 7.0) label = '⚒️ Ледяной Кузнец Бьёрн (Лавка и Заточка)';
       else if (this.emperor && this.player.pos.distanceTo(this.emperor.root.position) < 7.5) label = '☀️ Поговорить с Императором Святославом (Солнцеград)';
@@ -3406,6 +3452,7 @@ class BroakDangerSoulGame {
       setM(this.questMarkers.emperor, !this.progress.emperorQuestAccepted && !this.progress.emperorRewardClaimed, goldDone && !this.progress.emperorRewardClaimed, 4.6);
       if (this.questMarkers.scientist) setM(this.questMarkers.scientist, (this.progress.shipStep || 0) <= 1, this.progress.shipStep === 4, 4.2);
       if (this.questMarkers.askeladd) setM(this.questMarkers.askeladd, this.progress.shipStep === 2, this.progress.shipStep === 3 && !!this.progress.askeladdMateDefeated, 4.6);
+      if (this.questMarkers.advisor && this.demonAdvisor?.root.visible) setM(this.questMarkers.advisor, this.progress.peaceStep === 2, this.progress.peaceStep === 3, 4.2);
     }
     const rSlot = document.getElementById('ranged-slot');
     if (rSlot) {
