@@ -21,6 +21,7 @@ import { CompanionAndBountySystem } from '../systems/companionAndBountySystem.js
 import { WingFlightSystem } from '../systems/wingFlightSystem.js';
 import { AtmosphereSystem } from '../systems/atmosphereSystem.js';
 import { EpicMagicVfxSystem } from '../systems/epicMagicVfxSystem.js';
+import { SagaUnificationSystem } from '../systems/sagaUnificationSystem.js';
 import { StoryCutsceneSystem } from './storyCutscenes.js';
 import { WORLD_RADIUS, FRONTIER } from '../data/frontier.js';
 import { DUNGEONS } from '../data/dungeons.js';
@@ -471,7 +472,12 @@ class BroakDangerSoulGame {
         equipped: this.player.equipped,
         inventory: this.player.inventory,
         storyIndex: this.storyIndex,
-        progress: this.progress
+        progress: this.progress,
+        v1Systems: {
+          companionBounty: this.companionBountySys?.getSaveState?.() || null,
+          godGiftWings: Boolean(this.progress?.godGiftWings),
+          guideTarget: this.sagaSys?.guideTarget || null
+        }
       };
       const snapshot = newCampaign
         ? nextCampaign({...data,hp:this.player.maxHp},[0,getTerrainHeight(0,42),42])
@@ -521,6 +527,11 @@ class BroakDangerSoulGame {
       this.player.infusedHeart = !!d.infusedHeart;
       this.player.hasBibleCover = !!d.hasBibleCover;
       this.stats = { ...this.stats, ...(d.stats || {}) };
+      if (d.v1Systems) {
+        this.companionBountySys?.loadSaveState?.(d.v1Systems.companionBounty);
+        if (d.v1Systems.godGiftWings) this.progress.godGiftWings = true;
+        if (d.v1Systems.guideTarget) this._pendingGuideTarget = d.v1Systems.guideTarget;
+      }
       if ((this.progress.devilPartsDefeated || 0) >= 2 && !this.progress.devilDefeated) {
         this.activateBurningStartTwist();
       }
@@ -712,6 +723,8 @@ class BroakDangerSoulGame {
     this.wingFlightSys = new WingFlightSystem(this);
     this.atmosphereSys = new AtmosphereSystem(this);
     this.epicVfxSys = new EpicMagicVfxSystem(this);
+    this.sagaSys = new SagaUnificationSystem(this);
+    if (this._pendingGuideTarget) this.sagaSys.setGuideTarget(this._pendingGuideTarget);
 
     // Classic WoW / Aion 3D Floating Quest Markers (! / ?) above major NPCs!
     const addMarker = (parent, y = 4.4) => {
@@ -4098,6 +4111,9 @@ class BroakDangerSoulGame {
         this.airshipFlight = null;
         this.player.pos.copy(f.end);
         this.saveGame();
+        if (this.companionBountySys && !this.companionBountySys.skyDeckCleared && !this.companionBountySys.skyBattleActive) {
+          setTimeout(() => this.companionBountySys.startSkyDeckBattle(), 900);
+        }
         this.hero.root.position.copy(f.end);
         sound.playHeal();
         this.showBanner(`⚓ Прибыли: ${f.destName}!`);
@@ -4908,6 +4924,7 @@ class BroakDangerSoulGame {
       this.wingFlightSys?.update(dt, this.elapsed);
       this.atmosphereSys?.update(dt, this.elapsed);
       this.epicVfxSys?.update(dt);
+      this.sagaSys?.update(dt, this.elapsed);
       this.storyCutscenes?.update(dt, this.elapsed);
       this.archangelGod?.animate(this.elapsed);
       // Periodic Boss AoE Ground Telegraph for active bosses/dragons in combat!

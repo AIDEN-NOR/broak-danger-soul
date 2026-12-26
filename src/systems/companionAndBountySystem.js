@@ -28,7 +28,8 @@ const COMPANION_QUIPS = [
 export class CompanionAndBountySystem {
   constructor(game) {
     this.game = game;
-    this.companionActive = true;
+    this.companionUnlocked = false;
+    this.companionActive = false;
     this.companionGroup = null;
     this.companionPos = new THREE.Vector3(2, 2.2, 2);
     this.attackCd = 0;
@@ -36,9 +37,29 @@ export class CompanionAndBountySystem {
     this.quipTimer = 45;
     this.skyWave = 0;
     this.skyBattleActive = false;
+    this.skyDeckCleared = false;
     this.bountyProgress = {};
     this.claimedBounties = new Set();
     this.mountUI();
+  }
+
+  getSaveState() {
+    return {
+      companionUnlocked: this.companionUnlocked,
+      companionActive: this.companionActive,
+      skyDeckCleared: this.skyDeckCleared,
+      bountyProgress: { ...this.bountyProgress },
+      claimedBounties: Array.from(this.claimedBounties)
+    };
+  }
+
+  loadSaveState(st) {
+    if (!st) return;
+    this.companionUnlocked = Boolean(st.companionUnlocked);
+    this.companionActive = Boolean(st.companionActive);
+    this.skyDeckCleared = Boolean(st.skyDeckCleared);
+    if (st.bountyProgress) this.bountyProgress = { ...st.bountyProgress };
+    if (Array.isArray(st.claimedBounties)) this.claimedBounties = new Set(st.claimedBounties);
   }
 
   mountUI() {
@@ -133,11 +154,16 @@ export class CompanionAndBountySystem {
   }
 
   toggleCompanion() {
+    if (!this.companionUnlocked) {
+      this.game.showBanner?.('🔒 Дух Света пробудится после первого задания Отшельника / 2-го уровня!');
+      return;
+    }
     this.companionActive = !this.companionActive;
     if (this.companionGroup) this.companionGroup.visible = this.companionActive;
     const btn = document.getElementById('btn-toggle-companion');
     if (btn) btn.textContent = this.companionActive ? '✨ Спутник: ВКЛ' : '✨ Спутник: ВЫКЛ';
     this.game.showBanner?.(this.companionActive ? '✨ Дух Света призван рядом с тобой!' : '✨ Дух Света отправлен отдыхать.');
+    this.game.saveGame?.();
   }
 
   onEnemyKilled(enemy) {
@@ -158,11 +184,13 @@ export class CompanionAndBountySystem {
           this.spawnSkyWave(this.skyWave);
         } else {
           this.skyBattleActive = false;
+          this.skyDeckCleared = true;
           this.game.player.gold = (this.game.player.gold || 0) + 250;
           this.game.player.shards = (this.game.player.shards || 0) + 2;
           this.game.awardReputation?.('pirates', 15);
           sound.playQuestComplete();
           this.game.showBanner?.('⛵🏆 ПАЛУБА «КОВЧЕГА НЕБЕС» ЗАЩИЩЕНА! +250 🪙 · +2 Осколка 💎 · +15% Авторитета Пиратов!');
+          this.game.saveGame?.();
         }
       }
     }
@@ -269,8 +297,31 @@ export class CompanionAndBountySystem {
     if (bar) bar.style.display = this.game.started ? 'flex' : 'none';
     if (!this.game.started || !this.game.player?.pos) return;
 
+    // Story-bind Companion unlock: awakens after Hermit's first step or reaching Level 2!
+    if (!this.companionUnlocked && ((this.game.storyIndex || 0) >= 1 || this.game.progress?.spiritResolved || (this.game.player.level || 1) >= 2)) {
+      this.companionUnlocked = true;
+      this.companionActive = true;
+      this.game.showBanner?.('✨ ДУХ СВЕТА ПРОБУДИЛСЯ! Теперь он летает рядом, бьёт врагов и лечит тебя!');
+    }
+    const cBtn = document.getElementById('btn-toggle-companion');
+    if (cBtn) {
+      cBtn.textContent = !this.companionUnlocked
+        ? '✨ Спутник [🔒 Ур.2]'
+        : (this.companionActive ? '✨ Спутник: ВКЛ' : '✨ Спутник: ВЫКЛ');
+    }
+    // Live Ready Bounty Count Badge!
+    const readyCount = BOUNTY_CONTRACTS.filter((b) => !this.claimedBounties.has(b.id) && (this.bountyProgress[b.id] || 0) >= b.need).length;
+    const bBtn = document.getElementById('btn-open-bounty');
+    if (bBtn) {
+      bBtn.textContent = readyCount > 0 ? `📜 Доска Заказов (${readyCount}!)` : '📜 Доска Заказов';
+      bBtn.style.borderColor = readyCount > 0 ? '#4ade80' : 'rgba(255, 206, 102, 0.45)';
+    }
+
     this.ensureCompanionMesh();
-    if (!this.companionActive || !this.companionGroup) return;
+    if (!this.companionUnlocked || !this.companionActive || !this.companionGroup) {
+      if (this.companionGroup) this.companionGroup.visible = false;
+      return;
+    }
     this.companionGroup.visible = true;
 
     const p = this.game.player.pos;
