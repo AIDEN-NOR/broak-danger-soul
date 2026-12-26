@@ -13,6 +13,10 @@ import { WorldEventSystem } from '../systems/worldEventSystem.js';
 import { CombatAndSpecSystem } from '../systems/combatAndSpecSystem.js';
 import { EndgameSystem } from '../systems/endgameSystem.js';
 import { JournalSystem } from '../systems/journalSystem.js';
+import { CombatUiSystem } from '../systems/combatUiSystem.js';
+import { MinimapSystem } from '../systems/minimapSystem.js';
+import { GatherableSystem } from '../systems/gatherableSystem.js';
+import { StoryCutsceneSystem } from './storyCutscenes.js';
 import { WORLD_RADIUS, FRONTIER } from '../data/frontier.js';
 import { DUNGEONS } from '../data/dungeons.js';
 import { CONTINENTS, TALENT_TREE, DEVIL_TRIALS, SKY_GOD_QUESTS } from '../data/continents.js';
@@ -51,7 +55,8 @@ import {
   createMountModel,
   createQuestMarkerSprite,
   createAskeladdModel,
-  createScientistModel
+  createScientistModel,
+  createArchangelGodModel
 } from '../entities/models.js';
 
 class BroakDangerSoulGame {
@@ -180,6 +185,9 @@ class BroakDangerSoulGame {
     this.combatSpecSys = new CombatAndSpecSystem(this);
     this.endgameSys = new EndgameSystem(this);
     this.journalSys = new JournalSystem(this);
+    this.combatUiSys = new CombatUiSystem(this);
+    this.minimapSys = new MinimapSystem(this);
+    this.storyCutscenes = new StoryCutsceneSystem(this);
     this.initUI();
     this.initEvents();
     this.bootstrap();
@@ -687,6 +695,14 @@ class BroakDangerSoulGame {
     this.mount.root.visible = false;
     this.hero.root.add(this.mount.root);
 
+    // Archangel / God 3D Model at Sky Islands Throne + Interactive 3D Gatherable Nodes
+    if (this.world.godThronePos) {
+      this.archangelGod = createArchangelGodModel(this.models);
+      this.archangelGod.root.position.copy(this.world.godThronePos);
+      this.scene.add(this.archangelGod.root);
+    }
+    this.gatherableSystem = new GatherableSystem(this);
+
     // Classic WoW / Aion 3D Floating Quest Markers (! / ?) above major NPCs!
     const addMarker = (parent, y = 4.4) => {
       const mExcl = createQuestMarkerSprite('!', '#ffd740');
@@ -981,7 +997,7 @@ class BroakDangerSoulGame {
         this.keys.KeyX = false;
       }
       if (!this.modalOpen && ['KeyV','KeyQ','ArrowLeft','ArrowRight'].includes(code)) this.lockOn = false;
-      if (!this.modalOpen && code === 'KeyB') return this.toggleRun();
+      if (code === 'Escape' && this.storyCutscenes?.active) return this.storyCutscenes.stopCutscene();
       if (!this.modalOpen && code === 'KeyZ') return this.faceWaypoint();
       if (!this.modalOpen && code === 'KeyK') {
         this.cameraShake = !this.cameraShake;
@@ -1003,6 +1019,7 @@ class BroakDangerSoulGame {
       if (code === 'KeyU' && !this.modalOpen) return this.combatSpecSys?.activateDragonForm();
       if (code === 'KeyY' && !this.modalOpen) return this.eatQuickFood();
       if (code === 'KeyB' && !this.modalOpen) return this.useManaPotion();
+      if (code === 'KeyN' && !this.modalOpen) return this.useAntiBurnPotion();
       if (code === (kb.mount || 'KeyG') && !this.modalOpen) return this.toggleMount();
       if (code === (kb.ranged || 'KeyX') && !this.modalOpen) return this.useRangedAttack();
       if (code === 'Escape' && this.modalOpen) {
@@ -1635,7 +1652,7 @@ class BroakDangerSoulGame {
     this.player.potions -= 1;
     this.player.potionCooldown = 4.0;
     this.player.hp = Math.min(this.player.maxHp, this.player.hp + 75);
-    sound.playHeal();
+    sound.playPotionDrink();
     this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), 0x66ff99, 18);
     this.spawnFloatingText(this.player.pos, '+75 HP', 'heal');
   }
@@ -1728,6 +1745,7 @@ class BroakDangerSoulGame {
       }
     }
     if (this.worldEventSys?.tryInteract()) return;
+    if (this.gatherableSystem?.tryHarvestNearest()) { sound.playCoinClink(); return; }
     // 3D Harvestable Resource Nodes (Ore Veins, Frost Crystals, Gold, Herbs & Honey!)
     for (const node of this.world.gatherNodes || []) {
       if (node.cooldown <= 0 && this.player.pos.distanceTo(node.pos) < 5.5) {
@@ -2478,6 +2496,8 @@ class BroakDangerSoulGame {
       this.clearTelegraphs();
       sound.playQuestComplete();
       this.showBanner('📖🔥 ОТШЕЛЬНИК — ИСТИННЫЙ ДЬЯВОЛ ПОВЕРЖЕН! ПОЛУЧЕНА ОБЛОЖКА БИБЛИИ + 10 ЛИСТОВ! ПЛАМЯ ПОГАСЛО · ПУТЬ К БОГУ НА НЕБЕСНЫЕ ОСТРОВА ОТКРЫТ!');
+      const endId = this.player.pagesCount >= 50 ? 'true_bible' : (this.player.moralPath === 'ash' ? 'new_devil' : this.player.moralPath === 'light' ? 'ascension' : 'balance');
+      setTimeout(() => this.storyCutscenes?.playEndingCutscene(endId), 1400);
       this.saveGame();
       return;
     }
@@ -2622,9 +2642,10 @@ class BroakDangerSoulGame {
     this.scene.add(this.burningStartGroup);
 
     if (!this.enemies.some((e) => e.isHermitTrueDevil)) {
-      const model = createEnemyModel('devil_boss', this.models, 'devil_boss');
+      const model = createEnemyModel('hermit_true_devil', this.models, 'hermit_true_devil');
       model.meshRoot.scale.setScalar(2.45);
       model.baseScale = 2.45;
+      this.storyCutscenes?.playHermitRevealCutscene();
       const pos = new THREE.Vector3(hLoc.x, hy, hLoc.z - 2);
       model.root.position.copy(pos);
       this.scene.add(model.root);
@@ -2987,6 +3008,7 @@ class BroakDangerSoulGame {
             this.player.infusedArm = true;
             this.player.blockShield = 200;
             this.player.talentPoints = (this.player.talentPoints || 0) + 2;
+            this.storyCutscenes?.playSoulTransferCutscene(this.player.pos);
             this.showBanner(`😈🛡️ ЧАСТЬ I ПОВЕРЖЕНА! Её душа УЛЕТЕЛА КО ВТОРОЙ ЧАСТИ (Часть II стала СИЛЬНЕЕ!) · +10 📜 + «Рука Стража Пепла» (200 Блока)!${dropMsg}`);
           } else if (part === 2) {
             this.player.infusedHeart = true;
@@ -3255,10 +3277,25 @@ class BroakDangerSoulGame {
     }
     this.player.manaPotions -= 1;
     this.player.mana = Math.min(this.player.maxMana || 100, (this.player.mana || 0) + 100);
-    sound.playHeal();
+    sound.playPotionDrink();
     this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0x56dcff, 22);
     this.spawnFloatingText(this.player.pos.clone().add(new THREE.Vector3(0, 2.2, 0)), '+100 💧 Маны', 'heal');
     this.saveGame();
+  }
+
+  getAntiBurnCount() {
+    const ab = FOOD_RECIPES.find((r) => r.isAntiBurnPotion);
+    return ab && this.player.foodBag ? (this.player.foodBag[ab.id] || 0) : 0;
+  }
+
+  useAntiBurnPotion() {
+    if (!this.started || this.player.dead) return;
+    const ab = FOOD_RECIPES.find((r) => r.isAntiBurnPotion);
+    if (!ab || this.getAntiBurnCount() <= 0) {
+      return this.showBanner('🧊 Нет Зелий Против Горения! Скрафти в окне Крафта [P] (или собери Ледяные Кристаллы)!');
+    }
+    this.eatFood(ab.id);
+    sound.playPotionDrink();
   }
 
   // ===== FACTION AUTHORITY (REPUTATION) & RANGED MASTERY XP =====
@@ -3938,6 +3975,7 @@ class BroakDangerSoulGame {
       this.hellBurnTick = (this.hellBurnTick || 0) + dt;
       if (this.hellBurnTick >= 1.0) {
         this.hellBurnTick -= 1.0;
+        sound.playHellCrackle();
         this.player.hp = Math.max(0, this.player.hp - 10);
         this.spawnFloatingText(this.player.pos.clone().add(new THREE.Vector3(0, 2.5, 0)), '🔥 -10 (АД)', 'enemy-hit');
         if (!this.hellWarnAt || this.elapsed > this.hellWarnAt) {
@@ -4802,6 +4840,31 @@ class BroakDangerSoulGame {
       this.stats.playSeconds = (this.stats.playSeconds || 0) + dt;
       this.worldEventSys?.update(dt);
       this.combatSpecSys?.update(dt);
+      this.combatUiSys?.update(dt, this.elapsed);
+      this.minimapSys?.update();
+      this.gatherableSystem?.update(dt, this.elapsed);
+      this.storyCutscenes?.update(dt, this.elapsed);
+      this.archangelGod?.animate(this.elapsed);
+      // Periodic Boss AoE Ground Telegraph for active bosses/dragons in combat!
+      this._bossAoeTimer = (this._bossAoeTimer || 0) + dt;
+      if (this._bossAoeTimer >= 4.2) {
+        this._bossAoeTimer = 0;
+        const boss = this.enemies.find((e) => e.alive && (e.isBoss || e.isDragon) && e.pos.distanceTo(this.player.pos) < 22);
+        if (boss) {
+          this.combatUiSys?.spawnAoETelegraph(this.player.pos.clone(), boss.isDragon ? 6.2 : 5.2, 1.5, Math.round((boss.damage || 35) * 0.85), boss.name);
+          if (boss.isDragon) sound.playDragonRoar();
+        }
+      }
+      // Procedural Footsteps SFX when moving
+      const moving = this.keys.KeyW || this.keys.KeyS || this.keys.KeyA || this.keys.KeyD || this.autoRun;
+      if (moving && !this.player.mounted && !this.player.dead) {
+        this._stepSfxTimer = (this._stepSfxTimer || 0) + dt;
+        if (this._stepSfxTimer >= 0.36) {
+          this._stepSfxTimer = 0;
+          const surf = this.player.pos.z < -560 ? 'hell' : (this.player.pos.x < -250 ? 'snow' : (this.activeDungeon ? 'stone' : 'grass'));
+          sound.playFootstep(surf);
+        }
+      }
     }
     this.updateCamera(dt);
     this.world.weather.update(this.player.pos, this.started ? dt : 0, this.elapsed,

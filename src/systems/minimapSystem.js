@@ -1,0 +1,203 @@
+/**
+ * MinimapSystem (v0.28)
+ * Live circular radar minimap in the top-right corner with:
+ * - Biome tint, rotating/fixed compass (N/E/S/W)
+ * - Player directional arrow
+ * - NPCs (! / ?), Dragons (orange diamond), Dungeon portals (purple),
+ *   Gatherable nodes (green), Enemies (red dots)
+ */
+export class MinimapSystem {
+  constructor(game) {
+    this.game = game;
+    this.radiusPx = 76;
+    this.worldRange = 135; // meters visible from center to rim
+    this.canvas = null;
+    this.ctx = null;
+    this.mount();
+  }
+
+  mount() {
+    if (document.getElementById('minimap-wrap')) return;
+    const style = document.createElement('style');
+    style.id = 'v028-minimap-css';
+    style.textContent = `
+      #minimap-wrap {
+        position: fixed; top: 14px; right: 14px; z-index: 42;
+        width: 162px; height: 162px; border-radius: 50%;
+        background: radial-gradient(circle, rgba(16, 22, 34, 0.92), rgba(8, 10, 18, 0.96));
+        border: 2.5px solid rgba(255, 206, 102, 0.72);
+        box-shadow: 0 8px 26px rgba(0, 0, 0, 0.65), inset 0 0 18px rgba(0,0,0,0.8);
+        display: flex; align-items: center; justify-content: center;
+        pointer-events: none;
+      }
+      #minimap-canvas { width: 152px; height: 152px; border-radius: 50%; }
+      #minimap-zone-lbl {
+        position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%);
+        background: rgba(10, 12, 20, 0.85); border: 1px solid rgba(255,206,102,0.4);
+        color: #ffe3a3; font-size: 10.5px; font-weight: 700; padding: 2px 9px;
+        border-radius: 99px; white-space: nowrap; font-family: system-ui, sans-serif;
+      }
+    `;
+    document.head.appendChild(style);
+
+    const wrap = document.createElement('div');
+    wrap.id = 'minimap-wrap';
+    wrap.innerHTML = `
+      <canvas id="minimap-canvas" width="152" height="152"></canvas>
+      <div id="minimap-zone-lbl">Старинная Русь</div>
+    `;
+    document.body.appendChild(wrap);
+    this.canvas = document.getElementById('minimap-canvas');
+    this.ctx = this.canvas.getContext('2d');
+  }
+
+  update() {
+    const wrap = document.getElementById('minimap-wrap');
+    if (wrap) wrap.style.display = this.game.started ? 'flex' : 'none';
+    if (!this.ctx || !this.game.player?.pos || !this.game.started) return;
+    const ctx = this.ctx;
+    const W = this.canvas.width;
+    const H = this.canvas.height;
+    const cx = W / 2;
+    const cy = H / 2;
+    const R = W / 2 - 4;
+    const px = this.game.player.pos.x;
+    const pz = this.game.player.pos.z;
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.clip();
+
+    // Biome tint
+    const inHell = (!this.game.activeDungeon && pz < -560) || Boolean(this.game.activeDungeon?.def?.isDevilDungeon);
+    const inSky = Boolean(this.game.player.pos.y > 40);
+    const bgGrad = ctx.createRadialGradient(cx, cy, 8, cx, cy, R);
+    if (inHell) {
+      bgGrad.addColorStop(0, '#3a100c');
+      bgGrad.addColorStop(1, '#180506');
+    } else if (inSky) {
+      bgGrad.addColorStop(0, '#2a4670');
+      bgGrad.addColorStop(1, '#12213d');
+    } else {
+      bgGrad.addColorStop(0, '#1c3128');
+      bgGrad.addColorStop(1, '#0d171c');
+    }
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle radar rings
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 1;
+    for (const frac of [0.35, 0.7]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, R * frac, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    const scale = R / this.worldRange;
+    const toScreen = (wx, wz) => {
+      const dx = (wx - px) * scale;
+      const dz = (wz - pz) * scale;
+      const dist = Math.hypot(dx, dz);
+      if (dist > R - 5) {
+        return { x: cx + (dx / dist) * (R - 5), y: cy + (dz / dist) * (R - 5), clamped: true };
+      }
+      return { x: cx + dx, y: cy + dz, clamped: false };
+    };
+
+    // 1. Gatherable resource nodes (small green dots)
+    const nodes = this.game.gatherableSystem?.nodes || [];
+    for (const n of nodes) {
+      if (!n.available) continue;
+      const pt = toScreen(n.x, n.z);
+      if (pt.clamped) continue;
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 2. Dungeon Portals (purple squares)
+    for (const d of this.game.world?.dungeonPortals || []) {
+      const pos = d.pos || d.mesh?.position;
+      if (!pos) continue;
+      const pt = toScreen(pos.x, pos.z);
+      ctx.fillStyle = '#c084fc';
+      ctx.fillRect(pt.x - 3, pt.y - 3, 6, 6);
+    }
+
+    // 3. Enemies & Bosses / Dragons
+    for (const e of this.game.enemies || []) {
+      if (!e.alive || !e.pos) continue;
+      const pt = toScreen(e.pos.x, e.pos.z);
+      if (pt.clamped && !e.isBoss && !e.isDragon) continue;
+      if (e.isDragon || e.isBoss) {
+        ctx.fillStyle = e.isDragon ? '#fb923c' : '#f43f5e';
+        ctx.beginPath();
+        ctx.moveTo(pt.x, pt.y - 5);
+        ctx.lineTo(pt.x + 5, pt.y);
+        ctx.lineTo(pt.x, pt.y + 5);
+        ctx.lineTo(pt.x - 5, pt.y);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // 4. Key NPCs (gold dots)
+    const npcList = [
+      this.game.hermit, this.game.king, this.game.blacksmith, this.game.seraphim,
+      this.game.askeladd, this.game.scientist, this.game.savvaMerchant
+    ].filter(Boolean);
+    for (const npc of npcList) {
+      const pos = npc.root?.position;
+      if (!pos) continue;
+      const pt = toScreen(pos.x, pos.z);
+      if (pt.clamped) continue;
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 5. Player directional arrow at center
+    const yaw = this.game.player.yaw ?? 0;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(-yaw);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(0, -7);
+    ctx.lineTo(5, 6);
+    ctx.lineTo(0, 3);
+    ctx.lineTo(-5, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.restore();
+
+    // Compass letters N/E/S/W
+    ctx.fillStyle = 'rgba(255, 228, 148, 0.9)';
+    ctx.font = 'bold 9px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('N', cx, 11);
+    ctx.fillText('S', cx, H - 3);
+    ctx.fillText('W', 8, cy + 3);
+    ctx.fillText('E', W - 8, cy + 3);
+
+    const lbl = document.getElementById('minimap-zone-lbl');
+    if (lbl) {
+      if (inHell) lbl.textContent = '🔥 Пекло Ада';
+      else if (inSky) lbl.textContent = '☁️ Небесные Острова';
+      else if (pz > 160) lbl.textContent = '🏰 Княжий Форт';
+      else lbl.textContent = '🌲 Старинная Русь';
+    }
+  }
+}

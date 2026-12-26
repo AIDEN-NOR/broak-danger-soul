@@ -302,26 +302,38 @@ export function createKingModel(models) {
 
 export function createAskeladdModel(models) {
   const root = new THREE.Group();
-  const gltf = models.king || models.villager;
+  const gltf = models.pirate_askeladd || models.king || models.villager;
   const meshRoot = cloneModelScene(gltf, true);
   const { mixer, playAnim } = buildAnimController(meshRoot, gltf);
-  if (meshRoot) { meshRoot.scale.setScalar(1.24); root.add(meshRoot); }
-
-  const hatMat = new THREE.MeshStandardMaterial({ color: 0x1b151e, roughness: 0.6 });
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.72, 0.14, 3), hatMat);
-  brim.position.y = 3.05;
-  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.42, 8), hatMat);
-  crown.position.y = 3.25;
-  const feather = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.85, 5), new THREE.MeshBasicMaterial({ color: 0xff2e44 }));
-  feather.position.set(0.35, 3.45, 0);
-  feather.rotation.z = -0.45;
-  const cloak = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.85, 0.14), new THREE.MeshStandardMaterial({ color: 0x7a1222, roughness: 0.8 }));
-  cloak.position.set(0, 1.6, -0.52);
-  cloak.rotation.x = 0.14;
+  if (meshRoot) { meshRoot.scale.setScalar(1.26); root.add(meshRoot); }
   const light = new THREE.PointLight(0xff4252, 4.2, 14);
   light.position.set(0, 2.8, 0.8);
-  root.add(brim, crown, feather, cloak, light);
+  root.add(light);
   return { root, mixer, playAnim };
+}
+
+export function createArchangelGodModel(models) {
+  const root = new THREE.Group();
+  const gltf = models.archangel_god || models.hero;
+  const meshRoot = cloneModelScene(gltf, true);
+  const { mixer, playAnim } = buildAnimController(meshRoot, gltf);
+  if (meshRoot) { meshRoot.scale.setScalar(2.05); root.add(meshRoot); }
+  const wingL = meshRoot?.getObjectByName('Wing_L');
+  const wingR = meshRoot?.getObjectByName('Wing_R');
+  const light = new THREE.PointLight(0xffe799, 10.0, 32);
+  light.position.set(0, 4.8, 1.4);
+  root.add(light);
+  return {
+    root,
+    mixer,
+    playAnim,
+    animate: (t) => {
+      const flap = Math.sin(t * 2.2) * 0.16;
+      if (wingL) wingL.rotation.y = flap;
+      if (wingR) wingR.rotation.y = -flap;
+      root.position.y += Math.sin(t * 1.8) * 0.002;
+    }
+  };
 }
 
 export function createScientistModel(models) {
@@ -380,8 +392,35 @@ export function createSpiritModel() {
   return { root, core, halo, chains };
 }
 
-export function createDragonBossModel() {
+export function createDragonBossModel(models = null) {
   const root = new THREE.Group();
+  const gltf = models && models.ancient_dragon;
+  if (gltf) {
+    const meshRoot = cloneModelScene(gltf, false);
+    if (meshRoot) {
+      meshRoot.scale.setScalar(1.55);
+      meshRoot.position.y = 1.2;
+      root.add(meshRoot);
+    }
+    const wingL = meshRoot?.getObjectByName('Wing_L');
+    const wingR = meshRoot?.getObjectByName('Wing_R');
+    const dragonGlow = new THREE.PointLight(0xff4d14, 9.5, 34);
+    dragonGlow.position.set(0, 4.2, 2.2);
+    root.add(dragonGlow);
+    return {
+      root,
+      meshRoot: meshRoot || root,
+      mixer: null,
+      playAnim: () => {},
+      baseScale: 1.55,
+      animateDragon: (t) => {
+        const flap = Math.sin(t * 4.0) * 0.36;
+        if (wingL) wingL.rotation.z = flap;
+        if (wingR) wingR.rotation.z = -flap;
+        if (meshRoot) meshRoot.position.y = 1.2 + Math.sin(t * 2.4) * 0.25;
+      }
+    };
+  }
   const bodyMat = new THREE.MeshStandardMaterial({ color: 0x3b1214, roughness: 0.45, metalness: 0.35 });
   const bellyMat = new THREE.MeshStandardMaterial({ color: 0x8f2d14, emissive: 0x591404, emissiveIntensity: 0.6, roughness: 0.5 });
   const wingMat = new THREE.MeshStandardMaterial({ color: 0x611612, emissive: 0x3d0904, emissiveIntensity: 0.5, roughness: 0.6, side: THREE.DoubleSide });
@@ -690,11 +729,43 @@ export function createDevilBossModel(models = null) {
   return { root, meshRoot: root, mixer: null, playAnim: () => {}, baseScale: 1.0, animateDragon: () => {} };
 }
 
+export function createHermitTrueDevilModel(models = null) {
+  const root = new THREE.Group();
+  const gltf = models && (models.hermit_true_devil || models.devil_boss);
+  if (gltf) {
+    const meshRoot = cloneModelScene(gltf, true);
+    const { mixer, playAnim } = buildAnimController(meshRoot, gltf);
+    if (meshRoot) {
+      meshRoot.scale.setScalar(2.45);
+      root.add(meshRoot);
+    }
+    const wingL = meshRoot?.getObjectByName('Wing_L');
+    const wingR = meshRoot?.getObjectByName('Wing_R');
+    const glow = new THREE.PointLight(0xff2a00, 11.5, 38);
+    glow.position.set(0, 4.6, 1.8);
+    root.add(glow);
+    return {
+      root,
+      meshRoot: meshRoot || root,
+      mixer,
+      playAnim,
+      baseScale: 2.45,
+      animateDragon: (t) => {
+        const f = Math.sin(t * 4.2) * 0.32;
+        if (wingL) wingL.rotation.y = f;
+        if (wingR) wingR.rotation.y = -f;
+      }
+    };
+  }
+  return createDevilBossModel(models);
+}
+
 export function createEnemyModel(type, models, modelOverrideKey = null) {
   const key = modelOverrideKey || type;
-  if (key === 'dragon_boss') return createDragonBossModel();
+  if (key === 'dragon_boss') return createDragonBossModel(models);
   if (key === 'ice_giant_boss') return createIceGiantBossModel();
   if (key === 'fire_golem_boss') return createFireGolemBossModel();
+  if (key === 'hermit_true_devil') return createHermitTrueDevilModel(models);
   if (key === 'devil_boss') return createDevilBossModel(models);
   const root = new THREE.Group();
   const gltf = models[modelOverrideKey || type];

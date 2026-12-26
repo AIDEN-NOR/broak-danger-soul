@@ -155,6 +155,41 @@ class SoundEngine {
       setTimeout(() => this.playTone(n, n * 1.01, 0.3, 'triangle', 0.12), i * 110);
     });
   }
+
+  // ===== v0.28 Ambient & Action SFX =====
+  playFootstep(surface = 'grass') {
+    const freqMap = { grass: 420, snow: 720, stone: 1350, hell: 960 };
+    const volMap = { grass: 0.032, snow: 0.038, stone: 0.045, hell: 0.042 };
+    this.playNoise(0.055, (volMap[surface] || 0.032) * (this.sfxVol ?? 0.85), freqMap[surface] || 500);
+    if (surface === 'stone' || surface === 'hell') {
+      this.playTone(130 + Math.random() * 45, 70, 0.045, 'triangle', 0.025);
+    }
+  }
+
+  playDragonRoar() {
+    this.playTone(95, 36, 1.05, 'sawtooth', 0.22);
+    this.playTone(185, 72, 0.85, 'triangle', 0.14);
+    this.playNoise(0.95, 0.20, 480);
+  }
+
+  playHellCrackle() {
+    this.playNoise(0.11, 0.035 * (this.sfxVol ?? 0.85), 1900 + Math.random() * 900);
+  }
+
+  playPotionDrink() {
+    this.playTone(320, 580, 0.12, 'sine', 0.09);
+    setTimeout(() => this.playTone(460, 740, 0.14, 'sine', 0.09), 95);
+    setTimeout(() => this.playTone(620, 920, 0.16, 'triangle', 0.08), 185);
+  }
+
+  playCoinClink() {
+    this.playTone(1480, 1520, 0.09, 'sine', 0.08);
+    setTimeout(() => this.playTone(1980, 2040, 0.12, 'sine', 0.07), 65);
+  }
+
+  playDialogueChime(pitch = 1.0) {
+    this.playTone(340 * pitch, 420 * pitch, 0.08, 'triangle', 0.06);
+  }
 }
 
 export const sound = new SoundEngine();
