@@ -20,6 +20,7 @@ import { LootAndJuiceSystem } from '../systems/lootAndJuiceSystem.js';
 import { CompanionAndBountySystem } from '../systems/companionAndBountySystem.js';
 import { WingFlightSystem } from '../systems/wingFlightSystem.js';
 import { AtmosphereSystem } from '../systems/atmosphereSystem.js';
+import { EpicMagicVfxSystem } from '../systems/epicMagicVfxSystem.js';
 import { StoryCutsceneSystem } from './storyCutscenes.js';
 import { WORLD_RADIUS, FRONTIER } from '../data/frontier.js';
 import { DUNGEONS } from '../data/dungeons.js';
@@ -710,6 +711,7 @@ class BroakDangerSoulGame {
     this.gatherableSystem = new GatherableSystem(this);
     this.wingFlightSys = new WingFlightSystem(this);
     this.atmosphereSys = new AtmosphereSystem(this);
+    this.epicVfxSys = new EpicMagicVfxSystem(this);
 
     // Classic WoW / Aion 3D Floating Quest Markers (! / ?) above major NPCs!
     const addMarker = (parent, y = 4.4) => {
@@ -1190,11 +1192,13 @@ class BroakDangerSoulGame {
       this.player.curse = 0;
       this.hero.playAnim('Spellcast_Raise', 0.08, true);
       sound.playHeal();
+      this.epicVfxSys?.spawnRuneCircle(this.player.pos, stone.colorHex, 3.8);
       this.spawnShockwave(this.player.pos, stone.aoeRadius, stone.colorHex);
       this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 1.4, 0)), stone.colorHex, 30);
       this.spawnFloatingText(this.player.pos, `+${stone.heal} HP`, 'heal');
       this.enemies.forEach((e) => {
         if (e.alive && e.pos.distanceTo(this.player.pos) <= stone.aoeRadius + (e.isBoss ? 2 : 0)) {
+          this.epicVfxSys?.spawnIceSpikes(e.pos);
           this.damageEnemy(e, Math.round((stone.damage + stats.bonusDamage) * stats.damageMult), false, 'normal');
         }
       });
@@ -1233,6 +1237,9 @@ class BroakDangerSoulGame {
 
     this.player.stoneCooldown = stone.cooldown;
     this.player.yaw = Math.atan2(target.pos.x - this.player.pos.x, target.pos.z - this.player.pos.z);
+    this.epicVfxSys?.spawnRuneCircle(this.player.pos, stone.colorHex, 3.6);
+    if (stone.id === 'fire') this.epicVfxSys?.spawnFireMeteor(target.pos);
+    else if (stone.id === 'lightning') this.epicVfxSys?.spawnSkyLightningStrike(target.pos);
     this.player.attackAnimTimer = 0.55;
     this.hero.playAnim('Spellcast_Shoot', 0.08, true);
 
@@ -2280,6 +2287,7 @@ class BroakDangerSoulGame {
       this.player.attackAnimTimer = 0.6;
       this.hero.playAnim('Spellcast_Raise', 0.08, true);
       sound.playHeal();
+      this.epicVfxSys?.spawnRuneCircle(this.player.pos, skill.color || 0x38bdf8, 3.2);
       this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), skill.color, 24);
       this.spawnFloatingText(this.player.pos, `+${healAmount}`, 'heal');
       return;
@@ -2314,6 +2322,14 @@ class BroakDangerSoulGame {
 
     const color = counter ? 0x5fffea : skill.color;
     if (skill.id === 'archangel_wing') this.player.wingsTimer = 3.2;
+    if (idx === 0) {
+      this.epicVfxSys?.spawnSlashArc(this.player.pos, this.player.yaw, color);
+    } else {
+      this.epicVfxSys?.spawnRuneCircle(this.player.pos, color, 3.0);
+      if (idx === 1 || idx === 2) this.epicVfxSys?.spawnFireMeteor(target.pos);
+      else if (idx === 3 || idx === 4 || idx === 6) this.epicVfxSys?.spawnSkyLightningStrike(target.pos);
+      else this.epicVfxSys?.spawnIceSpikes(target.pos);
+    }
     sound.playNoise(0.13, 0.055, 1900);
     this.spells.launch(this.hero.handGlow, target, counter ? 'counter' : skill.id, color, point => {
       if (!target.alive && !skill.aoeRadius) return;
@@ -4891,6 +4907,7 @@ class BroakDangerSoulGame {
       this.companionBountySys?.update(dt, this.elapsed);
       this.wingFlightSys?.update(dt, this.elapsed);
       this.atmosphereSys?.update(dt, this.elapsed);
+      this.epicVfxSys?.update(dt);
       this.storyCutscenes?.update(dt, this.elapsed);
       this.archangelGod?.animate(this.elapsed);
       // Periodic Boss AoE Ground Telegraph for active bosses/dragons in combat!
