@@ -353,12 +353,54 @@ export function buildContinentsAndOcean(scene, textures, addProp, getTerrainHeig
   flyingAirship.group.visible = false;
   scene.add(flyingAirship.group);
 
+  // 7. 3D INTERACTIVE GATHERING NODES (Ore Veins, Frost Crystals, Gold Veins & Herb/Honey Bushes!)
+  const nodeConfigs = [
+    // Continent I: Rus (Iron Ore & Herbs right near Hermit, roads & Fort!)
+    { x: 14, z: 28, res: 'herbs', qty: 2, bonus: 'honey', label: 'Куст Целебных Трав', color: 0x55ff88 },
+    { x: -16, z: 32, res: 'iron_ore', qty: 2, label: 'Железная Жила', color: 0x9fb8d4 },
+    { x: 22, z: 8, res: 'herbs', qty: 2, label: 'Дикие Травы и Мёд', bonus: 'honey', color: 0x66ff99 },
+    { x: -28, z: -12, res: 'iron_ore', qty: 3, label: 'Богатая Железная Жила', color: 0x9fb8d4 },
+    { x: 16, z: 120, res: 'iron_ore', qty: 3, label: 'Руда Княжьего Тракта', color: 0x9fb8d4 },
+    { x: -18, z: 160, res: 'herbs', qty: 3, bonus: 'honey', label: 'Медовые Травы Форта', color: 0x66ff99 },
+    // Continent II: Ice Kingdom (Frost Crystals & Iron)
+    { x: -660, z: -10, res: 'frost_crystal', qty: 2, label: 'Ледяной Кристалл Севера', color: 0x6ee7ff },
+    { x: -780, z: 20, res: 'frost_crystal', qty: 3, label: 'Глыба Морозного Кристалла', color: 0x6ee7ff },
+    { x: -690, z: 55, res: 'herbs', qty: 2, bonus: 'honey', label: 'Северные Травы', color: 0x55ffbb },
+    // Continent III: Golden Empire (Gold Veins & Honey)
+    { x: 660, z: -10, res: 'gold_ingot', qty: 2, label: 'Золотая Жила Солнцеграда', color: 0xffd740 },
+    { x: 785, z: 15, res: 'gold_ingot', qty: 3, label: 'Богатая Золотая Жила', color: 0xffd740 },
+    { x: 675, z: 75, res: 'honey', qty: 3, bonus: 'herbs', label: 'Дикая Пасека Солнцеграда', color: 0xffb833 }
+  ];
+  const gatherNodes = nodeConfigs.map((cfg, idx) => {
+    const ny = getTerrainHeight(cfg.x, cfg.z);
+    const group = new THREE.Group();
+    group.position.set(cfg.x, ny, cfg.z);
+    const isHerb = cfg.res === 'herbs' || cfg.res === 'honey';
+    const mesh = new THREE.Mesh(
+      isHerb ? new THREE.DodecahedronGeometry(0.95, 1) : new THREE.OctahedronGeometry(1.15, 0),
+      new THREE.MeshStandardMaterial({ color: cfg.color, emissive: cfg.color, emissiveIntensity: 0.45, roughness: 0.35, metalness: isHerb ? 0.1 : 0.65 })
+    );
+    mesh.position.y = 0.85;
+    const sparkle = new THREE.PointLight(cfg.color, 2.8, 9);
+    sparkle.position.y = 1.6;
+    group.add(mesh, sparkle);
+    scene.add(group);
+    animatedProps.push((t) => {
+      if (group.visible) {
+        mesh.rotation.y = t * 0.9 + idx;
+        mesh.position.y = 0.85 + Math.sin(t * 2.2 + idx) * 0.12;
+      }
+    });
+    return { ...cfg, pos: new THREE.Vector3(cfg.x, ny, cfg.z), group, cooldown: 0 };
+  });
+
   return {
     airshipDocks,
     flyingAirship,
     devilAltarPos,
     godThronePos,
     skyAltars,
+    gatherNodes,
     scientistPos: new THREE.Vector3(scX, scY, scZ),
     askeladdPos: new THREE.Vector3(pX, pY, pZ),
     provocateurPos: new THREE.Vector3(prX, getTerrainHeight(prX, prZ), prZ)

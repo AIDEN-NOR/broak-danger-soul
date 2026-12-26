@@ -5,6 +5,8 @@ import { WORLD_RADIUS, FRONTIER } from '../data/frontier.js';
 import { DUNGEONS } from '../data/dungeons.js';
 import { CONTINENTS, TALENT_TREE, DEVIL_TRIALS, SKY_GOD_QUESTS } from '../data/continents.js';
 import { FACTIONS, RANGED_PERKS, FACTION_DIALOGUES } from '../data/factions.js';
+import { RESOURCES, CRAFTED_ITEMS, GEAR_RECIPES, FOOD_RECIPES } from '../data/crafting.js';
+Object.assign(ITEMS, CRAFTED_ITEMS);
 import { buildDungeonInstance } from '../world/dungeonBuilder.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -68,6 +70,7 @@ class BroakDangerSoulGame {
     this.airshipFlight = null;
     this.comboCount = 0;
     this.comboTimer = 0;
+    this.hitLane = 0;
 
     this.player = {
       pos: new THREE.Vector3(0, getTerrainHeight(0, 42), 42),
@@ -97,6 +100,12 @@ class BroakDangerSoulGame {
       rangedXpToNext: 60,
       rangedCooldown: 0,
       rangedShotCount: 0,
+      craftingLevel: 1,
+      craftingXp: 0,
+      craftingXpToNext: 60,
+      resources: { iron_ore: 3, frost_crystal: 0, gold_ingot: 0, dragon_scale: 0, herbs: 3, meat: 2, honey: 1 },
+      foodBag: { food_hermit_soup: 1 },
+      activeFoodBuff: null, // { id, name, icon, remaining, buff }
       mounted: false,
       unlockedStones: [], // 'fire', 'lightning', 'water', 'air'
       activeStone: null,
@@ -157,6 +166,7 @@ class BroakDangerSoulGame {
 
     this.enemies = [];
     this.selectedTarget = null;
+    this.lockOn = false;
     this.vfxList = [];
     this.telegraphs = [];
     this.emberTimer = 0;
@@ -231,10 +241,12 @@ class BroakDangerSoulGame {
     });
 
     const enh = this.player.enhancements || { weapon: 0, stigma: 0, relic: 0 };
+    const craftPowerMult = 1 + ((this.player.craftingLevel || 1) - 1) * 0.05;
     ['weapon', 'stigma', 'relic'].forEach((slotKey) => {
       const item = ITEMS[this.player.equipped[slotKey]];
       if (!item || !item.stats) return;
-      const mult = 1 + (enh[slotKey] || 0) * 0.12;
+      const isCrafted = item.id.startsWith('craft_');
+      const mult = (1 + (enh[slotKey] || 0) * 0.12) * (isCrafted ? craftPowerMult : 1.0);
       bonusDamage += Math.round((item.stats.damage || 0) * mult);
       bonusHp += Math.round((item.stats.maxHp || 0) * mult);
       crit += (item.stats.crit || 0) * mult;
@@ -242,6 +254,17 @@ class BroakDangerSoulGame {
       lifesteal += (item.stats.lifesteal || 0) * mult;
       speed += item.stats.speed || 0;
     });
+
+    // Apply Active Food Buff stats!
+    if (this.player.activeFoodBuff && this.player.activeFoodBuff.remaining > 0) {
+      const fb = this.player.activeFoodBuff.buff || {};
+      if (fb.damage) bonusDamage += Math.round(fb.damage * craftPowerMult);
+      if (fb.maxHp) bonusHp += Math.round(fb.maxHp * craftPowerMult);
+      if (fb.crit) crit += fb.crit;
+      if (fb.defense) defense += fb.defense;
+      if (fb.speed) speed += fb.speed;
+      if (fb.cdr) cdr += fb.cdr;
+    }
 
     const rawMaxHp = this.player.baseMaxHp + (this.player.level - 1) * 32 + bonusHp;
     const maxHp = Math.max(80, Math.round(rawMaxHp * (1 - (tb.hpPenaltyPct || 0))));
@@ -337,6 +360,11 @@ class BroakDangerSoulGame {
         rangedLevel: this.player.rangedLevel,
         rangedXp: this.player.rangedXp,
         rangedXpToNext: this.player.rangedXpToNext,
+        craftingLevel: this.player.craftingLevel,
+        craftingXp: this.player.craftingXp,
+        craftingXpToNext: this.player.craftingXpToNext,
+        resources: this.player.resources,
+        foodBag: this.player.foodBag,
         openedChests: this.world.chests.filter(c => c.opened).map(c => c.id),
         collectedPageIds: Array.from(this.collectedPageIds),
         unlockedStones: this.player.unlockedStones,
@@ -371,6 +399,11 @@ class BroakDangerSoulGame {
       this.player.rangedLevel = d.rangedLevel || 1;
       this.player.rangedXp = d.rangedXp || 0;
       this.player.rangedXpToNext = d.rangedXpToNext || 60;
+      this.player.craftingLevel = d.craftingLevel || 1;
+      this.player.craftingXp = d.craftingXp || 0;
+      this.player.craftingXpToNext = d.craftingXpToNext || 60;
+      this.player.resources = { iron_ore: 3, frost_crystal: 0, gold_ingot: 0, dragon_scale: 0, herbs: 3, meat: 2, honey: 1, ...(d.resources || {}) };
+      this.player.foodBag = d.foodBag || { food_hermit_soup: 1 };
       this.player.unlockedStones = d.unlockedStones || [];
       this.player.inventory = d.inventory || ['temple_staff', 'birch_amulet', 'novice_robe'];
       this.player.equipped = d.equipped || { weapon: 'temple_staff', stigma: 'birch_amulet', relic: 'novice_robe' };
@@ -651,6 +684,8 @@ class BroakDangerSoulGame {
       stoneBadge: document.getElementById('stone-badge'),
       targetFrame: document.getElementById('target-frame'),
       targetName: document.getElementById('target-name'),
+      lockButton: document.getElementById('lock-target'),
+      rangeHint: document.getElementById('range-hint'),
       targetLevel: document.getElementById('target-level'),
       targetHpBar: document.getElementById('target-hp-bar'),
       targetHpText: document.getElementById('target-hp-text'),
@@ -747,6 +782,7 @@ class BroakDangerSoulGame {
       this.composer.setSize(window.innerWidth, window.innerHeight);
     });
 
+    this.ui.lockButton.onclick = () => this.toggleLock();
     this.ui.runButton.onclick = () => this.toggleRun();
     this.ui.focusButton.onclick = () => this.faceWaypoint();
     window.addEventListener('blur', () => {
@@ -764,6 +800,13 @@ class BroakDangerSoulGame {
       this.keys[code] = true;
       if (!this.started || this.player.dead) return;
       if (['KeyW','KeyS','ArrowUp','ArrowDown','KeyE','Escape'].includes(code)) this.autoRun = false;
+      if (!this.modalOpen && code === 'KeyL') return this.toggleLock();
+      if (!this.modalOpen && code === 'Escape') {
+        this.lockOn = false;
+        this.selectedTarget = null;
+        this.keys.KeyX = false;
+      }
+      if (!this.modalOpen && ['KeyV','KeyQ','ArrowLeft','ArrowRight'].includes(code)) this.lockOn = false;
       if (!this.modalOpen && code === 'KeyB') return this.toggleRun();
       if (!this.modalOpen && code === 'KeyZ') return this.faceWaypoint();
       if (!this.modalOpen && code === 'KeyK') {
@@ -780,6 +823,8 @@ class BroakDangerSoulGame {
       if (code === 'KeyM') return this.toggleWorldMap();
       if (code === 'KeyT') return this.toggleTalents();
       if (code === 'KeyJ') return this.toggleQuestLog();
+      if (code === 'KeyP') return this.toggleCraftModal();
+      if (code === 'KeyY' && !this.modalOpen) return this.eatQuickFood();
       if (code === 'KeyG' && !this.modalOpen) return this.toggleMount();
       if (code === 'KeyX' && !this.modalOpen) return this.useRangedAttack();
       if (code === 'Escape' && this.modalOpen) {
@@ -789,6 +834,7 @@ class BroakDangerSoulGame {
         document.getElementById('talent-modal')?.classList.add('hidden');
         document.getElementById('airship-modal')?.classList.add('hidden');
         document.getElementById('quest-log-modal')?.classList.add('hidden');
+        document.getElementById('craft-modal')?.classList.add('hidden');
         this.modalOpen = false;
         return;
       }
@@ -849,6 +895,7 @@ class BroakDangerSoulGame {
     window.addEventListener('mousemove', (e) => {
       if (!this.started || this.modalOpen) return;
       if (document.pointerLockElement === dom) {
+        if (Math.abs(e.movementX) > 2) this.lockOn = false;
         this.targetCamYaw -= e.movementX * 0.0048;
         this.targetCamPitch = Math.max(0.10, Math.min(1.18, this.targetCamPitch + e.movementY * 0.004));
         return;
@@ -857,6 +904,7 @@ class BroakDangerSoulGame {
       const dx = e.clientX - this.lastMouse.x, dy = e.clientY - this.lastMouse.y;
       this.dragDist += Math.hypot(dx, dy);
       this.lastMouse = { x: e.clientX, y: e.clientY };
+      if (this.dragDist > 6 && dx) this.lockOn = false;
       this.targetCamYaw -= dx * 0.008;
       this.targetCamPitch = Math.max(0.10, Math.min(1.18, this.targetCamPitch + dy * 0.006));
     });
@@ -864,6 +912,7 @@ class BroakDangerSoulGame {
     dom.addEventListener('wheel', (e) => {
       if (!this.started || this.modalOpen) return;
       if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 0.65 && Math.abs(e.deltaX) > 1) {
+        this.lockOn = false;
         this.targetCamYaw -= e.deltaX * 0.006;
       } else {
         this.camDistance = Math.max(5.5, Math.min(24, this.camDistance + e.deltaY * 0.01));
@@ -874,6 +923,8 @@ class BroakDangerSoulGame {
     document.getElementById('btn-close-talents')?.addEventListener('click', () => this.toggleTalents(false));
     document.getElementById('btn-open-quests')?.addEventListener('click', () => this.toggleQuestLog());
     document.getElementById('btn-close-quests')?.addEventListener('click', () => this.toggleQuestLog(false));
+    document.getElementById('btn-open-craft')?.addEventListener('click', () => this.toggleCraftModal());
+    document.getElementById('btn-close-craft')?.addEventListener('click', () => this.toggleCraftModal(false));
     document.getElementById('btn-toggle-mount')?.addEventListener('click', () => this.toggleMount());
     document.getElementById('ranged-slot')?.addEventListener('click', () => this.useRangedAttack());
     document.getElementById('btn-close-airship')?.addEventListener('click', () => {
@@ -1403,6 +1454,18 @@ class BroakDangerSoulGame {
     }
   }
 
+  toggleLock() {
+    if (!this.started || this.modalOpen || this.player.dead || this.airshipFlight || this.shipCutscene?.active) return;
+    if (!this.selectedTarget?.alive) this.cycleTarget();
+    if (!this.selectedTarget) return this.showBanner('Поблизости нет противников');
+    this.lockOn = !this.lockOn;
+    if (this.lockOn) this.autoRun = false;
+  }
+
+  shotRange(target) {
+    return (this.player.rangedLevel >= 2 ? 22 : 18) + (target.isBoss ? 3 : 0);
+  }
+
   cycleTarget() {
     const alive = this.enemies.filter((e) => e.alive && e.pos.distanceTo(this.player.pos) < 34)
       .sort((a, b) => a.pos.distanceTo(this.player.pos) - b.pos.distanceTo(this.player.pos));
@@ -1455,6 +1518,25 @@ class BroakDangerSoulGame {
     for (const alt of this.world.skyAltars || []) {
       if (this.player.pos.distanceTo(alt.pos) < 7.0) {
         return this.interactSkyAltar(alt);
+      }
+    }
+    // 3D Harvestable Resource Nodes (Ore Veins, Frost Crystals, Gold, Herbs & Honey!)
+    for (const node of this.world.gatherNodes || []) {
+      if (node.cooldown <= 0 && this.player.pos.distanceTo(node.pos) < 5.5) {
+        node.cooldown = 45;
+        node.group.visible = false;
+        this.addResource(node.res, node.qty);
+        let msg = `${RESOURCES[node.res].icon} Собрано: ${RESOURCES[node.res].name} ×${node.qty}`;
+        if (node.bonus) {
+          this.addResource(node.bonus, 1);
+          msg += ` + ${RESOURCES[node.bonus].icon} ${RESOURCES[node.bonus].name}`;
+        }
+        this.gainCraftingXp(16);
+        sound.playQuestComplete();
+        this.spawnBurst(node.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), node.color, 20);
+        this.showBanner(msg);
+        this.saveGame();
+        return;
       }
     }
     if (this.guardErik && this.player.pos.distanceTo(this.guardErik.root.position) < 6.5) return this.openDialogue('guard_erik');
@@ -2049,6 +2131,19 @@ class BroakDangerSoulGame {
     this.player.gold += goldDrop;
     this.spawnFloatingText(enemy.pos.clone().add(new THREE.Vector3(0, 1.6, 0)), `+${goldDrop} 🪙`, 'crit');
 
+    // Crafting & Cooking Resource Drops from Enemies & Bosses!
+    if (enemy.isBoss) {
+      this.addResource(enemy.isDragon || enemy.id === 'boss_the_devil' ? 'dragon_scale' : 'gold_ingot', 2);
+      this.addResource('meat', 2);
+      this.addResource('honey', 1);
+    } else if (enemy.isElite) {
+      this.addResource(this.player.pos.x < -350 ? 'frost_crystal' : 'iron_ore', 2);
+      this.addResource('meat', 1);
+    } else {
+      if (Math.random() < 0.65) this.addResource(enemy.id === 'wolf' ? 'meat' : 'iron_ore', 1);
+      if (Math.random() < 0.35) this.addResource('herbs', 1);
+    }
+
     // Bible Pages are strictly hard-earned: NO random open-world mob drops!
     // Pages come ONLY from Hermit (+1), Fort King/Priest (+1), and the 8 Dungeons (6 per dungeon = 48)!
     if (this.activeDungeon && enemy.isDungeonEnemy) {
@@ -2142,6 +2237,8 @@ class BroakDangerSoulGame {
   }
 
   respawnPlayer() {
+    this.selectedTarget = null;
+    this.lockOn = false;
     this.autoRun = false;
     if (this.player.mounted) this.toggleMount(false);
     if (this.activeDungeon) this.exitDungeon(true);
@@ -2472,6 +2569,168 @@ class BroakDangerSoulGame {
     }
   }
 
+  // ===== CRAFTING PROFESSION, CRAFTING LEVEL XP & COOKING FOOD BUFFS [P] =====
+  addResource(resId, qty = 1) {
+    if (!this.player.resources) this.player.resources = {};
+    this.player.resources[resId] = (this.player.resources[resId] || 0) + qty;
+  }
+
+  hasResources(cost) {
+    const bag = this.player.resources || {};
+    return Object.entries(cost).every(([k, v]) => (bag[k] || 0) >= v);
+  }
+
+  spendResources(cost) {
+    const bag = this.player.resources || {};
+    Object.entries(cost).forEach(([k, v]) => { bag[k] = Math.max(0, (bag[k] || 0) - v); });
+  }
+
+  gainCraftingXp(xp) {
+    this.player.craftingXp = (this.player.craftingXp || 0) + xp;
+    while (this.player.craftingXp >= (this.player.craftingXpToNext || 60) && (this.player.craftingLevel || 1) < 20) {
+      this.player.craftingXp -= this.player.craftingXpToNext;
+      this.player.craftingLevel = (this.player.craftingLevel || 1) + 1;
+      this.player.craftingXpToNext = Math.round(this.player.craftingXpToNext * 1.35);
+      this.getHeroStats();
+      sound.playQuestComplete();
+      this.showBanner(`⚒️ СИЛА КРАФТА ПОВЫШЕНА ДО УР.${this.player.craftingLevel}! (+5% ко всем скрафченным вещам и еде!)`);
+    }
+  }
+
+  toggleCraftModal(force) {
+    const modal = document.getElementById('craft-modal');
+    if (!modal) return;
+    const open = typeof force === 'boolean' ? force : modal.classList.contains('hidden');
+    if (open) {
+      this.ui.inventoryModal.classList.add('hidden');
+      this.ui.mapModal.classList.add('hidden');
+      this.ui.shopModal.classList.add('hidden');
+      document.getElementById('talent-modal')?.classList.add('hidden');
+      document.getElementById('airship-modal')?.classList.add('hidden');
+      document.getElementById('quest-log-modal')?.classList.add('hidden');
+      this.renderCraftModal();
+      modal.classList.remove('hidden');
+      this.modalOpen = true;
+    } else {
+      modal.classList.add('hidden');
+      this.modalOpen = false;
+    }
+  }
+
+  renderCraftModal() {
+    const lvl = this.player.craftingLevel || 1;
+    const lbl = document.getElementById('craft-level-label');
+    if (lbl) lbl.textContent = `Ур. ${lvl} (${this.player.craftingXp || 0}/${this.player.craftingXpToNext || 60} XP · +${(lvl - 1) * 5}% к статам)`;
+
+    const resBar = document.getElementById('craft-resources-bar');
+    if (resBar) {
+      const bag = this.player.resources || {};
+      resBar.innerHTML = Object.values(RESOURCES).map((r) => `<span>${r.icon} ${r.name}: <b style="color:#ffd740">${bag[r.id] || 0}</b></span>`).join(' · ');
+    }
+
+    const fmtCost = (cost) => Object.entries(cost).map(([k, v]) => `${RESOURCES[k]?.icon || ''}${v}`).join(' ');
+
+    // 1. Craftable Equipment List
+    const gearEl = document.getElementById('craft-gear-list');
+    if (gearEl) {
+      gearEl.innerHTML = '';
+      GEAR_RECIPES.forEach((rec) => {
+        const item = ITEMS[rec.itemId];
+        if (!item) return;
+        const owned = this.player.inventory.includes(rec.itemId);
+        const locked = lvl < rec.reqLevel;
+        const canCraft = !locked && !owned && this.hasResources(rec.cost);
+        const card = document.createElement('div');
+        card.className = `item-card rarity-${item.rarity}`;
+        card.style.cursor = canCraft ? 'pointer' : 'default';
+        card.innerHTML = `<div class="item-icon">${item.icon}</div><div class="item-info"><div class="item-name">${item.name} ${locked ? `🔒 Ур.${rec.reqLevel}` : ''}</div><div class="item-meta">${owned ? '<b style="color:#7cff9e">Уже создано!</b>' : `Ресурсы: <b>${fmtCost(rec.cost)}</b> · +${rec.xp} XP крафта`} · ${item.desc}</div></div>`;
+        if (canCraft) {
+          card.addEventListener('click', () => {
+            this.spendResources(rec.cost);
+            this.player.inventory.push(rec.itemId);
+            this.equipItem(rec.itemId);
+            this.gainCraftingXp(rec.xp);
+            sound.playQuestComplete();
+            this.showBanner(`⚒️ Выковано и надето: «${item.name}»!`);
+            this.saveGame();
+            this.renderCraftModal();
+          });
+        }
+        gearEl.appendChild(card);
+      });
+    }
+
+    // 2. Cooking & Eating Food List
+    const foodEl = document.getElementById('craft-food-list');
+    if (foodEl) {
+      foodEl.innerHTML = '';
+      FOOD_RECIPES.forEach((f) => {
+        const count = (this.player.foodBag && this.player.foodBag[f.id]) || 0;
+        const locked = lvl < f.reqLevel;
+        const canCook = !locked && this.hasResources(f.cost);
+        const card = document.createElement('div');
+        card.className = `item-card ${count > 0 ? 'rarity-epic' : 'rarity-rare'}`;
+        card.innerHTML = `
+          <div class="item-icon">${f.icon}</div>
+          <div class="item-info">
+            <div class="item-name">${f.name} ${locked ? `🔒 Ур.${f.reqLevel}` : `(В сумке: ${count})`}</div>
+            <div class="item-meta">Готовка: <b>${fmtCost(f.cost)}</b> · ${f.desc}</div>
+            <div style="display:flex;gap:8px;margin-top:6px">
+              <button class="fantasy-btn small-btn btn-cook" ${canCook ? '' : 'disabled'}>🔥 Приготовить</button>
+              ${count > 0 ? '<button class="fantasy-btn small-btn primary btn-eat">🍽️ Съесть</button>' : ''}
+            </div>
+          </div>
+        `;
+        card.querySelector('.btn-cook')?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (!this.hasResources(f.cost) || lvl < f.reqLevel) return;
+          this.spendResources(f.cost);
+          if (!this.player.foodBag) this.player.foodBag = {};
+          this.player.foodBag[f.id] = (this.player.foodBag[f.id] || 0) + 1;
+          this.gainCraftingXp(f.xp);
+          sound.playHeal();
+          this.showBanner(`🍲 Приготовлено: «${f.name}» (+${f.xp} XP крафта)!`);
+          this.saveGame();
+          this.renderCraftModal();
+        });
+        card.querySelector('.btn-eat')?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.eatFood(f.id);
+          this.renderCraftModal();
+        });
+        foodEl.appendChild(card);
+      });
+    }
+  }
+
+  eatFood(foodId) {
+    const f = FOOD_RECIPES.find((x) => x.id === foodId);
+    if (!f || !this.player.foodBag || (this.player.foodBag[foodId] || 0) <= 0) return;
+    this.player.foodBag[foodId] -= 1;
+    const stats = this.getHeroStats();
+    const healAmt = Math.round(f.heal * (stats.healMult || 1));
+    this.player.hp = Math.min(this.player.maxHp, this.player.hp + healAmt);
+    this.player.activeFoodBuff = {
+      id: f.id,
+      name: f.name,
+      icon: f.icon,
+      remaining: f.duration,
+      buff: f.buff
+    };
+    this.getHeroStats();
+    sound.playHeal();
+    this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0x66ffbb, 24);
+    this.showBanner(`${f.icon} Съедено «${f.name}»! Бафф активен ${Math.round(f.duration / 60)} мин!`);
+    this.saveGame();
+  }
+
+  eatQuickFood() {
+    const bag = this.player.foodBag || {};
+    const avail = [...FOOD_RECIPES].reverse().find((f) => (bag[f.id] || 0) > 0);
+    if (!avail) return this.showBanner('🍲 В сумке нет еды! Приготовь блюдо в окне Крафта [P]!');
+    this.eatFood(avail.id);
+  }
+
   // ===== FACTION AUTHORITY (REPUTATION) & RANGED MASTERY XP =====
   awardReputation(factionId, amount) {
     if (!this.player.reputation) this.player.reputation = { rus: 0, ice: 0, gold: 0, pirates: 0 };
@@ -2502,7 +2761,8 @@ class BroakDangerSoulGame {
   }
 
   useRangedAttack() {
-    if (!this.started || this.modalOpen || this.player.dead) return;
+    if (!this.started || this.modalOpen || this.player.dead || this.airshipFlight ||
+        this.shipCutscene?.active || this.player.dashTimer > 0) return;
     if ((this.player.rangedCooldown || 0) > 0) return;
 
     if (!this.selectedTarget || !this.selectedTarget.alive) this.cycleTarget();
@@ -2511,7 +2771,7 @@ class BroakDangerSoulGame {
 
     const stats = this.getHeroStats();
     const rLvl = this.player.rangedLevel || 1;
-    const maxRange = 18 + (rLvl >= 2 ? 4 : 0) + (target.isBoss ? 3 : 0);
+    const maxRange = this.shotRange(target);
     if (this.player.pos.distanceTo(target.pos) > maxRange) {
       return this.showBanner(`🏹 Цель слишком далеко (макс. ${maxRange}м)!`);
     }
@@ -2531,43 +2791,45 @@ class BroakDangerSoulGame {
     const dmg = Math.round(baseDmg * rangedBonus * stats.damageMult * (isCrit ? 1.65 : 1.0));
     const isStormShot = rLvl >= 10 && this.player.rangedShotCount % 3 === 0;
 
-    const fireBolt = (delayMs, scaleDmg) => {
-      setTimeout(() => {
+    sound.playNoise(0.11, 0.07, 2400);
+    const color = isStormShot ? 0xffe466 : 0x7ce8ff;
+    const fireBolt = (delay, scaleDmg) => {
+      this.spells.launch(this.hero.handGlow, target, 'arrow', color, point => {
         if (!target.alive) return;
-        this.spells.launch(this.hero.handGlow, target, 'light', isStormShot ? 0xffe466 : 0x7ce8ff, () => {
-          if (!target.alive) return;
-          const dealt = this.damageEnemy(target, Math.round(dmg * scaleDmg), isCrit, isCrit ? 'crit' : 'normal');
-          this.gainRangedXp(14);
-          if (stats.lifesteal > 0 && dealt > 0) {
-            this.player.hp = Math.min(this.player.maxHp, this.player.hp + Math.max(1, Math.round(dealt * stats.lifesteal)));
-          }
-          if (isStormShot) {
-            this.spawnShockwave(target.pos, 5.2, 0xffe466);
-            this.enemies.forEach((e) => {
-              if (e !== target && e.alive && e.pos.distanceTo(target.pos) <= 5.2) {
-                this.damageEnemy(e, Math.round(dmg * 0.65), true, 'crit');
-                if (!e.isBoss) e.stunTimer = Math.max(e.stunTimer, 1.2);
-              }
-            });
-          }
-        });
-      }, delayMs);
+        this.spawnBurst(point, color, isStormShot ? 24 : 10);
+        sound.playNoise(0.08, 0.09, 900);
+        const dealt = this.damageEnemy(target, Math.round(dmg * scaleDmg), isCrit, isCrit ? 'crit' : 'normal');
+        this.gainRangedXp(14);
+        if (stats.lifesteal > 0 && dealt > 0) {
+          this.player.hp = Math.min(this.player.maxHp, this.player.hp + Math.max(1, Math.round(dealt * stats.lifesteal)));
+        }
+        if (isStormShot) {
+          this.spawnShockwave(target.pos, 5.2, 0xffe466);
+          this.enemies.forEach((e) => {
+            if (e !== target && e.alive && e.pos.distanceTo(target.pos) <= 5.2) {
+              this.damageEnemy(e, Math.round(dmg * 0.65), true, 'crit');
+              if (!e.isBoss) e.stunTimer = Math.max(e.stunTimer, 1.2);
+            }
+          });
+        }
+      }, delay);
     };
-
-    fireBolt(0, 1.0);
-    if (stats.doubleShot) fireBolt(120, 0.72);
+    fireBolt(0, 1);
+    if (stats.doubleShot) fireBolt(0.12, 0.72);
   }
 
   // ===== MOUNT [G] (SPECTRAL STEED +80% SPEED!) =====
   toggleRun() {
     if (this.airshipFlight || this.modalOpen || this.player.dead) return;
     if (this.activeDungeon) return this.showBanner('Автобег доступен в открытом мире');
+    this.lockOn = false;
     this.autoRun = !this.autoRun;
     this.blockedTime = 0;
   }
 
   faceWaypoint() {
     if (this.airshipFlight || this.modalOpen || this.player.dead || !this.routeTarget || this.activeDungeon) return;
+    this.lockOn = false;
     const dx = this.routeTarget.x - this.player.pos.x;
     const dz = this.routeTarget.z - this.player.pos.z;
     // Rotate along the shortest arc even after several complete camera turns.
@@ -3047,8 +3309,10 @@ class BroakDangerSoulGame {
     const v = worldPos.clone(); v.project(this.camera); if (v.z > 1) return;
     const el = document.createElement('div');
     el.className = `float-num ${styleClass}`; el.textContent = text;
-    el.style.left = `${(v.x * 0.5 + 0.5) * window.innerWidth + (Math.random() - 0.5) * 28}px`;
-    el.style.top = `${(-v.y * 0.5 + 0.5) * window.innerHeight}px`;
+    const lane = this.hitLane++ % 4;
+    const offset = [0,-54,54,0][lane];
+    el.style.left = `${(v.x * 0.5 + 0.5) * window.innerWidth + offset}px`;
+    el.style.top = `${(-v.y * 0.5 + 0.5) * window.innerHeight + (lane === 3 ? 36 : 0)}px`;
     this.ui.floatingLayer.appendChild(el);
     setTimeout(() => el.remove(), 950);
   }
@@ -3080,12 +3344,31 @@ class BroakDangerSoulGame {
     if (this.keys.Digit1 && !this.player.skillCooldowns[0] && this.player.dashTimer <= 0) {
       const nearby = e => e?.alive && e.pos.distanceTo(this.player.pos) <=
         (this.counterTime ? 12 : SKILLS[0].range) + (e.isBoss ? 2.8 : 0);
-      if (!nearby(this.selectedTarget)) {
+      if (!this.lockOn && !nearby(this.selectedTarget)) {
         const next = this.enemies.filter(nearby).sort((a,b) =>
           a.pos.distanceToSquared(this.player.pos) - b.pos.distanceToSquared(this.player.pos))[0];
         if (next) this.selectedTarget = next;
       }
       if (nearby(this.selectedTarget)) this.useSkill(0);
+    }
+    // Active Food Buff countdown + HP regeneration!
+    if (this.player.activeFoodBuff && this.player.activeFoodBuff.remaining > 0) {
+      this.player.activeFoodBuff.remaining -= dt;
+      const regen = this.player.activeFoodBuff.buff?.regenHp || 0;
+      if (regen > 0 && this.player.hp < this.player.maxHp) {
+        this.player.hp = Math.min(this.player.maxHp, this.player.hp + regen * dt);
+      }
+      if (this.player.activeFoodBuff.remaining <= 0) {
+        this.player.activeFoodBuff = null;
+        this.getHeroStats();
+      }
+    }
+    // Respawn harvested resource nodes
+    for (const node of this.world.gatherNodes || []) {
+      if (node.cooldown > 0) {
+        node.cooldown -= dt;
+        if (node.cooldown <= 0) node.group.visible = true;
+      }
     }
     if (this.comboTimer > 0) {
       this.comboTimer -= dt;
@@ -3093,6 +3376,11 @@ class BroakDangerSoulGame {
     }
     if (this.player.rangedCooldown > 0) this.player.rangedCooldown = Math.max(0, this.player.rangedCooldown - dt);
     this.player.curse = Math.max(0, this.player.curse - dt * 2.2);
+    // Holding X follows the selected opponent only. Never pull a new group on a kill.
+    if (this.keys.KeyX && !this.keys.Digit1 && !this.player.rangedCooldown &&
+        this.selectedTarget?.alive && this.player.pos.distanceTo(this.selectedTarget.pos) <= this.shotRange(this.selectedTarget)) {
+      this.useRangedAttack();
+    }
     // Handle live cinematic 3D Airship Flight over the ocean & clouds!
     if (this.airshipFlight) {
       const f = this.airshipFlight;
@@ -3426,9 +3714,21 @@ class BroakDangerSoulGame {
       this.camera.lookAt(0, getTerrainHeight(0, 31) + 2.2, 26);
       return;
     }
+    const enemy = this.selectedTarget;
+    if (!enemy?.alive || this.airshipFlight || this.player.pos.distanceTo(enemy.pos) > 40) {
+      this.selectedTarget = null;
+      this.lockOn = false;
+    } else if (this.lockOn) {
+      const dx = enemy.pos.x - this.player.pos.x, dz = enemy.pos.z - this.player.pos.z;
+      if (Math.hypot(dx,dz) > 0.8) {
+        const delta = Math.atan2(-dx,-dz) - this.camYaw;
+        this.targetCamYaw = this.camYaw + Math.atan2(Math.sin(delta),Math.cos(delta));
+      }
+    }
     // Smooth interpolated 360° camera yaw & pitch!
     this.camYaw += (this.targetCamYaw - this.camYaw) * Math.min(1, dt * 14);
-    this.camPitch += (this.targetCamPitch - this.camPitch) * Math.min(1, dt * 14);
+    const pitch = this.lockOn ? Math.min(this.targetCamPitch, 0.32) : this.targetCamPitch;
+    this.camPitch += (pitch - this.camPitch) * Math.min(1, dt * 14);
     this.rideLift += ((this.player.mounted ? 1 : 0) - this.rideLift) * (1 - Math.exp(-7 * dt));
     const lookTarget = this.player.pos.clone().add(new THREE.Vector3(0, 1.9 + this.rideLift, 0));
     const horiz = Math.cos(this.camPitch) * this.camDistance;
@@ -3502,7 +3802,14 @@ class BroakDangerSoulGame {
       this.ui.targetFrame.classList.remove('hidden');
       this.ui.targetFrame.classList.toggle('boss-frame', Boolean(t.isBoss || t.isElite));
       this.ui.targetName.textContent = t.isBoss ? `${t.name} · Фаза ${t.phase}` : t.stunTimer > 0 ? `${t.name} [ШОК]` : t.name;
-      this.ui.targetLevel.textContent = `Ур. ${t.level}`;
+      const distance = this.player.pos.distanceTo(t.pos);
+      const range = this.shotRange(t);
+      const melee = (this.counterTime > 0 ? 12 : SKILLS[0].range) + (t.isBoss ? 2.8 : 0);
+      this.ui.targetLevel.textContent = `Ур. ${t.level} · ${distance.toFixed(1)} м`;
+      this.ui.lockButton.setAttribute('aria-pressed',String(this.lockOn));
+      this.ui.rangeHint.classList.toggle('far', distance > range);
+      this.ui.rangeHint.textContent = distance > range ? `Подойдите на ${Math.ceil(distance-range)} м`
+        : distance <= melee ? '1 · Удар     X · Выстрел' : `X · Выстрел до ${range} м`;
       this.ui.targetHpBar.style.width = `${(t.hp / t.maxHp) * 100}%`;
       this.ui.targetHpText.textContent = `${Math.ceil(t.hp)} / ${t.maxHp}`;
       const stagWrap = document.getElementById('boss-stagger-wrap');
@@ -3584,7 +3891,9 @@ class BroakDangerSoulGame {
       const dock = (this.world.airshipDocks || []).find((d) => this.player.pos.distanceTo(d.pos) < 9.5);
       const dp = (this.world.dungeonPortals || []).find((p) => this.player.pos.distanceTo(p.pos) < 7.0);
       const skyAlt = (this.world.skyAltars || []).find((a) => !a.completed && this.player.pos.distanceTo(a.pos) < 7.0);
-      if (dock) label = `🎈 ${dock.name} — Перелёт на Дирижабле`;
+      const gNode = (this.world.gatherNodes || []).find((n) => n.cooldown <= 0 && this.player.pos.distanceTo(n.pos) < 5.5);
+      if (gNode) label = `${RESOURCES[gNode.res].icon} Собрать: ${gNode.label}`;
+      else if (dock) label = `🎈 ${dock.name} — Перелёт на Дирижабле`;
       else if (this.guardErik && this.player.pos.distanceTo(this.guardErik.root.position) < 6.5) label = '🛡️ Поговорить со Стражником Эриком (Североград)';
       else if (this.malgorSpy && this.malgorSpy.root.visible && this.player.pos.distanceTo(this.malgorSpy.root.position) < 6.5) label = '🕵️ Поймать Шпиона Малгора (Выбор!)';
       else if (this.apprenticeLuka && this.player.pos.distanceTo(this.apprenticeLuka.root.position) < 6.5) label = '⚙️ Поговорить с Подмастерьем Лукой (Турбины)';
@@ -3665,10 +3974,22 @@ class BroakDangerSoulGame {
       if (this.questMarkers.askeladd) setM(this.questMarkers.askeladd, this.progress.shipStep === 2, this.progress.shipStep === 3 && !!this.progress.askeladdMateDefeated, 4.6);
       if (this.questMarkers.advisor && this.demonAdvisor?.root.visible) setM(this.questMarkers.advisor, this.progress.peaceStep === 2, this.progress.peaceStep === 3, 4.2);
     }
+    const foodPill = document.getElementById('food-buff-pill');
+    if (foodPill) {
+      const fb = this.player.activeFoodBuff;
+      foodPill.classList.toggle('hidden', !fb || fb.remaining <= 0);
+      if (fb && fb.remaining > 0) {
+        const m = Math.floor(fb.remaining / 60);
+        const s = Math.floor(fb.remaining % 60).toString().padStart(2, '0');
+        foodPill.textContent = `${fb.icon} ${m}:${s}`;
+        foodPill.title = `${fb.name} (${m}:${s})`;
+      }
+    }
     const cWidget = document.getElementById('combo-widget');
     if (cWidget) {
       cWidget.classList.toggle('hidden', (this.comboCount || 0) < 2);
       if ((this.comboCount || 0) >= 2) {
+        document.getElementById('combo-time').style.transform = 'scaleX(' + Math.max(0,this.comboTimer / 4.5) + ')';
         document.getElementById('combo-count').textContent = `${this.comboCount}x`;
         document.getElementById('combo-bonus').textContent = `КОМБО · +${Math.min(40, this.comboCount * 2)}% УРОНА`;
       }

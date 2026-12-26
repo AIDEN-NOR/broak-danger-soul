@@ -46,7 +46,7 @@
         <span><b>ЛКМ / ПКМ / Трекпад / ← →</b> — Поворот камеры 360°</span>
         <span><b>T</b> — Таланты</span>
         <span><b>V</b> — Разворот · <b>K</b> — Тряска камеры</span>
-        <span><b>1</b> — Удерживать для атаки</span>
+        <span><b>1 / X</b> — Удар / Выстрел · <b>L</b> — Захват цели</span>
         <span><b>Shift</b> — Уклонение · затем 1 для контрудара</span>
         <span><b>R</b> — Камень Стихии</span>
         <span><b>8</b> — Тёмная Сущность</span>
@@ -107,7 +107,9 @@
         <button id="btn-open-inv" class="modern-btn">Посох <kbd>I</kbd></button>
         <button id="btn-open-talents" class="modern-btn">Таланты <kbd>T</kbd> <span id="talent-badge" style="color:#ffd740;font-weight:700"></span></button>
         <button id="btn-open-quests" class="modern-btn">Квесты <kbd>J</kbd></button>
+        <button id="btn-open-craft" class="modern-btn">Крафт <kbd>P</kbd></button>
         <button id="btn-toggle-mount" class="modern-btn">Скакун <kbd>G</kbd></button>
+        <span id="food-buff-pill" class="stat-chip hidden" style="border-color:rgba(102,255,187,0.55);color:#8cffcb" title="Активный бафф еды">🍲 03:00</span>
       </div>
     </div>
 
@@ -120,6 +122,10 @@
       <div class="modern-bar target-hp-bar">
         <div id="target-hp-bar" class="modern-fill target-fill" style="width:100%"></div>
         <span id="target-hp-text" class="modern-bar-text">100 / 100</span>
+      </div>
+      <div class="target-tools">
+        <span id="range-hint"></span>
+        <button type="button" id="lock-target" aria-pressed="false" title="Следить камерой за врагом"><kbd>L</kbd> <span>Захват</span></button>
       </div>
       <div id="boss-stagger-wrap" class="modern-bar hidden" style="height:10px;margin-top:4px;background:rgba(15,12,24,0.8)">
         <div id="boss-stagger-bar" class="modern-fill" style="width:0%;background:linear-gradient(90deg,#f59e0b,#fde047)"></div>
@@ -153,10 +159,10 @@
       <b>E</b> <span id="interact-label">Поговорить</span>
     </div>
 
-    <!-- Live Combo Counter Widget -->
-    <div id="combo-widget" class="hidden" style="position:fixed;right:26px;top:215px;z-index:25;padding:10px 16px;border-radius:12px;background:linear-gradient(135deg,rgba(255,90,31,0.28),rgba(20,14,28,0.85));border:1px solid rgba(255,180,70,0.6);text-align:right;pointer-events:none;box-shadow:0 0 24px rgba(255,90,31,0.35)">
-      <div id="combo-count" style="font-size:28px;font-weight:900;color:#ffe066;line-height:1">0x</div>
-      <div id="combo-bonus" style="font-size:11px;font-weight:700;color:#ff9b54;letter-spacing:0.6px">КОМБО · +0% УРОНА</div>
+    <div id="combo-widget" class="hidden">
+      <strong id="combo-count"></strong>
+      <span id="combo-bonus"></span>
+      <div id="combo-track"><div id="combo-time"></div></div>
     </div>
 
     <!-- Floating Damage Numbers -->
@@ -175,8 +181,13 @@
           </svg></span><span class="skill-name">Удар</span>
           <div class="skill-lock hidden"></div><div class="skill-cd"></div>
         </div>
-        <div class="skill-slot" id="ranged-slot" title="Дальняя атака [X] — качает Опыт и Перки Дальнего Боя!">
-          <span class="skill-key">X</span><span class="skill-icon">🏹</span><span class="skill-name">Выстрел</span>
+        <div class="skill-slot" id="ranged-slot" title="Удерживайте X для серии выстрелов по выбранной цели">
+          <span class="skill-key">X</span><span class="skill-icon"><svg viewBox="0 0 32 32" aria-hidden="true">
+            <defs><linearGradient id="frost-arrow" x2="0" y2="1"><stop stop-color="#fffad0"/><stop offset="1" stop-color="#47edff"/></linearGradient></defs>
+            <path fill="none" stroke="#78eaff" stroke-width="1.1" d="M3 4L5 27 28 29"/>
+            <path fill="#f3b550" d="M2 3Q13 3 21 11Q29 19 29 30L26 26Q22 11 6 6Z"/>
+            <path fill="url(#frost-arrow)" d="M2 30L21 9 18 7 31 1 25 14 23 11 6 30ZM3 25V20L9 16V21Z"/>
+          </svg></span><span class="skill-name">Выстрел</span>
           <div class="skill-lock hidden"></div><div class="skill-cd"></div>
         </div>
         <div class="skill-slot" data-skill="1" title="Пепельный Коготь [2] — Открывает Цепочку I [3]">
@@ -439,6 +450,30 @@
       <div id="cutscene-text" class="dialogue-text" style="font-size:15px;line-height:1.55;margin-bottom:14px"></div>
       <div style="display:flex;justify-content:flex-end">
         <button id="btn-cutscene-next" class="fantasy-btn primary">Далее</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Crafting & Cooking Modal [P] -->
+  <div id="craft-modal" class="modal-backdrop hidden">
+    <div class="glass-modal wide-box">
+      <div class="modal-top-row">
+        <div>
+          <div class="title-crest" style="margin-bottom:2px">✦ КУЗНЕЧНОЕ ДЕЛО · СИЛА КРАФТА · КУЛИНАРИЯ ✦</div>
+          <h2 class="modal-title">Крафт и Еда · Сила Крафта: <span id="craft-level-label" style="color:#ffd740">Ур. 1</span></h2>
+        </div>
+        <button id="btn-close-craft" class="fantasy-btn small-btn">✕ Закрыть [P]</button>
+      </div>
+      <div id="craft-resources-bar" style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 12px;padding:8px 10px;border-radius:10px;background:rgba(15,14,24,0.75);border:1px solid rgba(255,215,120,0.2);font-size:13px"></div>
+      <div id="craft-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px;max-height:60vh;overflow-y:auto">
+        <div>
+          <div class="section-label">⚒️ Создание Экипировки (растёт с Силой Крафта!)</div>
+          <div id="craft-gear-list" class="item-list"></div>
+        </div>
+        <div>
+          <div class="section-label">🍲 Кулинария и Сумка Еды (баффы · есть на [Y])</div>
+          <div id="craft-food-list" class="item-list"></div>
+        </div>
       </div>
     </div>
   </div>
