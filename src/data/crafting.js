@@ -6,6 +6,7 @@ export const RESOURCES = {
   frost_crystal: { id: 'frost_crystal', name: 'Ледяной кристалл', icon: '❄️' },
   gold_ingot: { id: 'gold_ingot', name: 'Золотой слиток', icon: '☀️' },
   dragon_scale: { id: 'dragon_scale', name: 'Чешуя Дракона', icon: '🐉' },
+  dragon_heart: { id: 'dragon_heart', name: 'Сердце Дракона (из 7)', icon: '❤️‍🔥' },
   herbs: { id: 'herbs', name: 'Лесные травы', icon: '🌿' },
   meat: { id: 'meat', name: 'Мясо дичи', icon: '🍖' },
   honey: { id: 'honey', name: 'Дикий мёд', icon: '🍯' }
@@ -99,14 +100,24 @@ export const CRAFTED_ITEMS = {
   },
   craft_dragon_armor: {
     id: 'craft_dragon_armor',
-    name: 'Драконья Броня · Кап Доспехов 🐉',
+    name: 'Драконья Броня · Незачарованный Каркас 🐉',
     slot: 'relic',
-    rarity: 'legendary',
+    rarity: 'epic',
     icon: '🐉',
     price: 0,
+    stats: { defense: 0.36, maxHp: 300, damage: 22, crit: 0.10, speed: 1.6 },
+    desc: 'Выкована из 4 Сердец Дракона (+36% защиты, +300 HP). Зачаруйте её всеми 7 Сердцами Дракона, чтобы получить Кап-Броню против Дьявола!'
+  },
+  craft_dragon_armor_enchanted: {
+    id: 'craft_dragon_armor_enchanted',
+    name: 'Зачарованная Драконья Броня (КАП · 7 Драконов) 🐉✨',
+    slot: 'relic',
+    rarity: 'legendary',
+    icon: '🔥',
+    price: 0,
     isDragonCapArmor: true,
-    stats: { defense: 0.45, maxHp: 420, damage: 35, crit: 0.15, speed: 2.0 },
-    desc: 'АБСОЛЮТНЫЙ КАП БРОНИ (+45% защиты, +420 HP, +35 урона, +15% крит). ТОЛЬКО в ней можно пробить Щит Ада, победить Дьявола и искоренить зло!'
+    stats: { defense: 0.52, maxHp: 520, damage: 48, crit: 0.20, lifesteal: 0.08, speed: 2.2 },
+    desc: 'АБСОЛЮТНЫЙ КАП БРОНИ (Сила всех 7 Драконов!). ТОЛЬКО в ней можно пробить Щит Ада, победить Дьявола и искоренить зло!'
   }
 };
 
@@ -118,8 +129,9 @@ export const GEAR_RECIPES = [
   { itemId: 'craft_north_talisman', reqLevel: 4, xp: 95, cost: { frost_crystal: 4, honey: 2 } },
   { itemId: 'craft_sun_staff',      reqLevel: 5, xp: 130, cost: { gold_ingot: 4, frost_crystal: 2 } },
   { itemId: 'craft_imperial_plate', reqLevel: 6, xp: 160, cost: { gold_ingot: 5, iron_ore: 4 } },
-  { itemId: 'craft_dragon_armor',   reqLevel: 7, xp: 350, cost: { dragon_scale: 4, gold_ingot: 6, frost_crystal: 4, iron_ore: 6 } },
-  { itemId: 'craft_archangel_blade',reqLevel: 8, xp: 240, cost: { gold_ingot: 5, dragon_scale: 3, frost_crystal: 3 } }
+  { itemId: 'craft_dragon_armor',          reqLevel: 7, xp: 350, cost: { dragon_heart: 4, dragon_scale: 4, gold_ingot: 5, frost_crystal: 4 } },
+  { itemId: 'craft_dragon_armor_enchanted',reqLevel: 9, xp: 500, reqItem: 'craft_dragon_armor', reqAllSevenDragons: true, cost: { dragon_heart: 3, dragon_scale: 6, gold_ingot: 6 } },
+  { itemId: 'craft_archangel_blade',       reqLevel: 8, xp: 240, cost: { gold_ingot: 5, dragon_scale: 3, frost_crystal: 3 } }
 ];
 
 // 5 Cooking / Food Recipes with Instant Heal + Timed Combat Buffs!

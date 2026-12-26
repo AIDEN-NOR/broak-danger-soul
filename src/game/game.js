@@ -6,6 +6,7 @@ import { DUNGEONS } from '../data/dungeons.js';
 import { CONTINENTS, TALENT_TREE, DEVIL_TRIALS, SKY_GOD_QUESTS } from '../data/continents.js';
 import { FACTIONS, RANGED_PERKS, FACTION_DIALOGUES } from '../data/factions.js';
 import { RESOURCES, CRAFTED_ITEMS, GEAR_RECIPES, FOOD_RECIPES } from '../data/crafting.js';
+import { SEVEN_DRAGONS } from '../data/dragons.js';
 Object.assign(ITEMS, CRAFTED_ITEMS);
 import { buildDungeonInstance } from '../world/dungeonBuilder.js';
 import * as THREE from 'three';
@@ -103,7 +104,7 @@ class BroakDangerSoulGame {
       craftingLevel: 1,
       craftingXp: 0,
       craftingXpToNext: 60,
-      resources: { iron_ore: 3, frost_crystal: 0, gold_ingot: 0, dragon_scale: 0, herbs: 3, meat: 2, honey: 1 },
+      resources: { iron_ore: 3, frost_crystal: 0, gold_ingot: 0, dragon_scale: 0, dragon_heart: 0, herbs: 3, meat: 2, honey: 1 },
       foodBag: { food_hermit_soup: 1 },
       activeFoodBuff: null, // { id, name, icon, remaining, buff }
       mounted: false,
@@ -157,6 +158,7 @@ class BroakDangerSoulGame {
       emperorRewardClaimed: false,
       peaceStep: 0, // 0..5: Kingdom I <-> II Peace/War Diplomacy Arc
       shipStep: 0,  // 0..5: Kingdom III Pirate Askeladd & Scientist Arkhip Flying Ship Arc
+      defeatedDragons: [], // 0..7 Ancient Dragons defeated -> required to craft & enchant Dragon Cap Armor!
       introSeen: false
     };
 
@@ -402,7 +404,7 @@ class BroakDangerSoulGame {
       this.player.craftingLevel = d.craftingLevel || 1;
       this.player.craftingXp = d.craftingXp || 0;
       this.player.craftingXpToNext = d.craftingXpToNext || 60;
-      this.player.resources = { iron_ore: 3, frost_crystal: 0, gold_ingot: 0, dragon_scale: 0, herbs: 3, meat: 2, honey: 1, ...(d.resources || {}) };
+      this.player.resources = { iron_ore: 3, frost_crystal: 0, gold_ingot: 0, dragon_scale: 0, dragon_heart: 0, herbs: 3, meat: 2, honey: 1, ...(d.resources || {}) };
       this.player.foodBag = d.foodBag || { food_hermit_soup: 1 };
       this.player.unlockedStones = d.unlockedStones || [];
       this.player.inventory = d.inventory || ['temple_staff', 'birch_amulet', 'novice_robe'];
@@ -658,6 +660,45 @@ class BroakDangerSoulGame {
       this.enemies.push({
         uid: idx, ...tpl, hp: tpl.maxHp, home: new THREE.Vector3(sp.x, y, sp.z), pos: new THREE.Vector3(sp.x, y, sp.z),
         model, alive: true, respawnTimer: 0, attackTimer: 0.6, stunTimer: 0, hitFlash: 0, phase: 1, specialTimer: 4.5, casting: null
+      });
+    });
+
+    // SPAWN THE 6 OPEN-WORLD ANCIENT DRAGONS (Dragon VI is inside Dungeon VII: Dragon's Nest -> 7 total!)
+    SEVEN_DRAGONS.filter((dr) => !dr.inDungeonId).forEach((dr) => {
+      const model = createEnemyModel('dragon_boss', this.models, 'dragon_boss');
+      model.meshRoot.scale.setScalar(dr.scale);
+      model.baseScale = dr.scale;
+      const y = getTerrainHeight(dr.x, dr.z);
+      model.root.position.set(dr.x, y, dr.z);
+      this.scene.add(model.root);
+      this.enemies.push({
+        id: dr.id,
+        name: dr.name,
+        level: dr.level,
+        maxHp: dr.hp,
+        hp: dr.hp,
+        damage: dr.damage,
+        speed: dr.speed,
+        aggroRange: 28,
+        attackRange: 5.0,
+        attackCooldown: 1.55,
+        xp: dr.xp,
+        goldMin: dr.gold,
+        goldMax: dr.gold + 100,
+        isBoss: true,
+        isDragon: true,
+        worldDragonId: dr.id,
+        model,
+        pos: new THREE.Vector3(dr.x, y, dr.z),
+        home: new THREE.Vector3(dr.x, y, dr.z),
+        alive: !(this.progress.defeatedDragons || []).includes(dr.id),
+        stunTimer: 0,
+        attackTimer: 1.0,
+        specialTimer: 4.2,
+        casting: null,
+        phase: 1,
+        hitFlash: 0,
+        respawnTimer: 99999
       });
     });
   }
@@ -1163,6 +1204,17 @@ class BroakDangerSoulGame {
       ctx.strokeStyle = c.color + 'aa';
       ctx.beginPath(); ctx.arc(pt.x, pt.y, Math.max(8, c.radius * scale), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.restore();
+    });
+
+    // 7 ANCIENT DRAGONS on World Map!
+    SEVEN_DRAGONS.forEach((dr) => {
+      const pt = toW(dr.x, dr.z);
+      const slain = (this.progress.defeatedDragons || []).includes(dr.id);
+      ctx.fillStyle = slain ? '#55ffbb' : '#ff4500';
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, 5.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 9px sans-serif';
+      ctx.fillText(slain ? `✓🐉${dr.index}` : `🐉${dr.index}`, pt.x - 9, pt.y - 7);
     });
 
     // 8+ Epic Dungeons on World Map
@@ -2081,14 +2133,15 @@ class BroakDangerSoulGame {
     const comboMult = 1 + Math.min(0.40, this.comboCount * 0.02);
     let finalDmg = Math.round(amount * comboMult);
     if (enemy.isBoss) {
-      // FINAL BOSS GATE: Only wearing the crafted Dragon Cap Armor can break the Devil's Hellfire Shield & eradicate evil!
-      if (enemy.id === 'boss_the_devil' && this.player.equipped.relic !== 'craft_dragon_armor') {
-        finalDmg = Math.max(1, Math.round(finalDmg * 0.08));
+      // FINAL BOSS GATE: Only wearing the ENCHANTED Dragon Cap Armor (all 7 Dragons defeated!) can break the Devil's Hellfire Shield!
+      if (enemy.id === 'boss_the_devil' && this.player.equipped.relic !== 'craft_dragon_armor_enchanted') {
+        finalDmg = Math.max(1, Math.round(finalDmg * 0.06));
         if (enemy.hp - finalDmg < enemy.maxHp * 0.15) {
           finalDmg = Math.max(0, enemy.hp - Math.ceil(enemy.maxHp * 0.15));
           if (!this.dragonArmorWarnAt || this.elapsed > this.dragonArmorWarnAt) {
             this.dragonArmorWarnAt = this.elapsed + 4.5;
-            this.showBanner('🐉🔥 ЩИТ АДА НЕПРОБИВАЕМ! Выкуй и надень ДРАКОНЬЮ БРОНЮ (Кап) в окне Крафта [P], чтобы победить Дьявола и искоренить зло!');
+            const slain = (this.progress.defeatedDragons || []).length;
+            this.showBanner(`🐉🔥 ЩИТ АДА НЕПРОБИВАЕМ! Победи всех 7 Драконов (${slain}/7), выкуй и ЗАЧАРУЙ Драконью Броню [P], чтобы искоренить зло!`);
           }
         }
       }
@@ -2185,6 +2238,19 @@ class BroakDangerSoulGame {
       this.unlockDivineStone('air');
       if (this.storyIndex < 7) this.storyIndex = 7;
       this.showBanner('🌪️ Проклятый Витязь повержен! Вы обрели Камень Воздуха! Путь в Северную Цитадель открыт!');
+    }
+    if (enemy.worldDragonId) {
+      if (!this.progress.defeatedDragons) this.progress.defeatedDragons = [];
+      if (!this.progress.defeatedDragons.includes(enemy.worldDragonId)) {
+        this.progress.defeatedDragons.push(enemy.worldDragonId);
+        this.addResource('dragon_heart', 1);
+        this.addResource('dragon_scale', 2);
+        this.player.talentPoints = (this.player.talentPoints || 0) + 1;
+        sound.playQuestComplete();
+        this.showBanner(`🐉❤️‍🔥 ${enemy.name} ПОВЕРЖЕН! (${this.progress.defeatedDragons.length}/7 Драконов) · +1 Сердце Дракона, +2 Чешуи, +1 Талант!`);
+        this.saveGame();
+      }
+      return;
     }
     if (enemy.isProvocateur) {
       this.progress.peaceStep = 3;
@@ -2521,6 +2587,14 @@ class BroakDangerSoulGame {
       if (!this.progress.clearedDungeons.includes(d.id)) {
         this.progress.clearedDungeons.push(d.id);
         this.player.shards = (this.player.shards || 0) + 2;
+        if (d.id === 'dungeon_dragon_nest') {
+          if (!this.progress.defeatedDragons) this.progress.defeatedDragons = [];
+          if (!this.progress.defeatedDragons.includes('dragon_6_nest')) {
+            this.progress.defeatedDragons.push('dragon_6_nest');
+            this.addResource('dragon_heart', 1);
+            this.addResource('dragon_scale', 2);
+          }
+        }
         if (d.boss.dropItem && !this.player.inventory.includes(d.boss.dropItem)) {
           this.player.inventory.push(d.boss.dropItem);
         }
@@ -2649,12 +2723,22 @@ class BroakDangerSoulGame {
         const item = ITEMS[rec.itemId];
         if (!item) return;
         const owned = this.player.inventory.includes(rec.itemId);
-        const locked = lvl < rec.reqLevel;
+        const dragonsSlain = (this.progress.defeatedDragons || []).length;
+        const missingBase = rec.reqItem && !this.player.inventory.includes(rec.reqItem);
+        const missingDragons = rec.reqAllSevenDragons && dragonsSlain < 7;
+        const locked = lvl < rec.reqLevel || missingBase || missingDragons;
         const canCraft = !locked && !owned && this.hasResources(rec.cost);
+        const lockNote = missingDragons
+          ? `🔒 Победи 7 Драконов (${dragonsSlain}/7)`
+          : missingBase
+            ? '🔒 Сначала выкуй Драконью Броню'
+            : lvl < rec.reqLevel
+              ? `🔒 Крафт Ур.${rec.reqLevel}`
+              : '';
         const card = document.createElement('div');
         card.className = `item-card rarity-${item.rarity}`;
         card.style.cursor = canCraft ? 'pointer' : 'default';
-        card.innerHTML = `<div class="item-icon">${item.icon}</div><div class="item-info"><div class="item-name">${item.name} ${locked ? `🔒 Ур.${rec.reqLevel}` : ''}</div><div class="item-meta">${owned ? '<b style="color:#7cff9e">Уже создано!</b>' : `Ресурсы: <b>${fmtCost(rec.cost)}</b> · +${rec.xp} XP крафта`} · ${item.desc}</div></div>`;
+        card.innerHTML = `<div class="item-icon">${item.icon}</div><div class="item-info"><div class="item-name">${item.name} ${lockNote}</div><div class="item-meta">${owned ? '<b style="color:#7cff9e">Уже создано!</b>' : `Ресурсы: <b>${fmtCost(rec.cost)}</b> · +${rec.xp} XP крафта`} · ${item.desc}</div></div>`;
         if (canCraft) {
           card.addEventListener('click', () => {
             this.spendResources(rec.cost);
@@ -2928,15 +3012,15 @@ class BroakDangerSoulGame {
     const cleared = this.progress.clearedDungeons || [];
     const iceDone = ['dungeon_cursed_forge', 'dungeon_stargazer_tower', 'dungeon_frost_tomb'].filter((id) => cleared.includes(id)).length;
     const goldDone = ['dungeon_dragon_nest', 'dungeon_amber_caves', 'dungeon_sun_temple'].filter((id) => cleared.includes(id)).length;
+    const dragonsSlain = (this.progress.defeatedDragons || []).length;
+    const hasEnchantedDragon = this.player.inventory.includes('craft_dragon_armor_enchanted');
     const quests = [
-      { region: 'Королевства I–II · Мир или Война', name: `Помирить Короля Всеволода и Ярла Рагнара (${this.progress.peaceStep || 0}/5)`, done: (this.progress.peaceStep || 0) >= 5, meta: 'Остановите войну между Русью и Североградом, найдя Провокаторов Дьявола!' },
-      { region: 'Королевство III · Пират Аскелад и Летучий Корабль', name: `Учёный Архип и Капитан Аскелад (${this.progress.shipStep || 0}/5)`, done: (this.progress.shipStep || 0) >= 5, meta: 'Поговорите с Императором, Учёным Архипом и Пиратом Аскеладом, чтобы построить Летучий Корабль в Ад!' },
-      { region: 'Континент I · Русь Света', name: 'Помощь Отшельника и Одержимый Священник Форта', done: !!this.progress.kingRewardClaimed, meta: 'Отшельник (+1 📜) и Церковь Княжьего Форта (+1 📜)' },
-      { region: 'Континент II · Ледяное Королевство', name: `3 Ледяных Данжа Северограда (${iceDone}/3)`, done: !!this.progress.jarlRewardClaimed, meta: 'Зачистите Данжи IV, V, VI и сдайте Ярлу Рагнару' },
-      { region: 'Континент III · Золотая Империя', name: `Огнекрылый Дракон и 3 Золотых Данжа (${goldDone}/3)`, done: !!this.progress.emperorRewardClaimed, meta: 'Сразите Дракона (Данж VII) и Данжи VIII, IX' },
-      { region: 'Континент IV · Ад (Остров Дьявола)', name: `Драконья Броня (Кап) и Победа над Дьяволом (${this.progress.devilTrialsDone || 0}/3)`, done: !!this.progress.devilDefeated, meta: 'Выкуйте ДРАКОНЬЮ БРОНЮ [P] из Чешуи Дракона — только в ней можно пробить Щит Ада и победить Дьявола в Данже X!' },
-      { region: 'Небесные Острова · Царство Бога', name: `5 Небесных Испытаний Всевышнего (${this.progress.skyQuestStep || 0}/5)`, done: !!this.progress.soulRestored, meta: 'После победы над Дьяволом вознеситесь на Летучем Корабле к Богу!' },
-      { region: 'Великий Сбор Библии', name: `Собрать все 50 листов Библии (${this.player.pagesCount}/50)`, done: this.player.pagesCount >= 50, meta: 'Открывает форму Тёмной Сущности [8]' }
+      { region: 'АКТ I (0–3ч) · Русь Света и Княжий Форт', name: 'Отшельник, 4 Камня Стихий, Церковь Форта и 3 Данжа Руси', done: !!this.progress.kingRewardClaimed, meta: 'Соберите 4 Камня, освободите Отца Мефодия в Княжьем Форте и зачистите Данжи I–III + Драконов I–II!' },
+      { region: 'АКТ II (3–6ч) · Мир или Война (Североград)', name: `Советник Малгор, 3 Ледяных Данжа (${iceDone}/3) и Драконы III–IV (${this.progress.peaceStep || 0}/5)`, done: (this.progress.peaceStep || 0) >= 5 && !!this.progress.jarlRewardClaimed, meta: 'Вотритесь в доверие к Помощнику Демона Малгору, остановите войну и зачистите Данжи IV–VI!' },
+      { region: 'АКТ III (6–9ч) · Пират Аскелад и «Ковчег Небес»', name: `Аскелад, Учёный Архип и 3 Золотых Данжа (${goldDone}/3 · Корабль ${this.progress.shipStep || 0}/5)`, done: (this.progress.shipStep || 0) >= 5 && !!this.progress.emperorRewardClaimed, meta: 'Договоритесь с Пиратом Аскеладом, постройте Летучий Корабль у Архипа и зачистите Данжи VII–IX!' },
+      { region: 'АКТ IV (9–12ч) · Охота на 7 Драконов и Кап-Броня', name: `Победить всех 7 Драконов (${dragonsSlain}/7) и Зачаровать Драконью Броню [P]`, done: hasEnchantedDragon, meta: 'Найдите и сразите 7 Древних Драконов по всем 4 континентам (отмечены 🐉 на карте [M]), выкуйте и ЗАЧАРУЙТЕ Драконью Броню!' },
+      { region: 'АКТ V (12–15ч) · Ад → Небесные Острова Бога', name: `Победа над Дьяволом (Данж X) и 5 Испытаний Бога (${this.progress.skyQuestStep || 0}/5)`, done: !!this.progress.soulRestored, meta: 'ТОЛЬКО в Зачарованной Драконьей Броне пробейте Щит Ада, искорените зло и вознеситесь на Небесные Острова к Богу!' },
+      { region: 'Великий Сбор Библии (0–15ч)', name: `Собрать все 50 листов Библии (${this.player.pagesCount}/50)`, done: this.player.pagesCount >= 50, meta: 'Открывает форму Тёмной Сущности [8]' }
     ];
     quests.forEach((q) => {
       const card = document.createElement('div');
