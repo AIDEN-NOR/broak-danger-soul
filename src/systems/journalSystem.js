@@ -168,7 +168,7 @@ export class JournalSystem {
       const collected = g.player.pagesCount || 0;
       const pHead = document.createElement('div');
       pHead.className = 'section-label';
-      pHead.textContent = `Коллекция Священной Библии: собрано ${collected} / 50 листов`;
+      pHead.textContent = `Коллекция Священной Библии: ${collected} / 50 листов · Обложка Библии: ${g.player.hasBibleCover ? '📖 ПОЛУЧЕНА (Книга воссоздана!)' : '🔒 У Истинного Дьявола (Отшельника)'}`;
       body.appendChild(pHead);
       BIBLE_PAGES_LORE.forEach((pg) => {
         const unlocked = pg.num <= collected;

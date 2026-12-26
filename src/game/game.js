@@ -126,6 +126,7 @@ class BroakDangerSoulGame {
       maxBlockShield: 200,
       infusedHeart: false,  // Artifact II (Devil Part II): Heart of Eclipse (+30% dmg, +20% lifesteal, Second Wind revive!)
       secondWindCd: 0,
+      hasBibleCover: false, // Final Boss (Hermit · True Devil Part III) drops the Sacred Bible Cover!
       mounted: false,
       unlockedStones: [], // 'fire', 'lightning', 'water', 'air'
       activeStone: null,
@@ -435,6 +436,7 @@ class BroakDangerSoulGame {
         setPieces: this.player.setPieces,
         infusedArm: this.player.infusedArm,
         infusedHeart: this.player.infusedHeart,
+        hasBibleCover: this.player.hasBibleCover,
         stats: this.stats,
         openedChests: this.world.chests.filter(c => c.opened).map(c => c.id),
         collectedPageIds: Array.from(this.collectedPageIds),
@@ -489,6 +491,7 @@ class BroakDangerSoulGame {
       this.player.infusedArm = !!d.infusedArm;
       this.player.blockShield = this.player.infusedArm ? 200 : 0;
       this.player.infusedHeart = !!d.infusedHeart;
+      this.player.hasBibleCover = !!d.hasBibleCover;
       this.stats = { ...this.stats, ...(d.stats || {}) };
       if ((this.progress.devilPartsDefeated || 0) >= 2 && !this.progress.devilDefeated) {
         this.activateBurningStartTwist();
@@ -2422,11 +2425,13 @@ class BroakDangerSoulGame {
     if (enemy.isHermitTrueDevil) {
       this.progress.devilPartsDefeated = 3;
       this.progress.devilDefeated = true;
+      this.player.hasBibleCover = true;
+      this.awardBiblePages(10, 'Отшельник · Истинный Дьявол (Часть III)');
       this.player.talentPoints = (this.player.talentPoints || 0) + 5;
       if (this.burningStartGroup) this.burningStartGroup.visible = false;
       this.clearTelegraphs();
       sound.playQuestComplete();
-      this.showBanner('🔥🕊️ ОТШЕЛЬНИК — ИСТИННЫЙ ДЬЯВОЛ (ЧАСТЬ III/III) ПОВЕРЖЕН! ПЛАМЯ ПОГАСЛО · ЗЛО ИСКОРЕНЕНО · ПУТЬ К БОГУ НА НЕБЕСНЫЕ ОСТРОВА ОТКРЫТ!');
+      this.showBanner('📖🔥 ОТШЕЛЬНИК — ИСТИННЫЙ ДЬЯВОЛ ПОВЕРЖЕН! ПОЛУЧЕНА ОБЛОЖКА БИБЛИИ + 10 ЛИСТОВ! ПЛАМЯ ПОГАСЛО · ПУТЬ К БОГУ НА НЕБЕСНЫЕ ОСТРОВА ОТКРЫТ!');
       this.saveGame();
       return;
     }
@@ -2922,7 +2927,7 @@ class BroakDangerSoulGame {
         if (d.boss.dropItem && !this.player.inventory.includes(d.boss.dropItem)) {
           this.player.inventory.push(d.boss.dropItem);
         }
-        const pagesAward = this.progress.inheritedPages?.includes(d.id) ? 0 : bossPages(d);
+        const pagesAward = d.isDevilDungeon ? 10 : (this.progress.inheritedPages?.includes(d.id) ? 0 : bossPages(d));
         this.awardBiblePages(pagesAward, d.boss.name);
         const dropMsg = d.boss.dropItem && ITEMS[d.boss.dropItem] ? ` · Добыча: «${ITEMS[d.boss.dropItem].name}»!` : '';
         if (d.isDevilDungeon) {
@@ -2932,16 +2937,17 @@ class BroakDangerSoulGame {
             this.player.infusedArm = true;
             this.player.blockShield = 200;
             this.player.talentPoints = (this.player.talentPoints || 0) + 2;
-            this.showBanner(`😈🛡️ ЧАСТЬ I/III ПОВЕРЖЕНА! В тело влилась «РУКА СТРАЖА ПЕПЛА» (200 Блока · 90% урона в блок!) · Открыт Данж XI!${dropMsg}`);
+            this.showBanner(`😈🛡️ ЧАСТЬ I/III ПОВЕРЖЕНА! +10 ЛИСТОВ БИБЛИИ 📜 · «РУКА СТРАЖА ПЕПЛА» (200 Блока · 90% в блок!) · Открыт Данж XI!${dropMsg}`);
           } else if (part === 2) {
             this.player.infusedHeart = true;
             this.player.talentPoints = (this.player.talentPoints || 0) + 2;
             this.activateBurningStartTwist();
-            this.showBanner('🌑❤️‍🔥 ЧАСТЬ II/III ПОВЕРЖЕНА! В тело влилось «СЕРДЦЕ ЗАТМЕНИЯ» (+30% урона, Второе Дыхание)! ТАЙНА РАСКРЫТА: 3-Я ЧАСТЬ ДЬЯВОЛА — САМ ОТШЕЛЬНИК! ВЕРНИСЬ К ГОРЯЩЕЙ ИЗБЕ!');
+            this.showBanner('🌑❤️‍🔥 ЧАСТЬ II/III ПОВЕРЖЕНА! +10 ЛИСТОВ БИБЛИИ 📜 · «СЕРДЦЕ ЗАТМЕНИЯ»! ТАЙНА РАСКРЫТА: 3-Я ЧАСТЬ И ОБЛОЖКА БИБЛИИ — У ОТШЕЛЬНИКА! ВЕРНИСЬ К ГОРЯЩЕЙ ИЗБЕ!');
           } else {
             this.progress.devilDefeated = true;
+            this.player.hasBibleCover = true;
             this.player.talentPoints = (this.player.talentPoints || 0) + 4;
-            this.showBanner(`😈🔥 ВСЕ 3 ЧАСТИ ДЬЯВОЛА УНИЧТОЖЕНЫ! ЗЛО ИСКОРЕНЕНО! +4 Таланта · ОТКРЫТ ПОЛЁТ НА НЕБЕСНЫЕ ОСТРОВА К БОГУ!`);
+            this.showBanner(`📖🔥 ВСЕ 3 ЧАСТИ ДЬЯВОЛА УНИЧТОЖЕНЫ! +10 ЛИСТОВ И ОБЛОЖКА БИБЛИИ! +4 Таланта · ОТКРЫТ ПОЛЁТ К БОГУ!`);
           }
         } else {
           this.showBanner(`🏆 ПОБЕДА В «${d.shortName}»! ${pagesAward ? '+'+pagesAward+' 📜 ' : ''}+2 💎${dropMsg}`);
@@ -4270,7 +4276,7 @@ class BroakDangerSoulGame {
     this.ui.playerCurseBar.style.width = `${this.player.curse}%`;
     this.ui.playerCurseText.textContent = `Проклятие ${Math.round(this.player.curse)}%`;
     this.ui.playerXpBar.style.width = `${(this.player.xp / this.player.xpToNext) * 100}%`;
-    this.ui.pagesCount.textContent = `${this.player.pagesCount} / 50`;
+    this.ui.pagesCount.textContent = `${this.player.pagesCount} / 50${this.player.hasBibleCover ? ' + 📖' : ''}`;
     this.ui.goldCount.textContent = String(this.player.gold);
     this.ui.potionCount.textContent = String(this.player.potions);
     this.ui.potionSlotCount.textContent = `x${this.player.potions}`;
