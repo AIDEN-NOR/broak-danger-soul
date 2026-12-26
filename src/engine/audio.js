@@ -190,6 +190,11 @@ class SoundEngine {
   playDialogueChime(pitch = 1.0) {
     this.playTone(340 * pitch, 420 * pitch, 0.08, 'triangle', 0.06);
   }
+
+  playThunder() {
+    this.playNoise(0.95, 0.14 * (this.sfxVol ?? 0.85), 240);
+    this.playTone(68, 28, 1.15, 'sawtooth', 0.09);
+  }
 }
 
 export const sound = new SoundEngine();

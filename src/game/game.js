@@ -18,6 +18,8 @@ import { MinimapSystem } from '../systems/minimapSystem.js';
 import { GatherableSystem } from '../systems/gatherableSystem.js';
 import { LootAndJuiceSystem } from '../systems/lootAndJuiceSystem.js';
 import { CompanionAndBountySystem } from '../systems/companionAndBountySystem.js';
+import { WingFlightSystem } from '../systems/wingFlightSystem.js';
+import { AtmosphereSystem } from '../systems/atmosphereSystem.js';
 import { StoryCutsceneSystem } from './storyCutscenes.js';
 import { WORLD_RADIUS, FRONTIER } from '../data/frontier.js';
 import { DUNGEONS } from '../data/dungeons.js';
@@ -706,6 +708,8 @@ class BroakDangerSoulGame {
       this.scene.add(this.archangelGod.root);
     }
     this.gatherableSystem = new GatherableSystem(this);
+    this.wingFlightSys = new WingFlightSystem(this);
+    this.atmosphereSys = new AtmosphereSystem(this);
 
     // Classic WoW / Aion 3D Floating Quest Markers (! / ?) above major NPCs!
     const addMarker = (parent, y = 4.4) => {
@@ -1024,6 +1028,7 @@ class BroakDangerSoulGame {
       if (code === 'KeyY' && !this.modalOpen) return this.eatQuickFood();
       if (code === 'KeyB' && !this.modalOpen) return this.useManaPotion();
       if (code === 'KeyN' && !this.modalOpen) return this.useAntiBurnPotion();
+      if (code === 'Space' && !this.modalOpen && this.wingFlightSys?.handleSpaceKey()) return;
       if (code === (kb.mount || 'KeyG') && !this.modalOpen) return this.toggleMount();
       if (code === (kb.ranged || 'KeyX') && !this.modalOpen) return this.useRangedAttack();
       if (code === 'Escape' && this.modalOpen) {
@@ -3328,7 +3333,10 @@ class BroakDangerSoulGame {
     this.player.reputation[factionId] = next;
     this.getHeroStats();
     const f = FACTIONS[factionId];
-    if (prev < 100 && next >= 100 && f) {
+    if (prev < 100 && next >= 100 && factionId === 'god') {
+      this.progress.godGiftWings = true;
+      this.showBanner('🪽✨ ДАР БОГА ПОЛУЧЕН: КРЫЛЬЯ АРХАНГЕЛА! Нажми [Space×2] или кнопку «Взлёт», чтобы свободно парить над миром!');
+    } else if (prev < 100 && next >= 100 && f) {
       this.showBanner(`🏆 МАКС. АВТОРИТЕТ «${f.name}»! ОТКРЫТ ДАР: ${f.giftName} (${f.giftDesc})`);
     }
   }
@@ -4785,6 +4793,10 @@ class BroakDangerSoulGame {
     return createEnemyModel('imp', this.models, 'imp');
   }
 
+  getGroundHeightAt(x, z) {
+    return getTerrainHeight(x, z);
+  }
+
   animate() {
     requestAnimationFrame(() => this.animate());
     let dt = Math.min(0.05, this.clock.getDelta());
@@ -4859,7 +4871,9 @@ class BroakDangerSoulGame {
       this.composer.render();
       return;
     }
-    this.updatePlayer(dt);
+    if (!this.wingFlightSys?.flying) {
+      this.updatePlayer(dt);
+    }
     if (this.modalOpen) return;
     if (!this.activeDungeon) this.world.follow(this.player.pos);
     tickArena(this,dt);
@@ -4875,6 +4889,8 @@ class BroakDangerSoulGame {
       this.gatherableSystem?.update(dt, this.elapsed);
       this.lootJuiceSys?.update(dt, this.elapsed);
       this.companionBountySys?.update(dt, this.elapsed);
+      this.wingFlightSys?.update(dt, this.elapsed);
+      this.atmosphereSys?.update(dt, this.elapsed);
       this.storyCutscenes?.update(dt, this.elapsed);
       this.archangelGod?.animate(this.elapsed);
       // Periodic Boss AoE Ground Telegraph for active bosses/dragons in combat!
