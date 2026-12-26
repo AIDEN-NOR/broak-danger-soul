@@ -6,7 +6,7 @@ export const RESOURCES = {
   frost_crystal: { id: 'frost_crystal', name: 'Ледяной кристалл', icon: '❄️' },
   gold_ingot: { id: 'gold_ingot', name: 'Золотой слиток', icon: '☀️' },
   dragon_scale: { id: 'dragon_scale', name: 'Чешуя Дракона', icon: '🐉' },
-  dragon_heart: { id: 'dragon_heart', name: 'Сердце Дракона (из 7)', icon: '❤️‍🔥' },
+  dragon_heart: { id: 'dragon_heart', name: 'Сердце Дракона (из 8)', icon: '❤️‍🔥' },
   herbs: { id: 'herbs', name: 'Лесные травы', icon: '🌿' },
   meat: { id: 'meat', name: 'Мясо дичи', icon: '🍖' },
   honey: { id: 'honey', name: 'Дикий мёд', icon: '🍯' }
@@ -110,14 +110,14 @@ export const CRAFTED_ITEMS = {
   },
   craft_dragon_armor_enchanted: {
     id: 'craft_dragon_armor_enchanted',
-    name: 'Зачарованная Драконья Броня (КАП · 7 Драконов) 🐉✨',
+    name: 'Зачарованная Драконья Броня (КАП · 8 Драконов) 🐉✨',
     slot: 'relic',
     rarity: 'legendary',
     icon: '🔥',
     price: 0,
     isDragonCapArmor: true,
-    stats: { defense: 0.52, maxHp: 520, damage: 48, crit: 0.20, lifesteal: 0.08, speed: 2.2 },
-    desc: 'АБСОЛЮТНЫЙ КАП БРОНИ (Сила всех 7 Драконов!). ТОЛЬКО в ней можно пробить Щит Ада, победить Дьявола и искоренить зло!'
+    stats: { defense: 0.54, maxHp: 560, damage: 52, crit: 0.22, lifesteal: 0.10, speed: 2.3 },
+    desc: 'АБСОЛЮТНЫЙ КАП БРОНИ (Сила всех 8 Драконов!). ТОЛЬКО в ней можно пробить Щит Ада, победить 3 части Дьявола и искоренить зло!'
   }
 };
 
@@ -130,7 +130,7 @@ export const GEAR_RECIPES = [
   { itemId: 'craft_sun_staff',      reqLevel: 5, xp: 130, cost: { gold_ingot: 4, frost_crystal: 2 } },
   { itemId: 'craft_imperial_plate', reqLevel: 6, xp: 160, cost: { gold_ingot: 5, iron_ore: 4 } },
   { itemId: 'craft_dragon_armor',          reqLevel: 7, xp: 350, cost: { dragon_heart: 4, dragon_scale: 4, gold_ingot: 5, frost_crystal: 4 } },
-  { itemId: 'craft_dragon_armor_enchanted',reqLevel: 9, xp: 500, reqItem: 'craft_dragon_armor', reqAllSevenDragons: true, cost: { dragon_heart: 3, dragon_scale: 6, gold_ingot: 6 } },
+  { itemId: 'craft_dragon_armor_enchanted',reqLevel: 9, xp: 500, reqItem: 'craft_dragon_armor', reqAllEightDragons: true, cost: { dragon_heart: 4, dragon_scale: 6, gold_ingot: 6 } },
   { itemId: 'craft_archangel_blade',       reqLevel: 8, xp: 240, cost: { gold_ingot: 5, dragon_scale: 3, frost_crystal: 3 } }
 ];
 
@@ -195,5 +195,39 @@ export const FOOD_RECIPES = [
     duration: 360,
     buff: { damage: 42, maxHp: 200, crit: 0.15, regenHp: 8 },
     desc: 'Полное HP · +42 урона, +200 HP, +15% крит и +8 HP/сек на 6 мин!'
+  },
+  // Essential Hell Survival & Combat Potions (Anti-Burn, Crafted Heal, Mana!)
+  {
+    id: 'potion_antiburn',
+    name: 'Зелье Против Горения Ада (3 мин)',
+    icon: '🧊',
+    reqLevel: 1,
+    xp: 35,
+    cost: { frost_crystal: 1, herbs: 2, honey: 1 },
+    isAntiBurnPotion: true,
+    heal: 60,
+    duration: 180,
+    buff: { fireImmune: true },
+    desc: 'Полностью ЗАЩИЩАЕТ от урона горением Ада (-10 HP/сек → 0) на 3 минуты!'
+  },
+  {
+    id: 'potion_craft_heal',
+    name: 'Большая Хилка (×2 Зелья HP)',
+    icon: '🧪',
+    reqLevel: 1,
+    xp: 25,
+    cost: { herbs: 2, honey: 1 },
+    isHealPotionCraft: true,
+    desc: 'Создаёт сразу +2 Зелья Исцеления [F] в вашу сумку!'
+  },
+  {
+    id: 'potion_craft_mana',
+    name: 'Эликсир Маны (×2 Зелья Маны)',
+    icon: '💧',
+    reqLevel: 1,
+    xp: 25,
+    cost: { herbs: 2, iron_ore: 1 },
+    isManaPotionCraft: true,
+    desc: 'Создаёт +2 Зелья Маны (+100 Маны при использовании на [B])!'
   }
 ];

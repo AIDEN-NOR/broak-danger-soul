@@ -40,6 +40,15 @@ export const FACTIONS = {
     giftName: 'Дар Аскелада · Попутный Ветер',
     giftDesc: '+2.2 скорости бега, +12% вампиризма, дальние атаки бьют Двойным Залпом!',
     bonus: { speed: 2.2, lifesteal: 0.12, doubleShot: true }
+  },
+  god: {
+    id: 'god',
+    name: 'Небесные Острова · Всевышний',
+    leader: 'Глас Всевышнего',
+    icon: '🕊️',
+    giftName: 'Благословение Всевышнего',
+    giftDesc: '+250 Макс. HP, +35 урона, +100% реген Маны и открытый вход в Ад к Дьяволу!',
+    bonus: { maxHp: 250, damage: 35, manaRegen: 8 }
   }
 };
 
@@ -53,6 +62,20 @@ export const RANGED_PERKS = [
 
 // Storyline Dialogues for Peace/War Arc (Kingdoms I <-> II) & Pirate Askeladd / Scientist Arkhip (Kingdom III)
 export const FACTION_DIALOGUES = {
+  // ===== START LOCATION QUEST MERCHANT SAVVA =====
+  merchant_savva_start: {
+    speaker: 'Торговец Савва',
+    role: 'Странствующий Купец-Квестодатель (Стартовая локация)',
+    avatar: '🧳',
+    text:
+      'Здравствуй, меченый путник! Я Торговец Савва. Пройди первую стартовую локацию (Чёрный Бор) и отправляйся во вторую — в Княжий Форт Всеволода на юге!\n\n' +
+      'Запомни порядок великого похода: сначала завоюй 100% доверия двух королевств и помири их ради двух древних Артефактов. Затем помоги третьему королевству и пиратам построить Летучий Корабль, улети на нём к Богу за Его уважением — и только потом вступай в Ад с Зельем Против Горения против 3 частей Дьявола и 8 Драконов!',
+    choices: [
+      { label: '🧳 Принять задание Саввы (+2 Зелья Маны, +1 Зелье Против Горения и +50 🪙)', action: 'savva_quest', style: 'primary' },
+      { label: 'Открыть лавку Торговца Саввы', action: 'open_savva_shop', style: '' }
+    ]
+  },
+
   // ===== KINGDOM I & II: PEACE OR WAR ARC (DEMON ADVISOR INFILTRATION!) =====
   peace_step1_vsevolod: {
     speaker: 'Король Всеволод',

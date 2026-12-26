@@ -100,6 +100,11 @@ class BroakDangerSoulGame {
       gold: 30,
       potions: 3,
       potionCooldown: 0,
+      mana: 100,
+      maxMana: 100,
+      manaPotions: 3,
+      antiBurnTimer: 0,
+      peaceArtifacts: false,
       moralPath: null,
       pagesCount: 0, // 0..50 Bible Pages -> Unlocks Dark Entity [8] at 50!
       talentPoints: 1, // +1 per level-up, Devil Trials & God Quests!
@@ -107,7 +112,7 @@ class BroakDangerSoulGame {
       trialBuffs: { damage: 0, maxHp: 0, defense: 0, crit: 0, lifesteal: 0, bossDamageMult: 0, hpPenaltyPct: 0 },
       shards: 3, // Enhancement shards (+1..+10 at any Blacksmith!)
       enhancements: { weapon: 0, stigma: 0, relic: 0 },
-      reputation: { rus: 0, ice: 0, gold: 0, pirates: 0 }, // 0..100 -> Faction Gifts!
+      reputation: { rus: 0, ice: 0, gold: 0, pirates: 0, god: 0 }, // 0..100 -> Faction & God Gifts!
       rangedLevel: 1,
       rangedXp: 0,
       rangedXpToNext: 60,
@@ -281,6 +286,10 @@ class BroakDangerSoulGame {
     bossDamageMult += spB.bossDamageMult || 0;
 
     // Apply Infused Body Artifacts from defeated Devil Soul Parts!
+    if (this.player.peaceArtifacts) {
+      defense += 0.22;
+      bonusDamage += 35;
+    }
     if (this.player.infusedHeart) {
       bonusDamage += Math.round(bonusDamage * 0.30) + 45;
       lifesteal += 0.20;
@@ -416,6 +425,8 @@ class BroakDangerSoulGame {
         xpToNext: this.player.xpToNext,
         gold: this.player.gold,
         potions: this.player.potions,
+        manaPotions: this.player.manaPotions,
+        peaceArtifacts: this.player.peaceArtifacts,
         moralPath: this.player.moralPath,
         pagesCount: this.player.pagesCount,
         talentPoints: this.player.talentPoints,
@@ -471,13 +482,15 @@ class BroakDangerSoulGame {
       restoreExperience(this.player,d);
       this.player.gold = d.gold ?? 30;
       this.player.potions = d.potions ?? 3;
+      this.player.manaPotions = d.manaPotions ?? 3;
+      this.player.peaceArtifacts = !!d.peaceArtifacts;
       this.player.moralPath = d.moralPath || null;
       this.player.talentPoints = d.talentPoints ?? 1;
       this.player.talents = d.talents || {};
       this.player.trialBuffs = { damage: 0, maxHp: 0, defense: 0, crit: 0, lifesteal: 0, bossDamageMult: 0, hpPenaltyPct: 0, ...(d.trialBuffs || {}) };
       this.player.shards = d.shards ?? 3;
       this.player.enhancements = { weapon: 0, stigma: 0, relic: 0, ...(d.enhancements || {}) };
-      this.player.reputation = { rus: 0, ice: 0, gold: 0, pirates: 0, ...(d.reputation || {}) };
+      this.player.reputation = { rus: 0, ice: 0, gold: 0, pirates: 0, god: 0, ...(d.reputation || {}) };
       this.player.rangedLevel = d.rangedLevel || 1;
       this.player.rangedXp = d.rangedXp || 0;
       this.player.rangedXpToNext = d.rangedXpToNext || 60;
@@ -594,6 +607,12 @@ class BroakDangerSoulGame {
     this.zlata.root.position.set(zx, getTerrainHeight(zx, zz), zz);
     this.zlata.root.rotation.y = -0.6;
     this.scene.add(this.zlata.root);
+
+    // QUEST MERCHANT SAVVA (Starting Location beside Hermit Hut!)
+    this.merchantSavva = createVillagerModel(this.models);
+    this.merchantSavva.root.position.set(7, getTerrainHeight(7, 34), 34);
+    this.merchantSavva.root.rotation.y = -0.7;
+    this.scene.add(this.merchantSavva.root);
 
     // NPC 7: King Vsevolod in Expanded Knyazhy Fort!
     const kx = WORLD_LOCATIONS.royalCity.x, kz = WORLD_LOCATIONS.royalCity.z + 15;
@@ -983,6 +1002,7 @@ class BroakDangerSoulGame {
       if (code === 'KeyO') return this.toggleSettingsModal();
       if (code === 'KeyU' && !this.modalOpen) return this.combatSpecSys?.activateDragonForm();
       if (code === 'KeyY' && !this.modalOpen) return this.eatQuickFood();
+      if (code === 'KeyB' && !this.modalOpen) return this.useManaPotion();
       if (code === (kb.mount || 'KeyG') && !this.modalOpen) return this.toggleMount();
       if (code === (kb.ranged || 'KeyX') && !this.modalOpen) return this.useRangedAttack();
       if (code === 'Escape' && this.modalOpen) {
@@ -1086,6 +1106,7 @@ class BroakDangerSoulGame {
     document.getElementById('btn-close-craft')?.addEventListener('click', () => this.toggleCraftModal(false));
     document.getElementById('btn-open-settings')?.addEventListener('click', () => this.toggleSettingsModal());
     document.getElementById('btn-close-settings')?.addEventListener('click', () => this.toggleSettingsModal(false));
+    document.getElementById('btn-mana-pot')?.addEventListener('click', () => this.useManaPotion());
     document.getElementById('btn-toggle-mount')?.addEventListener('click', () => this.toggleMount());
     document.getElementById('ranged-slot')?.addEventListener('click', () => this.useRangedAttack());
     document.getElementById('btn-close-airship')?.addEventListener('click', () => {
@@ -1726,6 +1747,7 @@ class BroakDangerSoulGame {
         return;
       }
     }
+    if (this.merchantSavva && this.player.pos.distanceTo(this.merchantSavva.root.position) < 6.5) return this.openDialogue('merchant_savva_start');
     if (this.guardErik && this.player.pos.distanceTo(this.guardErik.root.position) < 6.5) return this.openDialogue('guard_erik');
     if (this.malgorSpy && this.malgorSpy.root.visible && this.player.pos.distanceTo(this.malgorSpy.root.position) < 6.5) return this.openDialogue('malgor_spy_choice');
     if (this.apprenticeLuka && this.player.pos.distanceTo(this.apprenticeLuka.root.position) < 6.5) return this.openDialogue('apprentice_luka');
@@ -1953,13 +1975,31 @@ class BroakDangerSoulGame {
       sound.playQuestComplete();
       this.showBanner('❄️ Клятва Льда подписана! Дар Рагнара открыт! Отнеси договор Королю Всеволоду!');
       this.saveGame();
+    } else if (action === 'savva_quest') {
+      if (!this.progress.savvaGifted) {
+        this.progress.savvaGifted = true;
+        this.player.gold += 50;
+        this.player.manaPotions = (this.player.manaPotions || 0) + 2;
+        if (!this.player.foodBag) this.player.foodBag = {};
+        this.player.foodBag.potion_antiburn = (this.player.foodBag.potion_antiburn || 0) + 1;
+        sound.playQuestComplete();
+        this.showBanner('🧳 Торговец Савва выдал задание: +50 🪙, +2 Зелья Маны [B], +1 Зелье Против Горения [P]!');
+        this.saveGame();
+      }
+    } else if (action === 'open_savva_shop') {
+      this.openShop('Торговец Савва');
     } else if (action === 'peace_complete') {
       if (this.progress.peaceStep!==4) return;
       this.progress.peaceStep = 5;
       this.awardReputation('rus', 100);
+      this.awardReputation('ice', 100);
+      this.player.peaceArtifacts = true;
       this.player.gold += 500;
       this.player.talentPoints = (this.player.talentPoints || 0) + 2;
       this.gainXp(900);
+      sound.playQuestComplete();
+      this.showBanner('👑❄️ ВЕЧНЫЙ МИР! Получены 2 Артефакта: «Кольцо Вечного Рассвета» (+6 HP/с, +4 Маны/с) и «Амулет Ледяной Клятвы» (+22% защиты, +35 урона)!');
+      this.saveGame();
       sound.playQuestComplete();
       this.showBanner('👑🕊️ ВОЙНА ОСТАНОВЛЕНА! Дар Всеволода (+20% защиты, +50% лечения), +500 🪙, +2 Таланта!');
       this.saveGame();
@@ -2191,6 +2231,12 @@ class BroakDangerSoulGame {
     if (!this.started || this.modalOpen || this.player.dead) return;
     const skill = SKILLS[idx];
     if (!skill) return;
+    const manaCost = idx === 0 ? 0 : 12 + idx * 2;
+    if (manaCost > 0 && (this.player.mana || 0) < manaCost) {
+      return this.showBanner(`💧 Недостаточно Маны (${Math.floor(this.player.mana)}/${manaCost})! Выпей Зелье Маны [B] или скрафти его в [P]!`);
+    }
+    if (manaCost > 0) this.player.mana = Math.max(0, this.player.mana - manaCost);
+    else this.player.mana = Math.min(this.player.maxMana || 100, (this.player.mana || 0) + 6);
     if (this.player.level < skill.unlockLevel) return this.showBanner(`🔒 Умение «${skill.name}» откроется на Уровне ${skill.unlockLevel}!`);
     if (this.player.skillCooldowns[idx] > 0) return;
     if (skill.requiresChain === 'fire' && this.player.fireChainTimer <= 0) return this.showBanner('Сначала ударьте [2] Пепельным Когтем!');
@@ -2302,7 +2348,7 @@ class BroakDangerSoulGame {
           if (!this.dragonArmorWarnAt || this.elapsed > this.dragonArmorWarnAt) {
             this.dragonArmorWarnAt = this.elapsed + 4.5;
             const slain = (this.progress.defeatedDragons || []).length;
-            this.showBanner(`🐉🔥 ЩИТ АДА НЕПРОБИВАЕМ! Победи всех 7 Драконов (${slain}/7), выкуй и ЗАЧАРУЙ Драконью Броню [P], чтобы искоренить зло!`);
+            this.showBanner(`🐉🔥 ЩИТ АДА НЕПРОБИВАЕМ! Победи всех 8 Драконов (${slain}/8), выкуй и ЗАЧАРУЙ Драконью Броню [P]!`);
           }
         }
       }
@@ -2452,7 +2498,7 @@ class BroakDangerSoulGame {
         this.addResource('dragon_scale', 2);
         this.player.talentPoints = (this.player.talentPoints || 0) + 1;
         sound.playQuestComplete();
-        this.showBanner(`🐉❤️‍🔥 ${enemy.name} ПОВЕРЖЕН! (${this.progress.defeatedDragons.length}/7 Драконов) · +1 Сердце Дракона, +2 Чешуи, +1 Талант!`);
+        this.showBanner(`🐉❤️‍🔥 ${enemy.name} ПОВЕРЖЕН! (${this.progress.defeatedDragons.length}/8 Драконов) · +1 Сердце Дракона, +2 Чешуи, +1 Талант!`);
         this.saveGame();
       }
       return;
@@ -2865,14 +2911,18 @@ class BroakDangerSoulGame {
           ? `🐉 ФИНАЛЬНЫЙ БОСС: ${d.boss.name}! Приготовься к огненному дыханию!`
           : `☠️ ГЛАВНЫЙ БОСС ДАНЖА: ${d.boss.name}!`
       );
+      // Part II absorbs Part I's fleeing soul & becomes significantly stronger!
+      const isEmpoweredP2 = d.devilShardPart === 2 && (this.progress.devilPartsDefeated || 0) >= 1;
+      const bossHp = isEmpoweredP2 ? Math.round(d.boss.hp * 1.25) : d.boss.hp;
+      const bossDmg = isEmpoweredP2 ? Math.round(d.boss.damage * 1.22) : d.boss.damage;
       this.spawnDungeonEnemy({
         id: d.boss.id,
         type: d.boss.isDragon ? 'dragon_boss' : 'boss_serpent',
         modelKey: d.boss.modelKey,
-        name: d.boss.name,
+        name: isEmpoweredP2 ? `${d.boss.name} [УСИЛЕН ЧАСТЬЮ I]` : d.boss.name,
         level: lvl + 3,
-        hp: d.boss.hp,
-        damage: d.boss.damage,
+        hp: bossHp,
+        damage: bossDmg,
         speed: d.boss.speed,
         scale: d.boss.scale,
         xp: d.boss.xp,
@@ -2937,7 +2987,7 @@ class BroakDangerSoulGame {
             this.player.infusedArm = true;
             this.player.blockShield = 200;
             this.player.talentPoints = (this.player.talentPoints || 0) + 2;
-            this.showBanner(`😈🛡️ ЧАСТЬ I/III ПОВЕРЖЕНА! +10 ЛИСТОВ БИБЛИИ 📜 · «РУКА СТРАЖА ПЕПЛА» (200 Блока · 90% в блок!) · Открыт Данж XI!${dropMsg}`);
+            this.showBanner(`😈🛡️ ЧАСТЬ I ПОВЕРЖЕНА! Её душа УЛЕТЕЛА КО ВТОРОЙ ЧАСТИ (Часть II стала СИЛЬНЕЕ!) · +10 📜 + «Рука Стража Пепла» (200 Блока)!${dropMsg}`);
           } else if (part === 2) {
             this.player.infusedHeart = true;
             this.player.talentPoints = (this.player.talentPoints || 0) + 2;
@@ -3076,11 +3126,11 @@ class BroakDangerSoulGame {
         const owned = this.player.inventory.includes(rec.itemId);
         const dragonsSlain = (this.progress.defeatedDragons || []).length;
         const missingBase = rec.reqItem && !this.player.inventory.includes(rec.reqItem);
-        const missingDragons = rec.reqAllSevenDragons && dragonsSlain < 7;
+        const missingDragons = rec.reqAllEightDragons && dragonsSlain < 8;
         const locked = lvl < rec.reqLevel || missingBase || missingDragons;
         const canCraft = !locked && !owned && this.hasResources(rec.cost);
         const lockNote = missingDragons
-          ? `🔒 Победи 7 Драконов (${dragonsSlain}/7)`
+          ? `🔒 Победи 8 Драконов (${dragonsSlain}/8)`
           : missingBase
             ? '🔒 Сначала выкуй Драконью Броню'
             : lvl < rec.reqLevel
@@ -3131,11 +3181,23 @@ class BroakDangerSoulGame {
           e.stopPropagation();
           if (!this.hasResources(f.cost) || lvl < f.reqLevel) return;
           this.spendResources(f.cost);
-          if (!this.player.foodBag) this.player.foodBag = {};
-          this.player.foodBag[f.id] = (this.player.foodBag[f.id] || 0) + 1;
-          this.gainCraftingXp(f.xp);
-          sound.playHeal();
-          this.showBanner(`🍲 Приготовлено: «${f.name}» (+${f.xp} XP крафта)!`);
+          if (f.isHealPotionCraft) {
+            this.player.potions += 2;
+            this.gainCraftingXp(f.xp);
+            sound.playHeal();
+            this.showBanner('🧪 Скрафчено +2 Большие Хилки [F]!');
+          } else if (f.isManaPotionCraft) {
+            this.player.manaPotions = (this.player.manaPotions || 0) + 2;
+            this.gainCraftingXp(f.xp);
+            sound.playHeal();
+            this.showBanner('💧 Скрафчено +2 Эликсира Маны [B]!');
+          } else {
+            if (!this.player.foodBag) this.player.foodBag = {};
+            this.player.foodBag[f.id] = (this.player.foodBag[f.id] || 0) + 1;
+            this.gainCraftingXp(f.xp);
+            sound.playHeal();
+            this.showBanner(`${f.icon} Приготовлено: «${f.name}» (+${f.xp} XP крафта)!`);
+          }
           this.saveGame();
           this.renderCraftModal();
         });
@@ -3153,6 +3215,15 @@ class BroakDangerSoulGame {
     const f = FOOD_RECIPES.find((x) => x.id === foodId);
     if (!f || !this.player.foodBag || (this.player.foodBag[foodId] || 0) <= 0) return;
     this.player.foodBag[foodId] -= 1;
+    if (f.isAntiBurnPotion) {
+      this.player.antiBurnTimer = f.duration;
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + f.heal);
+      sound.playHeal();
+      this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0x7ce8ff, 28);
+      this.showBanner('🧊 Выпито Зелье Против Горения! Полная защита от жара Ада (-10 HP/с) на 3 минуты!');
+      this.saveGame();
+      return;
+    }
     const stats = this.getHeroStats();
     const healAmt = Math.round(f.heal * (stats.healMult || 1));
     this.player.hp = Math.min(this.player.maxHp, this.player.hp + healAmt);
@@ -3175,6 +3246,19 @@ class BroakDangerSoulGame {
     const avail = [...FOOD_RECIPES].reverse().find((f) => (bag[f.id] || 0) > 0);
     if (!avail) return this.showBanner('🍲 В сумке нет еды! Приготовь блюдо в окне Крафта [P]!');
     this.eatFood(avail.id);
+  }
+
+  useManaPotion() {
+    if (!this.started || this.player.dead) return;
+    if ((this.player.manaPotions || 0) <= 0) {
+      return this.showBanner('💧 Нет Зелий Маны! Скрафти Эликсир Маны в окне Крафта [P]!');
+    }
+    this.player.manaPotions -= 1;
+    this.player.mana = Math.min(this.player.maxMana || 100, (this.player.mana || 0) + 100);
+    sound.playHeal();
+    this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0x56dcff, 22);
+    this.spawnFloatingText(this.player.pos.clone().add(new THREE.Vector3(0, 2.2, 0)), '+100 💧 Маны', 'heal');
+    this.saveGame();
   }
 
   // ===== FACTION AUTHORITY (REPUTATION) & RANGED MASTERY XP =====
@@ -3482,7 +3566,13 @@ class BroakDangerSoulGame {
 
     Object.values(CONTINENTS).forEach((c) => {
       if (c.id === fromContinentId) return;
-      const reason = restriction(c.id,this.progress);
+      const needsShip = (c.id === 'devil' || c.isSky) && (this.progress.shipStep || 0) < 5;
+      const needsGodRep = c.id === 'devil' && (this.player.reputation?.god || 0) < 100;
+      const reason = needsShip
+        ? 'Нужен Великий Летучий Корабль (Пират Аскелад и Учёный Архип на 3-м континенте)!'
+        : needsGodRep
+          ? `Сначала улетите на Корабле к Богу и заработайте 100% Уважения Бога (${this.player.reputation?.god || 0}%)!`
+          : (c.isSky || c.id === 'devil' ? '' : restriction(c.id, this.progress));
       const locked = !!reason;
       const div = document.createElement('div');
       div.className = `item-card ${c.isSky ? 'rarity-legendary' : c.id === 'devil' ? 'rarity-epic' : 'rarity-rare'}`;
@@ -3665,6 +3755,7 @@ class BroakDangerSoulGame {
       b.onclick = () => {
         this.progress.soulRestored = true;
         this.progress.skyQuestStep = 5;
+        this.awardReputation('god', 100);
         this.player.talentPoints += 3;
         this.gainXp(1500);
         this.hero.auraRing.material.color.setHex(0xfff4ad);
@@ -3673,7 +3764,7 @@ class BroakDangerSoulGame {
         this.modalOpen = false;
         sound.playQuestComplete();
         this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 2, 0)), 0xfff4ad, 75);
-        this.showBanner('🕊️✨ ТВОЯ ДУША ВОССТАНОВЛЕНА! ИСТИННЫЙ ФИНАЛ BROAK DANGER SOUL!');
+        this.showBanner('🕊️✨ 100% УВАЖЕНИЯ БОГА ПОЛУЧЕНО! БЛАГОСЛОВЕНИЕ ВСЕВЫШНЕГО АКТИВНО · ПУТЬ В АД К ДЬЯВОЛУ ОТКРЫТ!');
         this.saveGame();
       };
       this.ui.dialogueChoices.appendChild(b);
@@ -3690,7 +3781,7 @@ class BroakDangerSoulGame {
   }
 
   interactSkyAltar(altar) {
-    if (!this.progress.devilDefeated || this.progress.skyQuestStep===0) return this.showBanner('Сначала поговорите у Престола');
+    if (this.progress.skyQuestStep===0) return this.showBanner('Сначала поговорите у Престола Всевышнего!');
     if (!altar.completed && (this.progress.skyQuestStep !== altar.index || this.progress.altars.length!==altar.index-1))
       return this.showBanner('Сначала · '+SKY_GOD_QUESTS[this.progress.altars.length].title);
     if (altar.completed) {
@@ -3702,6 +3793,7 @@ class BroakDangerSoulGame {
     altar.aLight.color.setHex(0xffe875);
     this.progress.altars.push(altar.index);
     this.progress.skyQuestStep = this.progress.altars.length + 1;
+    this.awardReputation('god', 25);
     if (!(altar.index <= this.progress.legacyAltars)) {
       this.player.talentPoints += altar.rewardTalent;
       this.gainXp(altar.rewardXp);
@@ -3831,6 +3923,34 @@ class BroakDangerSoulGame {
         if (next) this.selectedTarget = next;
       }
       if (nearby(this.selectedTarget)) this.useSkill(0);
+    }
+    // Mana Regeneration + Peace Artifacts Regeneration + HELLFIRE BURN (-10 HP/sec in Hell without Anti-Burn Potion!)
+    const manaRegen = 5 + (this.player.peaceArtifacts ? 4 : 0) + ((this.player.reputation?.god || 0) >= 100 ? 8 : 0);
+    this.player.mana = Math.min(this.player.maxMana || 100, (this.player.mana || 0) + manaRegen * dt);
+    if (this.player.peaceArtifacts && this.player.hp < this.player.maxHp) {
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + 6 * dt);
+    }
+    if ((this.player.antiBurnTimer || 0) > 0) {
+      this.player.antiBurnTimer = Math.max(0, this.player.antiBurnTimer - dt);
+    }
+    const inHell = (!this.activeDungeon && this.player.pos.z < -560) || (this.activeDungeon && this.activeDungeon.def?.isDevilDungeon);
+    if (inHell && !this.player.dead && (this.player.antiBurnTimer || 0) <= 0) {
+      this.hellBurnTick = (this.hellBurnTick || 0) + dt;
+      if (this.hellBurnTick >= 1.0) {
+        this.hellBurnTick -= 1.0;
+        this.player.hp = Math.max(0, this.player.hp - 10);
+        this.spawnFloatingText(this.player.pos.clone().add(new THREE.Vector3(0, 2.5, 0)), '🔥 -10 (АД)', 'enemy-hit');
+        if (!this.hellWarnAt || this.elapsed > this.hellWarnAt) {
+          this.hellWarnAt = this.elapsed + 5.0;
+          this.showBanner('🔥 АДСКИЙ ЖАР: -10 HP/сек! Скрафти и выпей 🧊 Зелье Против Горения в окне Крафта [P]!');
+        }
+        if (this.player.hp <= 0) {
+          this.spells.clear();
+          this.player.dead = true;
+          this.modalOpen = true;
+          this.ui.deathModal.classList.remove('hidden');
+        }
+      }
     }
     // Regenerate Infused Arm Block Shield (up to 200) & tick Second Wind cooldown + Burning Start Flames!
     if (this.player.infusedArm && (this.player.blockShield || 0) < 200) {
@@ -4382,7 +4502,8 @@ class BroakDangerSoulGame {
     if (evPrompt) label = evPrompt;
     else if (gNode) label = `${RESOURCES[gNode.res].icon} Собрать: ${gNode.label}`;
       else if (dock) label = `🎈 ${dock.name} — Перелёт на Дирижабле`;
-      else if (this.guardErik && this.player.pos.distanceTo(this.guardErik.root.position) < 6.5) label = '🛡️ Поговорить со Стражником Эриком (Североград)';
+    else if (this.merchantSavva && this.player.pos.distanceTo(this.merchantSavva.root.position) < 6.5) label = '🧳 Поговорить с Торговцем Саввой (Квесты и Лавка)';
+    else if (this.guardErik && this.player.pos.distanceTo(this.guardErik.root.position) < 6.5) label = '🛡️ Поговорить со Стражником Эриком (Североград)';
       else if (this.malgorSpy && this.malgorSpy.root.visible && this.player.pos.distanceTo(this.malgorSpy.root.position) < 6.5) label = '🕵️ Поймать Шпиона Малгора (Выбор!)';
       else if (this.apprenticeLuka && this.player.pos.distanceTo(this.apprenticeLuka.root.position) < 6.5) label = '⚙️ Поговорить с Подмастерьем Лукой (Турбины)';
       else if (this.boatswainTorvald && this.player.pos.distanceTo(this.boatswainTorvald.root.position) < 6.5) label = '⚓ Поговорить с Боцманом Торвальдом (Пираты)';
@@ -4465,6 +4586,20 @@ class BroakDangerSoulGame {
       if (this.questMarkers.scientist) setM(this.questMarkers.scientist, (this.progress.shipStep || 0) <= 1, this.progress.shipStep === 4, 4.2);
       if (this.questMarkers.askeladd) setM(this.questMarkers.askeladd, this.progress.shipStep === 2, this.progress.shipStep === 3 && !!this.progress.askeladdMateDefeated, 4.6);
       if (this.questMarkers.advisor && this.demonAdvisor?.root.visible) setM(this.questMarkers.advisor, this.progress.peaceStep === 2, this.progress.peaceStep === 3, 4.2);
+    }
+    const mEl = document.getElementById('mana-count');
+    if (mEl) mEl.textContent = `💧 ${Math.floor(this.player.mana || 0)}/${this.player.maxMana || 100}`;
+    const mpEl = document.getElementById('mana-pot-count');
+    if (mpEl) mpEl.textContent = String(this.player.manaPotions || 0);
+    const abPill = document.getElementById('antiburn-pill');
+    if (abPill) {
+      const t = this.player.antiBurnTimer || 0;
+      abPill.classList.toggle('hidden', t <= 0);
+      if (t > 0) {
+        const m = Math.floor(t / 60);
+        const s = Math.floor(t % 60).toString().padStart(2, '0');
+        abPill.textContent = `🧊 ${m}:${s}`;
+      }
     }
     const blkPill = document.getElementById('block-shield-pill');
     if (blkPill) {

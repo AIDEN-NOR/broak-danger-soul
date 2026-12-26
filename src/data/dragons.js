@@ -99,14 +99,29 @@ export const SEVEN_DRAGONS = [
     index: 7,
     continent: 'Континент IV · Остров Дьявола',
     name: 'Дракон VII · Чёрный Дракон Пепла Бездны',
-    level: 29,
-    hp: 6800,
-    damage: 98,
+    level: 28,
+    hp: 6500,
+    damage: 94,
     speed: 5.4,
-    scale: 1.55,
+    scale: 1.52,
     x: 95,
     z: -745,
-    xp: 2500,
-    gold: 1600
+    xp: 2400,
+    gold: 1500
+  },
+  {
+    id: 'dragon_8_leviathan',
+    index: 8,
+    continent: 'Континент IV · Западный Берег Ада',
+    name: 'Дракон VIII · Левиафан Забытого Океана',
+    level: 31,
+    hp: 7400,
+    damage: 104,
+    speed: 5.5,
+    scale: 1.62,
+    x: -115,
+    z: -725,
+    xp: 2900,
+    gold: 1900
   }
 ];
