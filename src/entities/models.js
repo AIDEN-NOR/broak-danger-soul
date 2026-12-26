@@ -186,7 +186,7 @@ export function createHeroModel(models) {
 
   const setArmorVisual = (relicId, weaponId) => {
     const isAbyss = weaponId === 'abyss_blade';
-    const isDragon = weaponId === 'dragon_flame_staff' || relicId === 'amber_cloak';
+    const isDragon = relicId === 'craft_dragon_armor' || weaponId === 'dragon_flame_staff' || relicId === 'amber_cloak';
     const isGold = relicId === 'gold_aegis';
     const isIce = relicId === 'ice_mail' || weaponId === 'jarl_ice_blade';
     if (!isAbyss && !isDragon && !isGold && !isIce) {

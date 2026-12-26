@@ -2081,6 +2081,17 @@ class BroakDangerSoulGame {
     const comboMult = 1 + Math.min(0.40, this.comboCount * 0.02);
     let finalDmg = Math.round(amount * comboMult);
     if (enemy.isBoss) {
+      // FINAL BOSS GATE: Only wearing the crafted Dragon Cap Armor can break the Devil's Hellfire Shield & eradicate evil!
+      if (enemy.id === 'boss_the_devil' && this.player.equipped.relic !== 'craft_dragon_armor') {
+        finalDmg = Math.max(1, Math.round(finalDmg * 0.08));
+        if (enemy.hp - finalDmg < enemy.maxHp * 0.15) {
+          finalDmg = Math.max(0, enemy.hp - Math.ceil(enemy.maxHp * 0.15));
+          if (!this.dragonArmorWarnAt || this.elapsed > this.dragonArmorWarnAt) {
+            this.dragonArmorWarnAt = this.elapsed + 4.5;
+            this.showBanner('🐉🔥 ЩИТ АДА НЕПРОБИВАЕМ! Выкуй и надень ДРАКОНЬЮ БРОНЮ (Кап) в окне Крафта [P], чтобы победить Дьявола и искоренить зло!');
+          }
+        }
+      }
       finalDmg = Math.round(finalDmg * (stats.bossDamageMult || 1));
       if (enemy.staggerStunned) finalDmg = Math.round(finalDmg * 1.35);
       // Boss Stagger Gauge (0..100 -> Break Stun 3s + 35% bonus damage!)
@@ -2923,7 +2934,7 @@ class BroakDangerSoulGame {
       { region: 'Континент I · Русь Света', name: 'Помощь Отшельника и Одержимый Священник Форта', done: !!this.progress.kingRewardClaimed, meta: 'Отшельник (+1 📜) и Церковь Княжьего Форта (+1 📜)' },
       { region: 'Континент II · Ледяное Королевство', name: `3 Ледяных Данжа Северограда (${iceDone}/3)`, done: !!this.progress.jarlRewardClaimed, meta: 'Зачистите Данжи IV, V, VI и сдайте Ярлу Рагнару' },
       { region: 'Континент III · Золотая Империя', name: `Огнекрылый Дракон и 3 Золотых Данжа (${goldDone}/3)`, done: !!this.progress.emperorRewardClaimed, meta: 'Сразите Дракона (Данж VII) и Данжи VIII, IX' },
-      { region: 'Континент IV · Ад (Остров Дьявола)', name: `3 Тяжёлых Выбора и Победа над Дьяволом (${this.progress.devilTrialsDone || 0}/3)`, done: !!this.progress.devilDefeated, meta: 'Требуется Летучий Корабль! Пройдите 3 выбора и победите Дьявола в Данже X' },
+      { region: 'Континент IV · Ад (Остров Дьявола)', name: `Драконья Броня (Кап) и Победа над Дьяволом (${this.progress.devilTrialsDone || 0}/3)`, done: !!this.progress.devilDefeated, meta: 'Выкуйте ДРАКОНЬЮ БРОНЮ [P] из Чешуи Дракона — только в ней можно пробить Щит Ада и победить Дьявола в Данже X!' },
       { region: 'Небесные Острова · Царство Бога', name: `5 Небесных Испытаний Всевышнего (${this.progress.skyQuestStep || 0}/5)`, done: !!this.progress.soulRestored, meta: 'После победы над Дьяволом вознеситесь на Летучем Корабле к Богу!' },
       { region: 'Великий Сбор Библии', name: `Собрать все 50 листов Библии (${this.player.pagesCount}/50)`, done: this.player.pagesCount >= 50, meta: 'Открывает форму Тёмной Сущности [8]' }
     ];

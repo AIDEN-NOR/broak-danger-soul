@@ -96,6 +96,17 @@ export const CRAFTED_ITEMS = {
     price: 0,
     stats: { damage: 110, crit: 0.26, lifesteal: 0.12, maxHp: 150 },
     desc: 'Вершина кузнечного искусства (+110 урона, +26% крит, +12% вампиризма, +150 HP)!'
+  },
+  craft_dragon_armor: {
+    id: 'craft_dragon_armor',
+    name: 'Драконья Броня · Кап Доспехов 🐉',
+    slot: 'relic',
+    rarity: 'legendary',
+    icon: '🐉',
+    price: 0,
+    isDragonCapArmor: true,
+    stats: { defense: 0.45, maxHp: 420, damage: 35, crit: 0.15, speed: 2.0 },
+    desc: 'АБСОЛЮТНЫЙ КАП БРОНИ (+45% защиты, +420 HP, +35 урона, +15% крит). ТОЛЬКО в ней можно пробить Щит Ада, победить Дьявола и искоренить зло!'
   }
 };
 
@@ -107,6 +118,7 @@ export const GEAR_RECIPES = [
   { itemId: 'craft_north_talisman', reqLevel: 4, xp: 95, cost: { frost_crystal: 4, honey: 2 } },
   { itemId: 'craft_sun_staff',      reqLevel: 5, xp: 130, cost: { gold_ingot: 4, frost_crystal: 2 } },
   { itemId: 'craft_imperial_plate', reqLevel: 6, xp: 160, cost: { gold_ingot: 5, iron_ore: 4 } },
+  { itemId: 'craft_dragon_armor',   reqLevel: 7, xp: 350, cost: { dragon_scale: 4, gold_ingot: 6, frost_crystal: 4, iron_ore: 6 } },
   { itemId: 'craft_archangel_blade',reqLevel: 8, xp: 240, cost: { gold_ingot: 5, dragon_scale: 3, frost_crystal: 3 } }
 ];
 
