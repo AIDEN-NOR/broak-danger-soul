@@ -655,71 +655,39 @@ export function createFireGolemBossModel() {
   return { root, meshRoot: body, mixer: null, playAnim: () => {}, baseScale: 1.0, animateDragon: (t) => { core.scale.setScalar(0.92 + Math.sin(t * 5) * 0.12); } };
 }
 
-export function createDevilBossModel() {
+export function createDevilBossModel(models = null) {
   const root = new THREE.Group();
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0x450b14, emissive: 0x260409, emissiveIntensity: 0.6, roughness: 0.35, metalness: 0.35 });
-  const armorMat = new THREE.MeshStandardMaterial({ color: 0x16121a, roughness: 0.3, metalness: 0.75 });
-  const wingMat = new THREE.MeshStandardMaterial({ color: 0x2e060e, emissive: 0x5c0814, emissiveIntensity: 0.45, side: THREE.DoubleSide });
-  const flameMat = new THREE.MeshBasicMaterial({ color: 0xff2233 });
-  const body = new THREE.Group();
-  body.position.y = 0.8;
-  root.add(body);
-
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 0.8, 2.7, 10), armorMat);
-  torso.position.y = 3.2;
-  body.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.75, 12, 10), skinMat);
-  head.position.y = 5.1;
-  body.add(head);
-  const crown = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.1, 8, 24), flameMat);
-  crown.rotation.x = Math.PI / 2;
-  crown.position.y = 5.85;
-  body.add(crown);
-
-  // Huge Curved Demon Horns & Glowing Eyes
-  for (const sx of [-1, 1]) {
-    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.24, 2.2, 6), armorMat);
-    horn.position.set(sx * 0.72, 6.0, -0.1);
-    horn.rotation.z = sx * -0.52;
-    body.add(horn);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), flameMat);
-    eye.position.set(sx * 0.28, 5.18, 0.65);
-    body.add(eye);
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.25, 2.1, 8), armorMat);
-    leg.position.set(sx * 0.55, 1.0, 0);
-    body.add(leg);
+  const gltf = models && models.devil_boss;
+  if (gltf) {
+    const meshRoot = cloneModelScene(gltf, true);
+    const { mixer, playAnim } = buildAnimController(meshRoot, gltf);
+    if (meshRoot) {
+      meshRoot.scale.setScalar(2.15);
+      root.add(meshRoot);
+    }
+    const wingL = meshRoot?.getObjectByName('Wing_L');
+    const wingR = meshRoot?.getObjectByName('Wing_R');
+    const glow = new THREE.PointLight(0xff2233, 9.5, 34);
+    glow.position.set(0, 4.2, 1.8);
+    root.add(glow);
+    return {
+      root,
+      meshRoot: meshRoot || root,
+      mixer,
+      playAnim,
+      baseScale: 2.15,
+      animateDragon: (t) => {
+        const f = Math.sin(t * 3.8) * 0.28;
+        if (wingL) wingL.rotation.y = f;
+        if (wingR) wingR.rotation.y = -f;
+      }
+    };
   }
-  // Massive Flapping Demon Wings
-  const wingL = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 3.2), wingMat);
-  wingL.position.set(-2.5, 4.1, -0.9);
-  const wingR = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 3.2), wingMat);
-  wingR.position.set(2.5, 4.1, -0.9);
-  body.add(wingL, wingR);
-
-  // Flaming Demon Greatsword
-  const sword = new THREE.Mesh(new THREE.BoxGeometry(0.28, 4.4, 0.14), flameMat);
-  sword.position.set(1.65, 3.2, 1.25);
-  sword.rotation.x = 0.55;
-  body.add(sword);
-
-  const glow = new THREE.PointLight(0xff1a3c, 10.5, 34);
+  // Fallback if models not passed
+  const glow = new THREE.PointLight(0xff1a3c, 9.5, 34);
   glow.position.set(0, 4.5, 1.8);
   root.add(glow);
-
-  return {
-    root,
-    meshRoot: body,
-    mixer: null,
-    playAnim: () => {},
-    baseScale: 1.0,
-    animateDragon: (t) => {
-      const f = Math.sin(t * 3.8) * 0.38;
-      wingL.rotation.y = 0.35 + f;
-      wingR.rotation.y = -0.35 - f;
-      body.position.y = 0.8 + Math.sin(t * 2.2) * 0.35;
-      crown.rotation.z = t * 1.2;
-    }
-  };
+  return { root, meshRoot: root, mixer: null, playAnim: () => {}, baseScale: 1.0, animateDragon: () => {} };
 }
 
 export function createEnemyModel(type, models, modelOverrideKey = null) {
@@ -727,7 +695,7 @@ export function createEnemyModel(type, models, modelOverrideKey = null) {
   if (key === 'dragon_boss') return createDragonBossModel();
   if (key === 'ice_giant_boss') return createIceGiantBossModel();
   if (key === 'fire_golem_boss') return createFireGolemBossModel();
-  if (key === 'devil_boss') return createDevilBossModel();
+  if (key === 'devil_boss') return createDevilBossModel(models);
   const root = new THREE.Group();
   const gltf = models[modelOverrideKey || type];
   const meshRoot = cloneModelScene(gltf, true);

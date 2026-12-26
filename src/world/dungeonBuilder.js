@@ -1,13 +1,7 @@
 import * as THREE from 'three';
 import { cloneModelScene } from '../engine/assetLoader.js';
 
-// Builds a self-contained 5-chamber 3D dungeon instance at a dedicated origin (x=0, y=-200, z=0)
-// Designed for ~10 minutes of combat progression per dungeon:
-// Room 0: Entrance Vanguard (2 waves)
-// Room 1: Trial Hall + Mini-Boss I (+1 Bible Page)
-// Room 2: Sanctuary Campfire & Shadow Corridor (2 waves)
-// Room 3: Guard Hall + Mini-Boss II (+1 Bible Page)
-// Room 4: Grand Boss Arena (Main Boss / Ancient Dragon -> +4 Bible Pages + Exit Portal)
+import { encounter } from '../game/trials.js';
 
 export const DUNGEON_ORIGIN_Y = -200;
 
@@ -50,6 +44,22 @@ export function buildDungeonInstance(dungeonDef, textures, models) {
     { index: 4, name: `Зал V · Тронный Зал (${dungeonDef.boss.name})`, z: -206, w: 46, l: 46, type: 'boss' }
   ];
 
+  // Narrow approaches, broad arenas and longer sanctuaries share door anchors.
+  const [entry,arena,length] = [
+    [26,32,28],[34,36,32],[30,28,38],[38,28,34],[26,38,28],
+    [36,26,38],[40,36,36],[28,40,28],[34,34,40],[38,40,34]
+  ][dungeonDef.index-1];
+  rooms[0].w = entry;
+  rooms[1].w = rooms[3].w = arena;
+  rooms[2].l = length;
+  rooms[2].w = entry+2;
+  const count = encounter({def:dungeonDef}).waves.length;
+  if (count===4) rooms.splice(2,1);
+  if (count===6) rooms.splice(4,0,{type:'guard',w:arena,l:30});
+  rooms.forEach((room,i)=>{
+    room.index = i;
+    room.z = -48*i - (room.type==='boss' ? 14 : 0);
+  });
   const barriers = [];
   const animated = [];
   const campfires = [];
@@ -73,7 +83,7 @@ export function buildDungeonInstance(dungeonDef, textures, models) {
     addBox(2.2, wallH, r.l, -r.w / 2 - 1.1, wallH / 2, r.z, wallMat);
     addBox(2.2, wallH, r.l, r.w / 2 + 1.1, wallH / 2, r.z, wallMat);
 
-    // Back wall for Room 0 (south) and Room 4 (north)
+    // Back wall for Room 0 (south) and the throne (north)
     if (i === 0) {
       addBox(r.w + 4.4, wallH, 2.2, 0, wallH / 2, r.z + r.l / 2 + 1.1, wallMat);
     }
@@ -190,7 +200,7 @@ export function buildDungeonInstance(dungeonDef, textures, models) {
 
   // Exit Portal in Boss Room (appears after Main Boss dies!)
   const exitPortalGroup = new THREE.Group();
-  exitPortalGroup.position.set(0, baseY + 2.4, rooms[4].z - 15);
+  exitPortalGroup.position.set(0, baseY + 2.4, rooms.at(-1).z - 15);
   const exitRing = new THREE.Mesh(
     new THREE.TorusGeometry(2.4, 0.28, 12, 32),
     new THREE.MeshBasicMaterial({ color: 0x66ffbb })
@@ -228,7 +238,7 @@ export function buildDungeonInstance(dungeonDef, textures, models) {
     campfires,
     spawnPos: new THREE.Vector3(0, baseY, 8),
     exitPortalGroup,
-    exitPortalPos: new THREE.Vector3(0, baseY, rooms[4].z - 15),
+    exitPortalPos: new THREE.Vector3(0, baseY, rooms.at(-1).z - 15),
     backPortalPos
   };
 }

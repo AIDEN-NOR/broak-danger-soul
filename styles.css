@@ -978,3 +978,77 @@ html, body {
   border-top: 1px solid #efcc8633;
 }
 #talent-badge { position: absolute; left: 70%; bottom: 4px; font-size: 10px }
+
+#action-bar #ranged-slot { --tone: #74faff; --shade: #12669e }
+.target-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  font: 600 11px system-ui, sans-serif;
+}
+#target-frame .target-top { align-items: center; gap: 6px }
+#target-level { white-space: nowrap; font-variant-numeric: tabular-nums }
+#range-hint { color: #94f4d0; white-space: pre }
+#range-hint.far { color: #ffc184 }
+#lock-target {
+  pointer-events: auto;
+  background: #1b2b35;
+  border: 1px solid #977749;
+  color: #ffe4bb;
+  font: inherit;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+#lock-target:hover, #lock-target[aria-pressed="true"] { background: #164943; border-color: #80dbc7 }
+#lock-target[aria-pressed="true"] span { display: none }
+#lock-target[aria-pressed="true"]::after { content: 'Отпустить' }
+#hud #target-frame:not(.hidden) ~ #banner-toast { top: max(264px, 32%) }
+#combo-widget {
+  position: absolute;
+  top: 288px;
+  right: 28px;
+  width: 168px;
+  text-align: center;
+  background: linear-gradient(110deg,#3b2119ef,#0c1924ef);
+  color: #ffcd8b;
+  border: 1px solid #efb66588;
+  padding: 8px;
+  border-radius: 6px;
+  font: 700 11px system-ui, sans-serif;
+}
+#combo-count { display: block; color: #ffe199; font: bold 24px Georgia, serif }
+#combo-track { height: 3px; margin-top: 6px; background: #070e15 }
+#combo-time { height: 100%; transform-origin: left; background: linear-gradient(90deg,#ff7847,#ffe995) }
+@media(max-width:1150px) {
+  #combo-widget { top: 252px; transform-origin: top right; transform: scale(.85) }
+}
+@media(max-width:900px) {
+  #combo-widget { top: 208px; right: 12px; transform: scale(.7) }
+}
+
+/* Campaign slots and travel requirements */
+#title-screen .title-card { max-height: 94dvh; overflow-y: auto; }
+#map-modal .modal-top-row { flex-wrap: wrap; gap: 6px; }
+#map-modal .travel-row {
+  width: 100%; color: #ffe4ae; text-align: left; font: inherit;
+  flex-direction: column; align-items: flex-start; gap: 4px;
+}
+#map-modal .travel-row span { color: #d3c4b0; font-size: 12px; }
+#map-modal .travel-row:disabled { color: #af9f92; cursor: default; border-color: #514842; }
+
+#event-tracker {
+  position: absolute; top: calc(100% + 90px); right: -6px; width: 202px;
+  pointer-events: auto; cursor: pointer; text-align: left;
+  background: linear-gradient(115deg,#302818f5,#0b1823f5);
+  color: #ffe3a7; border: 1px solid #aa874d; border-left: 3px solid #ffb643;
+  padding: 9px 11px; border-radius: 6px; box-shadow: 0 5px 16px #0005;
+  font: 12px/1.35 system-ui,sans-serif; font-variant-numeric: tabular-nums;
+}
+#event-tracker strong { display:block; font-size:13px }
+#event-tracker span { display:block; color:#f1ece2; margin:4px 0 }
+#event-tracker small { color:#82e8d9; font-size:11px; font-weight:700 }
+#event-tracker:hover, #event-tracker[aria-pressed=true] { border-color:#82e8d9; background:#103534f5 }
+#event-tracker.urgent span { color:#ff9677; font-weight:700 }
+@media (max-height:540px) { #event-tracker { top:0; right:calc(100% + 18px); width:180px } }

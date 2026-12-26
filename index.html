@@ -21,7 +21,7 @@
   <div id="title-screen" class="overlay-screen">
     <div class="title-aurora"></div>
     <div class="title-card">
-      <div class="title-crest">✦ 15 ЧАСОВ RPG · КНЯЖИЙ ФОРТ · 8 ДАНЖЕЙ · ДРЕВНИЙ ДРАКОН ✦</div>
+      <div class="title-crest">✦ 15 ЧАСОВ RPG · КНЯЖИЙ ФОРТ · 10 ДАНЖЕЙ · ДРЕВНИЙ ДРАКОН ✦</div>
       <h1 class="game-title">BROAK DANGER SOUL</h1>
       <p class="game-subtitle">Пепел и Свет · Эпическая 3D RPG Старинной Руси</p>
 
@@ -33,13 +33,14 @@
       </div>
 
       <div class="title-lore">
-        Дьявол разорвал твою <strong>Библию на 50 листов</strong>: 1-й лист вручит <strong>Отшельник</strong> в начале пути, ещё 1 хранится в <strong>Церкви далёкого Княжьего Форта</strong>, а остальные <strong>48 листов</strong> придётся вырвать с боем у главных боссов <strong>8 подземелий</strong> — включая <strong>Огнекрылого Древнего Дракона</strong>!
+        Дьявол разорвал твою <strong>Библию на 50 листов</strong>: 1-й лист вручит <strong>Отшельник</strong> в начале пути, ещё 1 вручит <strong>Всеволод</strong> за спасение священника. Остальные <strong>48 листов</strong> хранят мини-боссы и боссы 10 подземелий, включая <strong>Огнекрылого Древнего Дракона</strong>!
         Собери <strong>50 листов</strong>, чтобы пробудить <strong>Тёмную Сущность [8]</strong>!
       </div>
 
       <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+        <select id="save-slots" aria-label="Слот сохранения" style="width:min(100%,420px);background:#201c21;color:#f8dfaf;padding:10px;border:1px solid #977545;border-radius:8px"></select>
         <button id="btn-start" class="fantasy-btn primary hero-cta" disabled>Загрузка 3D-мира…</button>
-        <button id="btn-reset-save" class="fantasy-btn hidden">Сбросить сохранение</button>
+        <button id="btn-reset-save" class="fantasy-btn hidden">Удалить слот</button>
       </div>
       <div class="title-controls">
         <span><b>WASD</b> — Ходьба</span>
@@ -108,6 +109,7 @@
         <button id="btn-open-talents" class="modern-btn">Таланты <kbd>T</kbd> <span id="talent-badge" style="color:#ffd740;font-weight:700"></span></button>
         <button id="btn-open-quests" class="modern-btn">Квесты <kbd>J</kbd></button>
         <button id="btn-open-craft" class="modern-btn">Крафт <kbd>P</kbd></button>
+        <button id="btn-open-settings" class="modern-btn">⚙ <kbd>O</kbd></button>
         <button id="btn-toggle-mount" class="modern-btn">Скакун <kbd>G</kbd></button>
         <span id="food-buff-pill" class="stat-chip hidden" style="border-color:rgba(102,255,187,0.55);color:#8cffcb" title="Активный бафф еды">🍲 03:00</span>
       </div>
@@ -149,6 +151,9 @@
         </div>
         <div id="zone-name" class="zone-pill">Избушка Отшельника</div>
       </div>
+      <button id="event-tracker" type="button" aria-pressed="false" hidden>
+        <strong></strong><span></span><small></small>
+      </button>
     </div>
 
     <!-- Center Notification Toast -->
@@ -305,15 +310,17 @@
       <div class="modal-top-row">
         <div>
           <div class="title-crest" style="margin-bottom:2px">✦ КАРТА СТАРИННОЙ РУСИ · БЫСТРОЕ ПЕРЕМЕЩЕНИЕ ✦</div>
-          <h2 class="modal-title">Карта Мира и 3 Замка</h2>
+          <h2 class="modal-title">Карта мира</h2>
         </div>
+        <button id="save-now" class="fantasy-btn small-btn">Сохранить</button>
+        <button id="to-title" class="fantasy-btn small-btn">К слотам</button>
         <button id="btn-close-map" class="fantasy-btn small-btn">✕ Закрыть [M]</button>
       </div>
       <div class="inv-grid">
         <div class="inv-col" style="display:flex;flex-direction:column;align-items:center">
           <canvas id="worldmap-canvas" width="320" height="320" class="worldmap-canvas"></canvas>
           <div style="font-size:11px;color:#b8aa94;margin-top:8px">
-            Голубые точки — поселения · Золотые — листы и экспедиции
+            Голубые точки — поселения · Золотые — экспедиции · ? — неизученный вход
           </div>
         </div>
         <div class="inv-col">
@@ -475,6 +482,20 @@
           <div id="craft-food-list" class="item-list"></div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Full Settings & PerformanceManager Modal [O] -->
+  <div id="settings-modal" class="modal-backdrop hidden">
+    <div class="glass-modal wide-box">
+      <div class="modal-top-row">
+        <div>
+          <div class="title-crest" style="margin-bottom:2px">✦ ГРАФИКА · ЗВУК · СЛОЖНОСТЬ · УПРАВЛЕНИЕ ✦</div>
+          <h2 class="modal-title">Настройки игры</h2>
+        </div>
+        <button id="btn-close-settings" class="fantasy-btn small-btn">✕ Закрыть [O]</button>
+      </div>
+      <div id="settings-body" style="margin-top:12px;max-height:66vh;overflow-y:auto"></div>
     </div>
   </div>
 

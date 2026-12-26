@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 // Radius, arc height and flight time are tuned for the third-person camera.
 const forms = {
+  arrow: [0.115, 0.62, 0.24],
   staff_strike: [0.17, 0.35, 0.2],
   counter: [0.24, 0.6, 0.2],
   ash_claw: [0.34, 0.9, 0.33],
@@ -36,7 +37,7 @@ export class Spells {
     this.rock = new THREE.IcosahedronGeometry(1,1);
   }
 
-  launch(hand, target, type, color, impact) {
+  launch(hand, target, type, color, impact, delay = 0) {
     const [radius,arc,time] = forms[type];
     const sky = type === 'meteor' || type === 'archangel_judgment';
     const duration = sky ? time : time * THREE.MathUtils.clamp(hand.getWorldPosition(new THREE.Vector3()).distanceTo(target.pos)/10,0.8,1.3);
@@ -46,7 +47,7 @@ export class Spells {
     const core = new THREE.MeshBasicMaterial({color: type==='meteor'?0xff6724:0xfff8d7, toneMapped:false});
     const trail = new THREE.MeshBasicMaterial({transparent:true,opacity:0.72,depthWrite:false,toneMapped:false});
     const bolts = (type==='archangel_wing' ? [-1,0,1] : [0]).map(side => {
-      const spear = type==='light_spear' || type==='archangel_judgment' || type==='archangel_wing';
+      const spear = type==='arrow' || type==='light_spear' || type==='archangel_judgment' || type==='archangel_wing';
       const head = new THREE.Mesh(spear ? this.shard : type==='meteor' ? this.rock : this.ball,core);
       const flare = new THREE.Sprite(halo);
       const tail = new THREE.InstancedMesh(this.ball,trail,18);
@@ -66,7 +67,7 @@ export class Spells {
     this.scene.add(group);
     const start = new THREE.Vector3(), end = start.clone(), point = start.clone();
     const matrix = new THREE.Matrix4();
-    let elapsed = 0, launched = false;
+    let elapsed = -delay, launched = false;
     const path = (u,side) => {
       point.lerpVectors(start,end,u);
       const bow = Math.sin(Math.PI*u);
@@ -84,7 +85,10 @@ export class Spells {
         this.active.delete(flight);
       },
       step: dt => {
+        if (type === 'arrow' && !target.alive) return flight.dispose();
         elapsed += dt;
+        group.visible = elapsed >= 0;
+        if (!group.visible) return;
         end.copy(target.pos);
         end.y += target.isBoss ? 2.7 : 1.1;
         if (!launched) {

@@ -5,6 +5,7 @@ const MODEL_PATHS = {
   hero: './assets/models/hero.glb',
   hermit: './assets/models/hermit.glb',
   boss_serpent: './assets/models/boss_serpent.glb',
+  devil_boss: './assets/models/devil_boss.glb',
   imp: './assets/models/imp.glb',
   wolf: './assets/models/wolf.glb',
   izba: './assets/models/izba.glb',

@@ -592,7 +592,7 @@ export function buildWorld(scene, textures, models) {
 
   // NO scattered Bible pages on the ground!
   // All 50 Bible pages are hard-earned: 1 from Hermit's first quest, 1 from Fort Church Priest/King,
-  // and 48 from the 8 Epic Dungeons (6 pages per dungeon: 2 mini-bosses + main boss)!
+  // and 48 from the ten dungeons (9 × 5 + 3).
   const biblePages = [];
   const wc = WORLD_LOCATIONS.westCastle;
   const pc = WORLD_LOCATIONS.pogostCastle;

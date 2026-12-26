@@ -4,6 +4,8 @@ class SoundEngine {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this.musicVol = 0.7;
+    this.sfxVol = 0.85;
     this.bgmTheme = null;
     this.bgmTimer = null;
     this.bgmStep = 0;
@@ -44,11 +46,13 @@ class SoundEngine {
       const isSky = this.bgmTheme === 'sky';
       const isDungeon = this.bgmTheme === 'dungeon';
       // Soft melodic layer
-      this.playTone(freq, freq * 1.002, isBoss ? 0.42 : 0.95, isBoss ? 'sawtooth' : isSky ? 'sine' : 'triangle', isBoss ? 0.032 : 0.026);
-      // Warm bass drone every 4 beats
-      if (this.bgmStep % 4 === 0) {
-        const bass = freq * 0.5;
-        this.playTone(bass, bass, 1.5, isDungeon ? 'sawtooth' : 'sine', 0.028);
+      const mv = this.musicVol ?? 0.7;
+      if (mv > 0.01) {
+        this.playTone(freq, freq * 1.002, isBoss ? 0.42 : 0.95, isBoss ? 'sawtooth' : isSky ? 'sine' : 'triangle', (isBoss ? 0.032 : 0.026) * mv, true);
+        if (this.bgmStep % 4 === 0) {
+          const bass = freq * 0.5;
+          this.playTone(bass, bass, 1.5, isDungeon ? 'sawtooth' : 'sine', 0.028 * mv, true);
+        }
       }
       this.bgmStep += 1;
     }, 620);
@@ -59,8 +63,10 @@ class SoundEngine {
     return this.muted;
   }
 
-  playTone(freqStart, freqEnd, duration, type = 'sine', volume = 0.14) {
+  playTone(freqStart, freqEnd, duration, type = 'sine', volume = 0.14, isMusic = false) {
     if (this.muted || !this.ctx) return;
+    const scaledVol = volume * (isMusic ? 1.0 : (this.sfxVol ?? 0.85));
+    if (scaledVol <= 0.0005) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -68,7 +74,7 @@ class SoundEngine {
     osc.frequency.setValueAtTime(freqStart, now);
     osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
 
-    gain.gain.setValueAtTime(volume, now);
+    gain.gain.setValueAtTime(scaledVol, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
     osc.connect(gain);

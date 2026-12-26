@@ -133,6 +133,7 @@ export function createWeather(scene, lights, textures) {
   let region, underground = false;
   return {
     hour: 15, fields, sea,
+    get isNight() { return this.hour>=18 || this.hour<6; },
     update(pos,dt,elapsed,inside,mood,pixels) {
       this.hour = (this.hour+24*dt/DAY_SECONDS)%24;
       const phase = (this.hour-6)*Math.PI/12;

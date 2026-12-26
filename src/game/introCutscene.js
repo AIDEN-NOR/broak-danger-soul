@@ -10,10 +10,11 @@ import { sound } from '../engine/audio.js';
 // 4. Smooth handoff to live gameplay at Hermit's Izba!
 
 export class IntroCutscene {
-  constructor(scene, camera, hero, onComplete) {
+  constructor(scene, camera, hero, models, onComplete) {
     this.scene = scene;
     this.camera = camera;
     this.hero = hero;
+    this.models = models;
     this.onComplete = onComplete;
     this.active = false;
     this.stage = 0; // 0: writing, 1: devil teleports, 2: devil helps finish, 3: tears & scatters pages
@@ -106,8 +107,8 @@ export class IntroCutscene {
     this.portalRing.visible = false;
     this.group.add(this.portalRing);
 
-    // HUGE 3D Demon (hidden until Stage 1!)
-    this.devil = createDevilBossModel();
+    // HUGE 3D Demon (Blender devil_boss.glb with skeletal animations & wings!)
+    this.devil = createDevilBossModel(this.models);
     this.devil.root.position.set(o.x, o.y, o.z - 4.8);
     this.devil.root.scale.setScalar(1.35);
     this.devil.root.visible = false;
@@ -192,8 +193,9 @@ export class IntroCutscene {
     if (this.portalRing?.visible) {
       this.portalRing.rotation.z = elapsed * 2.4;
     }
-    if (this.devil?.root.visible && this.devil.animateDragon) {
-      this.devil.animateDragon(elapsed);
+    if (this.devil?.root.visible) {
+      if (this.devil.mixer) this.devil.mixer.update(dt);
+      if (this.devil.animateDragon) this.devil.animateDragon(elapsed);
     }
 
     // Animate 50 torn pages flying outward across the universe!
