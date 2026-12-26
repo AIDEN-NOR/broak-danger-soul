@@ -16,6 +16,8 @@ import { JournalSystem } from '../systems/journalSystem.js';
 import { CombatUiSystem } from '../systems/combatUiSystem.js';
 import { MinimapSystem } from '../systems/minimapSystem.js';
 import { GatherableSystem } from '../systems/gatherableSystem.js';
+import { LootAndJuiceSystem } from '../systems/lootAndJuiceSystem.js';
+import { CompanionAndBountySystem } from '../systems/companionAndBountySystem.js';
 import { StoryCutsceneSystem } from './storyCutscenes.js';
 import { WORLD_RADIUS, FRONTIER } from '../data/frontier.js';
 import { DUNGEONS } from '../data/dungeons.js';
@@ -187,6 +189,8 @@ class BroakDangerSoulGame {
     this.journalSys = new JournalSystem(this);
     this.combatUiSys = new CombatUiSystem(this);
     this.minimapSys = new MinimapSystem(this);
+    this.lootJuiceSys = new LootAndJuiceSystem(this);
+    this.companionBountySys = new CompanionAndBountySystem(this);
     this.storyCutscenes = new StoryCutsceneSystem(this);
     this.initUI();
     this.initEvents();
@@ -1553,9 +1557,11 @@ class BroakDangerSoulGame {
       const item = ITEMS[itemId];
       if (!item) return;
       const isEq = this.player.equipped[item.slot] === itemId;
+      const eqItem = ITEMS[this.player.equipped[item.slot]];
+      const diffHtml = !isEq && this.lootJuiceSys ? this.lootJuiceSys.formatGearDiffHtml(item, eqItem) : '';
       const div = document.createElement('div');
       div.className = `item-card rarity-${item.rarity}`;
-      div.innerHTML = `<div class="item-icon">${item.icon}</div><div class="item-info"><div class="item-name">${item.name} ${isEq ? '<span style="color:#7cff9e">(Надето)</span>' : ''}</div><div class="item-meta">${item.desc}</div></div>`;
+      div.innerHTML = `<div class="item-icon">${item.icon}</div><div class="item-info"><div class="item-name">${item.name} ${isEq ? '<span style="color:#7cff9e">(Надето)</span>' : ''}</div><div class="item-meta">${item.desc}</div>${diffHtml}</div>`;
       div.addEventListener('click', () => {
         if (isEq) return;
         this.equipItem(itemId);
@@ -2404,7 +2410,12 @@ class BroakDangerSoulGame {
       this.showBanner(`🔥 ФАЗА II: ${enemy.name} впадает в ярость!`);
       this.world.riftLight.color.setHex(0xff2211);
     }
-    if (enemy.hp <= 0) this.killEnemy(enemy);
+    if (enemy.hp <= 0) {
+      this.lootJuiceSys?.triggerCritJuice(enemy.pos, finalDmg, true);
+      this.killEnemy(enemy);
+    } else if (finalDmg >= 65) {
+      this.lootJuiceSys?.triggerCritJuice(enemy.pos, finalDmg, false);
+    }
     return finalDmg;
   }
 
@@ -2431,6 +2442,17 @@ class BroakDangerSoulGame {
     const goldDrop = Math.floor(enemy.goldMin + Math.random() * (enemy.goldMax - enemy.goldMin + 1));
     this.player.gold += goldDrop;
     this.spawnFloatingText(enemy.pos.clone().add(new THREE.Vector3(0, 1.6, 0)), `+${goldDrop} 🪙`, 'crit');
+    // 3D Glowing Loot Beams (Diablo/WoW style) & Bounty/Sky-Ship Kill Tracking!
+    this.companionBountySys?.onEnemyKilled(enemy);
+    if (enemy.isBoss || enemy.isDragon || enemy.isElite || Math.random() < 0.55) {
+      const rarity = (enemy.isBoss || enemy.isDragon) ? 'legendary' : enemy.isElite ? 'epic' : 'rare';
+      this.lootJuiceSys?.spawnLootDrop(enemy.pos, {
+        gold: Math.round(goldDrop * 0.5),
+        shards: (enemy.isBoss || enemy.isDragon) ? 1 : 0,
+        label: enemy.isDragon ? 'Чешуя Дракона' : (enemy.isBoss ? 'Трофей Босса' : 'Мешок золота'),
+        rarity
+      });
+    }
 
     // Crafting & Cooking Resource Drops from Enemies & Bosses!
     if (enemy.isBoss) {
@@ -4759,9 +4781,17 @@ class BroakDangerSoulGame {
     ctx.restore();
   }
 
+  createSkyRaiderModel() {
+    return createEnemyModel('imp', this.models, 'imp');
+  }
+
   animate() {
     requestAnimationFrame(() => this.animate());
-    const dt = Math.min(0.05, this.clock.getDelta());
+    let dt = Math.min(0.05, this.clock.getDelta());
+    if (this.lootJuiceSys && this.lootJuiceSys.hitstopTimer > 0) {
+      this.lootJuiceSys.hitstopTimer -= dt;
+      dt *= 0.12;
+    }
     if (this.modalOpen) {
       this.autoRun = false;
       this.keys = {};
@@ -4843,6 +4873,8 @@ class BroakDangerSoulGame {
       this.combatUiSys?.update(dt, this.elapsed);
       this.minimapSys?.update();
       this.gatherableSystem?.update(dt, this.elapsed);
+      this.lootJuiceSys?.update(dt, this.elapsed);
+      this.companionBountySys?.update(dt, this.elapsed);
       this.storyCutscenes?.update(dt, this.elapsed);
       this.archangelGod?.animate(this.elapsed);
       // Periodic Boss AoE Ground Telegraph for active bosses/dragons in combat!

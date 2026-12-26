@@ -21,16 +21,17 @@ export class MinimapSystem {
     const style = document.createElement('style');
     style.id = 'v028-minimap-css';
     style.textContent = `
+      .minimap-modern { display: none !important; }
       #minimap-wrap {
         position: fixed; top: 14px; right: 14px; z-index: 42;
-        width: 162px; height: 162px; border-radius: 50%;
+        width: 158px; height: 158px; border-radius: 50%;
         background: radial-gradient(circle, rgba(16, 22, 34, 0.92), rgba(8, 10, 18, 0.96));
         border: 2.5px solid rgba(255, 206, 102, 0.72);
         box-shadow: 0 8px 26px rgba(0, 0, 0, 0.65), inset 0 0 18px rgba(0,0,0,0.8);
         display: flex; align-items: center; justify-content: center;
         pointer-events: none;
       }
-      #minimap-canvas { width: 152px; height: 152px; border-radius: 50%; }
+      #v028-minimap-canvas { width: 148px; height: 148px; border-radius: 50%; }
       #minimap-zone-lbl {
         position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%);
         background: rgba(10, 12, 20, 0.85); border: 1px solid rgba(255,206,102,0.4);
@@ -43,11 +44,11 @@ export class MinimapSystem {
     const wrap = document.createElement('div');
     wrap.id = 'minimap-wrap';
     wrap.innerHTML = `
-      <canvas id="minimap-canvas" width="152" height="152"></canvas>
+      <canvas id="v028-minimap-canvas" width="148" height="148"></canvas>
       <div id="minimap-zone-lbl">Старинная Русь</div>
     `;
     document.body.appendChild(wrap);
-    this.canvas = document.getElementById('minimap-canvas');
+    this.canvas = document.getElementById('v028-minimap-canvas');
     this.ctx = this.canvas.getContext('2d');
   }
 

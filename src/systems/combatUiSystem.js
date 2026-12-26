@@ -23,8 +23,8 @@ export class CombatUiSystem {
     style.id = 'v028-combat-css';
     style.textContent = `
       #target-frame-hud {
-        position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
-        width: 340px; padding: 10px 14px; border-radius: 12px;
+        position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+        width: 330px; padding: 9px 14px; border-radius: 12px;
         background: rgba(14, 12, 22, 0.88); border: 1.5px solid rgba(255, 198, 92, 0.55);
         box-shadow: 0 8px 28px rgba(0,0,0,0.65); z-index: 42; pointer-events: none;
         display: none; backdrop-filter: blur(6px); font-family: system-ui, sans-serif;
@@ -39,11 +39,11 @@ export class CombatUiSystem {
       .tf-meta { display: flex; justify-content: space-between; margin-top: 5px; font-size: 11px; color: #c7c3d8; }
 
       #potion-hotbar-hud {
-        position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
-        display: flex; gap: 10px; z-index: 41; pointer-events: auto;
+        position: fixed; bottom: 26px; right: 18px;
+        display: flex; gap: 8px; z-index: 41; pointer-events: auto;
       }
       .pot-slot {
-        width: 66px; height: 66px; border-radius: 12px; position: relative;
+        width: 58px; height: 58px; border-radius: 11px; position: relative;
         background: rgba(14, 14, 24, 0.88); border: 1.5px solid rgba(255,255,255,0.22);
         display: flex; flex-direction: column; align-items: center; justify-content: center;
         cursor: pointer; transition: transform 0.12s, border-color 0.15s; user-select: none;

@@ -146,6 +146,9 @@ export class SettingsAndPerfSystem {
         <label style="color:#efe5d4;font-size:13px"><input id="set-shadows" type="checkbox" ${s.shadows?'checked':''}/> Тени</label>
         <label style="color:#efe5d4;font-size:13px"><input id="set-shake" type="checkbox" ${s.cameraShake?'checked':''}/> Тряска камеры</label>
         <button id="btn-fullscreen" class="fantasy-btn small-btn">⛶ Полноэкранный режим</button>
+        <button id="btn-export-save" class="fantasy-btn small-btn">💾 Скачать сейв (.json)</button>
+        <button id="btn-import-save" class="fantasy-btn small-btn">📂 Загрузить сейв (.json)</button>
+        <input id="input-import-save" type="file" accept=".json" style="display:none" />
       </div>
 
       <div class="section-label" style="margin-top:14px">⌨️ Переназначение клавиш (нажми на кнопку и затем новую клавишу)</div>
@@ -170,6 +173,36 @@ export class SettingsAndPerfSystem {
     document.getElementById('btn-fullscreen')?.addEventListener('click', () => {
       if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
       else document.exitFullscreen?.();
+    });
+    document.getElementById('btn-export-save')?.addEventListener('click', () => {
+      this.game.saveGame?.();
+      const raw = localStorage.getItem('broak_danger_soul_save_v1') || localStorage.getItem('bds_save') || '{}';
+      const blob = new Blob([raw], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `broak-danger-soul-save-${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      this.game.showBanner?.('💾 Файл сохранения успешно скачан!');
+    });
+    const impIn = document.getElementById('input-import-save');
+    document.getElementById('btn-import-save')?.addEventListener('click', () => impIn?.click());
+    impIn?.addEventListener('change', (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          JSON.parse(String(reader.result));
+          localStorage.setItem('broak_danger_soul_save_v1', String(reader.result));
+          this.game.showBanner?.('📂 Сохранение загружено! Перезагрузка мира…');
+          setTimeout(() => location.reload(), 900);
+        } catch {
+          this.game.showBanner?.('❌ Неверный формат файла сохранения!');
+        }
+      };
+      reader.readAsText(file);
     });
 
     body.querySelectorAll('.keybind-btn').forEach((btn) => {
