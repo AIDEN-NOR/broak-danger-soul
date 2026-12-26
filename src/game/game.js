@@ -121,6 +121,11 @@ class BroakDangerSoulGame {
       activeFoodBuff: null, // { id, name, icon, remaining, buff }
       specialization: null, // 6 specializations
       setPieces: [],        // 4-piece Armor Sets
+      infusedArm: false,    // Artifact I (Devil Part I): 200 Block Shield (90% dmg absorbed into block, 10% to HP!)
+      blockShield: 0,
+      maxBlockShield: 200,
+      infusedHeart: false,  // Artifact II (Devil Part II): Heart of Eclipse (+30% dmg, +20% lifesteal, Second Wind revive!)
+      secondWindCd: 0,
       mounted: false,
       unlockedStones: [], // 'fire', 'lightning', 'water', 'air'
       activeStone: null,
@@ -274,6 +279,12 @@ class BroakDangerSoulGame {
     healMult += spB.healMult || 0;
     bossDamageMult += spB.bossDamageMult || 0;
 
+    // Apply Infused Body Artifacts from defeated Devil Soul Parts!
+    if (this.player.infusedHeart) {
+      bonusDamage += Math.round(bonusDamage * 0.30) + 45;
+      lifesteal += 0.20;
+    }
+
     const rawMaxHp = this.player.baseMaxHp + (this.player.level - 1) * 32 + bonusHp;
     const maxHp = Math.max(80, Math.round(rawMaxHp * (1 - (tb.hpPenaltyPct || 0))));
     this.player.maxHp = maxHp;
@@ -422,6 +433,8 @@ class BroakDangerSoulGame {
         foodBag: this.player.foodBag,
         specialization: this.player.specialization,
         setPieces: this.player.setPieces,
+        infusedArm: this.player.infusedArm,
+        infusedHeart: this.player.infusedHeart,
         stats: this.stats,
         openedChests: this.world.chests.filter(c => c.opened).map(c => c.id),
         collectedPageIds: Array.from(this.collectedPageIds),
@@ -473,7 +486,13 @@ class BroakDangerSoulGame {
       this.player.foodBag = d.foodBag || { food_hermit_soup: 1 };
       this.player.specialization = d.specialization || null;
       this.player.setPieces = d.setPieces || [];
+      this.player.infusedArm = !!d.infusedArm;
+      this.player.blockShield = this.player.infusedArm ? 200 : 0;
+      this.player.infusedHeart = !!d.infusedHeart;
       this.stats = { ...this.stats, ...(d.stats || {}) };
+      if ((this.progress.devilPartsDefeated || 0) >= 2 && !this.progress.devilDefeated) {
+        this.activateBurningStartTwist();
+      }
       this.player.unlockedStones = d.unlockedStones || [];
       this.player.inventory = d.inventory || ['temple_staff', 'birch_amulet', 'novice_robe'];
       this.player.equipped = d.equipped || { weapon: 'temple_staff', stigma: 'birch_amulet', relic: 'novice_robe' };
@@ -2400,6 +2419,17 @@ class BroakDangerSoulGame {
       this.saveGame();
       return;
     }
+    if (enemy.isHermitTrueDevil) {
+      this.progress.devilPartsDefeated = 3;
+      this.progress.devilDefeated = true;
+      this.player.talentPoints = (this.player.talentPoints || 0) + 5;
+      if (this.burningStartGroup) this.burningStartGroup.visible = false;
+      this.clearTelegraphs();
+      sound.playQuestComplete();
+      this.showBanner('🔥🕊️ ОТШЕЛЬНИК — ИСТИННЫЙ ДЬЯВОЛ (ЧАСТЬ III/III) ПОВЕРЖЕН! ПЛАМЯ ПОГАСЛО · ЗЛО ИСКОРЕНЕНО · ПУТЬ К БОГУ НА НЕБЕСНЫЕ ОСТРОВА ОТКРЫТ!');
+      this.saveGame();
+      return;
+    }
     if (enemy.isSecret11thBoss) {
       this.progress.secretBossDefeated = true;
       this.player.talentPoints = (this.player.talentPoints || 0) + 5;
@@ -2477,16 +2507,105 @@ class BroakDangerSoulGame {
     const stats = this.getHeroStats();
     this.autoRun = false;
     const diffMult = this.settingsSys ? this.settingsSys.getDifficultyMultipliers().enemyDmg : 1.0;
-    const dmg = Math.max(1, Math.round(amount * diffMult * (1 - stats.defense)));
+    let dmg = Math.max(1, Math.round(amount * diffMult * (1 - stats.defense)));
+
+    // ARTIFACT I (Infused Arm): 200 Block Shield — 90% of incoming damage goes into Block, only 10% hits HP!
+    if (this.player.infusedArm && (this.player.blockShield || 0) > 0) {
+      const toBlock = Math.min(this.player.blockShield, Math.round(dmg * 0.90));
+      this.player.blockShield = Math.max(0, this.player.blockShield - toBlock);
+      dmg = Math.max(1, dmg - toBlock);
+      this.spawnFloatingText(this.player.pos.clone().add(new THREE.Vector3(0, 2.8, 0)), `🛡️ БЛОК -${toBlock}`, 'heal');
+    }
+
     this.player.hp = Math.max(0, this.player.hp - dmg);
     sound.playHurt(); this.shakeTimer = this.settingsSys?.settings.cameraShake === false ? 0 : 0.16;
     this.spawnFloatingText(this.player.pos.clone().add(new THREE.Vector3(0, 2.2, 0)), `-${dmg}`, 'enemy-hit');
+
+    // ARTIFACT II (Heart of Eclipse): Second Wind automatic lethal-save revive (90s CD)!
+    if (this.player.hp <= 0 && this.player.infusedHeart && (this.player.secondWindCd || 0) <= 0) {
+      this.player.secondWindCd = 90;
+      this.player.hp = Math.round(this.player.maxHp * 0.60);
+      if (this.player.infusedArm) this.player.blockShield = 200;
+      this.player.invulnTimer = 3.0;
+      sound.playArchangelWing();
+      this.spawnShockwave(this.player.pos, 10.0, 0xd946ef);
+      this.showBanner('❤️‍🔥 СЕРДЦЕ ЗАТМЕНИЯ: ВТОРОЕ ДЫХАНИЕ! (+60% HP, 200 Блока, 3с неуязвимости!)');
+      return;
+    }
     if (this.player.hp <= 0) {
       this.spells.clear();
       this.player.dead = true;
       showDeath(this,label,dmg);
       this.modalOpen = true;
       this.ui.deathModal.classList.remove('hidden');
+    }
+  }
+
+  // ===== PLOT TWIST: BURNING STARTING AREA + HERMIT IN TRUE DEVIL FORM (PART III/III!) =====
+  activateBurningStartTwist() {
+    if (this.hermitTwistActive) return;
+    this.hermitTwistActive = true;
+    const hLoc = WORLD_LOCATIONS.hermitHut;
+    const hy = getTerrainHeight(hLoc.x, hLoc.z);
+
+    if (this.hermit) this.hermit.root.visible = false;
+
+    this.burningStartGroup = new THREE.Group();
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xff4500, transparent: true, opacity: 0.85 });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xffc83d, transparent: true, opacity: 0.9 });
+    this.startFlames = [];
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      const r = 4.5 + (i % 3) * 4.2;
+      const fx = hLoc.x + Math.cos(a) * r;
+      const fz = hLoc.z + Math.sin(a) * r;
+      const fy = getTerrainHeight(fx, fz);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.95 + (i % 3) * 0.35, 3.2 + (i % 4) * 1.1, 7), i % 2 === 0 ? flameMat : coreMat);
+      cone.position.set(fx, fy + 1.6, fz);
+      this.burningStartGroup.add(cone);
+      this.startFlames.push({ mesh: cone, phase: i * 0.9 });
+    }
+    const infernoLight = new THREE.PointLight(0xff3300, 12.0, 55);
+    infernoLight.position.set(hLoc.x, hy + 8, hLoc.z);
+    this.burningStartGroup.add(infernoLight);
+    this.scene.add(this.burningStartGroup);
+
+    if (!this.enemies.some((e) => e.isHermitTrueDevil)) {
+      const model = createEnemyModel('devil_boss', this.models, 'devil_boss');
+      model.meshRoot.scale.setScalar(2.45);
+      model.baseScale = 2.45;
+      const pos = new THREE.Vector3(hLoc.x, hy, hLoc.z - 2);
+      model.root.position.copy(pos);
+      this.scene.add(model.root);
+      this.enemies.push({
+        id: 'boss_devil_true',
+        name: 'ОТШЕЛЬНИК · ИСТИННЫЙ ДЬЯВОЛ (Часть III/III)',
+        level: 36,
+        maxHp: 12500,
+        hp: 12500,
+        damage: 132,
+        speed: 5.7,
+        aggroRange: 36,
+        attackRange: 5.4,
+        attackCooldown: 1.4,
+        xp: 7500,
+        goldMin: 4000,
+        goldMax: 5500,
+        isBoss: true,
+        isDevilBoss: true,
+        isHermitTrueDevil: true,
+        model,
+        pos,
+        home: pos.clone(),
+        alive: true,
+        stunTimer: 0,
+        attackTimer: 1.0,
+        specialTimer: 3.2,
+        casting: null,
+        phase: 1,
+        hitFlash: 0,
+        respawnTimer: 99999
+      });
     }
   }
 
@@ -2810,11 +2929,15 @@ class BroakDangerSoulGame {
           const part = d.devilShardPart || 1;
           this.progress.devilPartsDefeated = Math.max(this.progress.devilPartsDefeated || 0, part);
           if (part === 1) {
+            this.player.infusedArm = true;
+            this.player.blockShield = 200;
             this.player.talentPoints = (this.player.talentPoints || 0) + 2;
-            this.showBanner(`😈 ЧАСТЬ I/III ДЬЯВОЛА ПОВЕРЖЕНА! «Ты уничтожил лишь мой Гнев — моя душа разделена на 3 части!» · Открыт Данж XI (Запад Острова)!${dropMsg}`);
+            this.showBanner(`😈🛡️ ЧАСТЬ I/III ПОВЕРЖЕНА! В тело влилась «РУКА СТРАЖА ПЕПЛА» (200 Блока · 90% урона в блок!) · Открыт Данж XI!${dropMsg}`);
           } else if (part === 2) {
+            this.player.infusedHeart = true;
             this.player.talentPoints = (this.player.talentPoints || 0) + 2;
-            this.showBanner(`🌑 ЧАСТЬ II/III ДЬЯВОЛА ПОВЕРЖЕНА! Осталось Истинное Сердце — открыт Данж XII (Чёрный Престол Затмения на востоке Острова)!`);
+            this.activateBurningStartTwist();
+            this.showBanner('🌑❤️‍🔥 ЧАСТЬ II/III ПОВЕРЖЕНА! В тело влилось «СЕРДЦЕ ЗАТМЕНИЯ» (+30% урона, Второе Дыхание)! ТАЙНА РАСКРЫТА: 3-Я ЧАСТЬ ДЬЯВОЛА — САМ ОТШЕЛЬНИК! ВЕРНИСЬ К ГОРЯЩЕЙ ИЗБЕ!');
           } else {
             this.progress.devilDefeated = true;
             this.player.talentPoints = (this.player.talentPoints || 0) + 4;
@@ -3703,6 +3826,19 @@ class BroakDangerSoulGame {
       }
       if (nearby(this.selectedTarget)) this.useSkill(0);
     }
+    // Regenerate Infused Arm Block Shield (up to 200) & tick Second Wind cooldown + Burning Start Flames!
+    if (this.player.infusedArm && (this.player.blockShield || 0) < 200) {
+      this.player.blockShield = Math.min(200, (this.player.blockShield || 0) + dt * 14);
+    }
+    if ((this.player.secondWindCd || 0) > 0) {
+      this.player.secondWindCd = Math.max(0, this.player.secondWindCd - dt);
+    }
+    if (this.burningStartGroup?.visible && this.startFlames) {
+      for (const f of this.startFlames) {
+        f.mesh.scale.y = 0.8 + Math.sin(this.elapsed * 9 + f.phase) * 0.28;
+        f.mesh.rotation.y = this.elapsed * 2 + f.phase;
+      }
+    }
     // Active Food Buff countdown + HP regeneration!
     if (this.player.activeFoodBuff && this.player.activeFoodBuff.remaining > 0) {
       this.player.activeFoodBuff.remaining -= dt;
@@ -4323,6 +4459,13 @@ class BroakDangerSoulGame {
       if (this.questMarkers.scientist) setM(this.questMarkers.scientist, (this.progress.shipStep || 0) <= 1, this.progress.shipStep === 4, 4.2);
       if (this.questMarkers.askeladd) setM(this.questMarkers.askeladd, this.progress.shipStep === 2, this.progress.shipStep === 3 && !!this.progress.askeladdMateDefeated, 4.6);
       if (this.questMarkers.advisor && this.demonAdvisor?.root.visible) setM(this.questMarkers.advisor, this.progress.peaceStep === 2, this.progress.peaceStep === 3, 4.2);
+    }
+    const blkPill = document.getElementById('block-shield-pill');
+    if (blkPill) {
+      blkPill.classList.toggle('hidden', !this.player.infusedArm);
+      if (this.player.infusedArm) {
+        blkPill.textContent = `🛡️ Блок ${Math.round(this.player.blockShield || 0)}/200`;
+      }
     }
     const foodPill = document.getElementById('food-buff-pill');
     if (foodPill) {
