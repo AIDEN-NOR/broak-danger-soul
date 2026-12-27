@@ -22,7 +22,7 @@ export function createStylizedTextures() {
     ctx.fillStyle = '#2d4b26';
     ctx.fillRect(0, 0, s, s);
     // Broad painterly patches
-    const patches = ['#243e1f', '#35582c', '#426b32', '#4c7335', '#294524', '#5c6a32'];
+    const patches = ['#223a1e', '#2f4c25', '#37542c', '#3f5f31', '#253c21', '#4c562d'];
     for (let i = 0; i < 900; i++) {
       ctx.fillStyle = patches[Math.floor(Math.random() * patches.length)];
       ctx.globalAlpha = 0.35;
@@ -43,7 +43,7 @@ export function createStylizedTextures() {
     for (let i = 0; i < 650; i++) {
       const x = Math.random() * s;
       const y = Math.random() * s;
-      ctx.strokeStyle = Math.random() > 0.16 ? '#5e8844' : '#d6b44c';
+      ctx.strokeStyle = Math.random() > 0.16 ? '#4f7539' : '#bfa14a';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(x, y);

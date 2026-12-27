@@ -1,8 +1,8 @@
-// Cost from level L to L+1 (tuned for full 15-hour RPG pacing, no 15-minute speedrun!)
+// Preserve early costs, then ease the late climb to match the first-clear XP budget.
 export function nextLevel(level) {
   const n = level-1;
   const late = Math.max(0,n-15);
-  return Math.round(165 + 210*n + 4.2*n*n + 26*late*late);
+  return late ? 4260 + 180*late + late*late : Math.round(165 + 210*n + 4.2*n*n);
 }
 export function restoreExperience(player,data) {
   player.xpToNext = nextLevel(player.level);

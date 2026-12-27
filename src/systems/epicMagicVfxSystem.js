@@ -216,9 +216,9 @@ export class EpicMagicVfxSystem {
     const g = new THREE.Group();
     g.position.set(targetPos.x, targetPos.y || 0, targetPos.z);
     const iceMat = new THREE.MeshStandardMaterial({
-      color: 0x7dd3fc,
-      emissive: 0x0284c7,
-      emissiveIntensity: 1.4,
+      color: 0x6fb8e0,
+      emissive: 0x086a97,
+      emissiveIntensity: 0.9,
       transparent: true,
       opacity: 0.9,
       roughness: 0.18

@@ -1,3 +1,5 @@
+import {regionAt,restriction} from '../game/journey.js';
+import {DUNGEONS} from '../data/dungeons.js';
 import { sound } from '../engine/audio.js';
 
 /**
@@ -78,22 +80,22 @@ export const QUEST_CATALOG = [
   {
     id: 'q_ice_2', region: 'ice', regionName: '❄️ Североград',
     title: 'Сбор Морозных Кристаллов',
-    desc: 'Собери в сумме 10 природных ресурсов ([E]) для алхимиков Ярла Рагнара.',
-    goal: 10, stat: 'gathers',
+    desc: 'Собери три кристалла [E] на пути от Ледяной Пристани к Северограду.',
+    goal: 3, stat: 'iceCrystal',
     reward: { gold: 340, xp: 380, rep: ['ice', 20], manaPotions: 2 }
   },
   {
     id: 'q_ice_3', region: 'ice', regionName: '❄️ Североград',
     title: 'Тени Советника Малгора',
-    desc: 'Уничтожь 28 врагов в кампании, выслеживая агентов демона Малгора.',
-    goal: 28, stat: 'kills',
+    desc: 'Победи 10 врагов на Ледяном материке или в подземельях IV–VI.',
+    goal: 10, stat: 'iceKills',
     reward: { gold: 420, xp: 480, rep: ['ice', 20], shards: 2 }
   },
   {
     id: 'q_ice_4', region: 'ice', regionName: '❄️ Североград',
     title: 'Ледяные Катакомбы',
-    desc: 'Зачисти 3 подземелья в сумме, добывая утраченные листы Библии.',
-    goal: 3, stat: 'dungeons',
+    desc: 'Освободи одно из подземелий Северограда (IV–VI).',
+    goal: 1, stat: 'iceDungeons',
     reward: { gold: 520, xp: 580, rep: ['ice', 20], shards: 2 }
   },
   {
@@ -114,7 +116,7 @@ export const QUEST_CATALOG = [
     id: 'q_ice_7', region: 'ice', regionName: '❄️ Североград',
     title: 'Пакт Двух Королевств',
     desc: 'Зачисти 4 подземелья и помири Русь с Североградом ради 2 Артефактов Мира!',
-    goal: 4, stat: 'dungeons',
+    goal: 4, stat: 'peaceDungeons',
     reward: { gold: 750, xp: 850, rep: ['rus', 20], shards: 3 }
   },
 
@@ -136,8 +138,8 @@ export const QUEST_CATALOG = [
   {
     id: 'q_gold_3', region: 'gold', regionName: '☀️ Солнцеград',
     title: 'Испытание Капитана Аскелада',
-    desc: 'Одолей 45 врагов, доказав пиратам Аскелада свою боевую мощь.',
-    goal: 45, stat: 'kills',
+    desc: 'Одолей 15 врагов в Золотой Империи или подземельях VII–IX.',
+    goal: 15, stat: 'goldKills',
     reward: { gold: 620, xp: 720, rep: ['pirates', 30], shards: 2 }
   },
   {
@@ -273,10 +275,21 @@ export class QuestChainSystem {
   loadSaveState(st) {
     if (!st) return;
     if (st.counters) this.counters = { ...this.counters, ...st.counters };
+    // Migrate visits only when a cleared dungeon confirms the old coordinate test.
+    for(const id of ['ice','gold','devil']){
+      if(DUNGEONS.some(d=>d.continent===id&&this.game.progress.clearedDungeons.includes(d.id)))
+        this.counters['arrived_'+(id==='devil'?'hell':id)]=1;
+    }
     if (Array.isArray(st.claimed)) this.claimed = new Set(st.claimed);
   }
 
   recordEvent(key, amount = 1) {
+    if(key==='regionalKills'){
+      const g=this.game,p=g.player.pos;
+      const region=g.activeDungeon?.def.continent||regionAt(p.x,p.z);
+      if(!['ice','gold'].includes(region))return;
+      key=region+'Kills';
+    }
     this.counters[key] = (this.counters[key] || 0) + amount;
   }
 
@@ -284,6 +297,8 @@ export class QuestChainSystem {
     const pl = this.game.player || {};
     const pr = this.game.progress || {};
     switch (stat) {
+      case 'iceDungeons': return DUNGEONS.filter(d=>d.continent==='ice'&&pr.clearedDungeons?.includes(d.id)).length;
+      case 'peaceDungeons': return pr.peaceStep>=5?pr.clearedDungeons.length:0;
       case 'kills': return this.game.stats?.kills || 0;
       case 'dungeons': return (pr.clearedDungeons || []).length;
       case 'pages': return pl.pagesCount || 0;
@@ -382,9 +397,13 @@ export class QuestChainSystem {
     });
   }
 
+  available(q){
+    return q.region==='rus'||this.claimed.has(q.id)||!!this.counters['arrived_'+q.region];
+  }
+
   claimQuest(id) {
     const q = QUEST_CATALOG.find((x) => x.id === id);
-    if (!q || this.claimed.has(id)) return;
+    if (!q || !this.available(q) || this.claimed.has(id)) return;
     if (this.getStatValue(q.stat) < q.goal) return;
     this.claimed.add(id);
     const r = q.reward || {};
@@ -438,7 +457,7 @@ export class QuestChainSystem {
     const shown = this.activeFilter === 'all' ? QUEST_CATALOG : QUEST_CATALOG.filter((q) => q.region === this.activeFilter);
     listEl.innerHTML = shown.map((q) => {
       const cur = Math.min(q.goal, this.getStatValue(q.stat));
-      const ready = cur >= q.goal && !this.claimed.has(q.id);
+      const ready = this.available(q) && cur >= q.goal && !this.claimed.has(q.id);
       const done = this.claimed.has(q.id);
       const r = q.reward || {};
       const rewParts = [];
@@ -459,7 +478,7 @@ export class QuestChainSystem {
           <div style="text-align:right">
             <div style="font-size:12px;font-weight:800;color:#fde047;margin-bottom:5px">${cur} / ${q.goal}</div>
             <button class="qb-claim" data-qclaim="${q.id}" ${!ready ? 'disabled' : ''}>
-              ${done ? 'Сдано ✓' : ready ? 'Забрать!' : 'В работе'}
+              ${done ? 'Сдано ✓' : ready ? 'Забрать!' : this.available(q)?'В работе':'Посети регион'}
             </button>
           </div>
         </div>
@@ -476,14 +495,15 @@ export class QuestChainSystem {
     if (hud) hud.style.display = this.game.started ? 'block' : 'none';
     if (!this.game.started || !this.game.player?.pos) return;
 
-    // Auto-detect region visits
-    const p = this.game.player.pos;
-    if (p.x < -250) this.counters.visitedIce = 1;
-    if (p.x > 250) this.counters.visitedGold = 1;
-    if (p.y > 40) this.counters.visitedSky = 1;
-
-    const ready = QUEST_CATALOG.filter((q) => !this.claimed.has(q.id) && this.getStatValue(q.stat) >= q.goal);
-    const active = QUEST_CATALOG.filter((q) => !this.claimed.has(q.id));
+    const g=this.game,p=g.player.pos;
+    const region=g.activeDungeon?.def.continent||regionAt(p.x,p.z);
+    if(region&&!g.airshipFlight&&!restriction(region,g.progress)){
+      this.counters['arrived_'+(region==='devil'?'hell':region)]=1;
+      const key={ice:'visitedIce',gold:'visitedGold',sky:'visitedSky'}[region];
+      if(key)this.counters[key]=1;
+    }
+    const active=QUEST_CATALOG.filter(q=>this.available(q)&&!this.claimed.has(q.id));
+    const ready=active.filter(q=>this.getStatValue(q.stat)>=q.goal);
     const titleEl = document.getElementById('qt-title');
     if (titleEl) {
       titleEl.textContent = ready.length > 0
@@ -495,6 +515,9 @@ export class QuestChainSystem {
     const body = document.getElementById('qt-body');
     if (!body) return;
     const top3 = [...ready, ...active.filter((q) => !ready.includes(q))].slice(0, 3);
+    const stamp=top3.map(q=>q.id+':'+this.getStatValue(q.stat)).join('|');
+    if(this.stamp===stamp)return;
+    this.stamp=stamp;
     body.innerHTML = top3.map((q) => {
       const cur = Math.min(q.goal, this.getStatValue(q.stat));
       const isReady = cur >= q.goal;

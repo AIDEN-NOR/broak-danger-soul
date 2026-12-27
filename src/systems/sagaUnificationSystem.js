@@ -1,3 +1,4 @@
+import {tale} from '../game/chronicle.js';
 import {norseChapter} from '../game/pantheon.js';
 import { CONTINENTS } from '../data/continents.js';
 import { DUNGEONS } from '../data/dungeons.js';
@@ -70,7 +71,7 @@ export class SagaUnificationSystem {
 
     const btn = document.createElement('button');
     btn.id = 'btn-saga-roadmap';
-    btn.textContent = '🧭 Путь Саги · 8 глав';
+    btn.textContent = '🧭 Путь Саги · 8 глав и письма';
     btn.addEventListener('click', () => this.openModal());
     document.body.appendChild(btn);
 
@@ -160,7 +161,8 @@ export class SagaUnificationSystem {
       chapter('ch6','VI · Пекло','Пройдите три выбора и победите две части Дьявола в залах X и XI.',parts>=2,
         at(DUNGEONS[parts?10:9].portal,parts?'Затонувшая Бездна':'Чертоги Гнева'),'Печати · '+Math.min(parts,2)+'/2'),
       chapter('ch7','VII · Горящая изба','Вернитесь на Русь. Войдите в портал XII у избы и верните обложку.',p.devilDefeated && pl.hasBibleCover,
-        at(DUNGEONS[11].portal,'Портал у избы'),'Листы · '+pl.pagesCount+'/50')
+        at(DUNGEONS[11].portal,'Портал у избы'),'Листы · '+pl.pagesCount+'/50'),
+      tale(g)
     ];
   }
 
@@ -197,7 +199,7 @@ export class SagaUnificationSystem {
             <div style="font-size:12px;color:#cbd5e1;margin-top:3px">${ch.desc}</div>
             <div style="font-size:11.5px;color:#93c5fd;margin-top:4px;font-weight:700">${ch.progressText}</div>
           </div>
-          ${ch.target && (ch.done || ch===firstActive || ch.id==='odin') ? '<button class="saga-btn" data-guide="'+ch.id+'">✨ Вести лучом</button>' : ''}
+          ${ch.target && (ch.done || ch===firstActive || ch.id==='odin' || ch.id==='letters') ? '<button class="saga-btn" data-guide="'+ch.id+'">✨ Вести лучом</button>' : ''}
         </div>
       `;
     }).join('');
@@ -239,7 +241,7 @@ export class SagaUnificationSystem {
       pill.textContent=restriction(there,this.game.progress) || 'Пристань [E] → '+CONTINENTS[there].name;
       return;
     }
-    if (dist < (target.chapter==='odin'?3:10)) {
+    if (dist < (['odin','letters'].includes(target.chapter)||target.chapter?.startsWith('guild_')?3:10)) {
       this.game.showBanner?.(`🎯 Вы прибыли к цели: «${this.guideTarget.label}»!`);
       this.setGuideTarget(null);
       return;

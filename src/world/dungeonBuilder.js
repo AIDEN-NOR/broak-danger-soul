@@ -26,7 +26,7 @@ export function buildDungeonInstance(dungeonDef, textures, models) {
   const trimMat = new THREE.MeshStandardMaterial({
     color: theme.accent,
     emissive: theme.accent,
-    emissiveIntensity: 0.55,
+    emissiveIntensity: 0.4,
     roughness: 0.4
   });
 
@@ -207,13 +207,13 @@ export function buildDungeonInstance(dungeonDef, textures, models) {
   exitPortalGroup.position.set(0, baseY + 2.4, rooms.at(-1).z - 15);
   const exitRing = new THREE.Mesh(
     new THREE.TorusGeometry(2.4, 0.28, 12, 32),
-    new THREE.MeshBasicMaterial({ color: 0x66ffbb })
+    new THREE.MeshBasicMaterial({ color: 0x3fd6a0 })
   );
   const exitCore = new THREE.Mesh(
     new THREE.CircleGeometry(2.15, 24),
     new THREE.MeshBasicMaterial({ color: 0x22cc88, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
   );
-  const exitLight = new THREE.PointLight(0x66ffbb, 4.5, 18);
+  const exitLight = new THREE.PointLight(0x3fd6a0, 4.5, 18);
   exitPortalGroup.add(exitRing, exitCore, exitLight);
   exitPortalGroup.visible = false;
   group.add(exitPortalGroup);

@@ -28,7 +28,7 @@ export class AtmosphereSystem {
     if (!scene) return;
 
     // 1. Aurora Borealis ribbons over Ice Kingdom Severograd (around x=-420, z=-60)
-    const auroraColors = [0x34d399, 0x38bdf8, 0xa855f7];
+    const auroraColors = [0x2f9d7a, 0x3f95c4, 0x8b5fd6];
     for (let i = 0; i < 3; i++) {
       const geo = new THREE.PlaneGeometry(340, 52, 24, 1);
       const mat = new THREE.MeshBasicMaterial({
@@ -79,10 +79,10 @@ export class AtmosphereSystem {
     this.fireflies = new THREE.Points(
       ffGeo,
       new THREE.PointsMaterial({
-        color: 0xd9f99d,
-        size: 0.42,
+        color: 0xffd27a,
+        size: 0.38,
         transparent: true,
-        opacity: 0.82,
+        opacity: 0.6,
         blending: THREE.AdditiveBlending,
         depthWrite: false
       })

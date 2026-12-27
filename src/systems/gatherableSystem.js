@@ -13,8 +13,8 @@ const RESOURCE_DEFS = {
   herb: {
     name: 'Целебный Шалфей',
     icon: '🌿',
-    color: 0x34d399,
-    emissive: 0x10b981,
+    color: 0x2fae7d,
+    emissive: 0x0d8f66,
     matKey: 'herbs',
     amount: 2,
     xp: 12,
@@ -23,8 +23,8 @@ const RESOURCE_DEFS = {
   ice_crystal: {
     name: 'Ледяной Кристалл',
     icon: '❄️',
-    color: 0x38bdf8,
-    emissive: 0x0284c7,
+    color: 0x2f9cc4,
+    emissive: 0x086a97,
     matKey: 'iceCrystals',
     amount: 2,
     xp: 18,
@@ -33,8 +33,8 @@ const RESOURCE_DEFS = {
   hell_ore: {
     name: 'Адская Руда',
     icon: '🔥',
-    color: 0xf97316,
-    emissive: 0xea580c,
+    color: 0xd96a24,
+    emissive: 0xb5480a,
     matKey: 'hellOre',
     amount: 2,
     xp: 22,
@@ -43,8 +43,8 @@ const RESOURCE_DEFS = {
   mana_lotus: {
     name: 'Лотос Маны',
     icon: '💧',
-    color: 0x818cf8,
-    emissive: 0x4f46e5,
+    color: 0x6a74e0,
+    emissive: 0x3d3fc4,
     matKey: 'manaLotus',
     amount: 2,
     xp: 16,
@@ -60,6 +60,7 @@ export class GatherableSystem {
   }
 
   getGroundY(x, z) {
+    if(this.game.getGroundY)return this.game.getGroundY(x,z);
     if (typeof this.game.getTerrainHeight === 'function') {
       return this.game.getTerrainHeight(x, z);
     }
@@ -77,7 +78,7 @@ export class GatherableSystem {
     const mat = new THREE.MeshStandardMaterial({
       color: def.color,
       emissive: def.emissive,
-      emissiveIntensity: 0.9,
+      emissiveIntensity: 0.55,
       roughness: 0.3,
       metalness: type === 'herb' ? 0.05 : 0.45
     });
@@ -130,6 +131,8 @@ export class GatherableSystem {
       ['herb', -22, 165], ['herb', 35, 195], ['herb', -48, 140], ['herb', 48, 82],
       ['mana_lotus', 14, -24], ['mana_lotus', -28, -18], ['mana_lotus', 42, 46],
       ['mana_lotus', -38, 108], ['mana_lotus', 22, 178], ['mana_lotus', -15, 222],
+      ['ice_crystal',-592,-24],['ice_crystal',-615,-29],['ice_crystal',-639,-32],
+      ['ice_crystal',-655,-34],['ice_crystal',-672,-38],
       ['ice_crystal', -95, -45], ['ice_crystal', -120, 20], ['ice_crystal', -82, 95],
       ['ice_crystal', 98, -38], ['ice_crystal', 118, 45], ['ice_crystal', -65, 265],
       ['hell_ore', 85, 190], ['hell_ore', -85, 210], ['hell_ore', 55, 285],
@@ -173,7 +176,9 @@ export class GatherableSystem {
       }
     }
 
+    if(best.type==='ice_crystal'&&best.x<-500)this.game.questChainSys?.recordEvent('iceCrystal');
     this.game.questChainSys?.recordEvent('gathers', 1);
+    this.game.saveGame?.();
     this.game.spawnBurst?.(new THREE.Vector3(best.x, best.y + 0.8, best.z), best.def.color, 16);
     this.game.showBanner?.(`${best.def.icon} Собрано: ${best.def.name} ×${best.def.amount} (+${best.def.xp} Опыт Крафта)`);
     return true;

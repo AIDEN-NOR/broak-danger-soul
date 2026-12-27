@@ -376,18 +376,18 @@ export const ITEMS = {
 
 // Large 360x360 World Map with 3 Castles, Dynamic Zone Moods & Fast-Travel Points
 export const WORLD_LOCATIONS = {
-  royalCity: { x: 0, z: 245, name: 'Княжий Форт Всеволода', mood: { fog: 0x3b3145, fogDensity: 0.0046, skyTop: 0x162246, skyHorizon: 0xf5b05c } },
-  royalChurch: { x: 32, z: 252, name: 'Церковь внутри Княжьего Форта', mood: { fog: 0x2d1a38, fogDensity: 0.0064, skyTop: 0x120b24, skyHorizon: 0xa848c9 } },
-  hermitHut: { x: 0, z: 36, name: 'Избушка Отшельника', mood: { fog: 0x3a2a3e, fogDensity: 0.0060, skyTop: 0x0f1833, skyHorizon: 0xe68b45 } },
-  chapel: { x: 48, z: 26, name: 'Заброшенная Часовня', mood: { fog: 0x453238, fogDensity: 0.0062, skyTop: 0x161d3a, skyHorizon: 0xf09b52 } },
+  royalCity: { x: 0, z: 245, name: 'Княжий Форт Всеволода', mood: { fog: 0x353044, fogDensity: 0.0046, skyTop: 0x162246, skyHorizon: 0xc99562 } },
+  royalChurch: { x: 32, z: 252, name: 'Церковь внутри Княжьего Форта', mood: { fog: 0x291a33, fogDensity: 0.0064, skyTop: 0x120b24, skyHorizon: 0x8a4aa0 } },
+  hermitHut: { x: 0, z: 36, name: 'Избушка Отшельника', mood: { fog: 0x3a2a3e, fogDensity: 0.0060, skyTop: 0x0f1833, skyHorizon: 0xc9834c } },
+  chapel: { x: 48, z: 26, name: 'Заброшенная Часовня', mood: { fog: 0x453238, fogDensity: 0.0062, skyTop: 0x161d3a, skyHorizon: 0xc98f56 } },
   westCastle: { x: -54, z: 18, name: 'Замок Западного Острога', mood: { fog: 0x352c3f, fogDensity: 0.0064, skyTop: 0x101830, skyHorizon: 0xd98448 } },
-  forestClearing: { x: -6, z: -4, name: 'Опушка Чёрного Бора', mood: { fog: 0x2e293d, fogDensity: 0.0068, skyTop: 0x0d152e, skyHorizon: 0xd17c42 } },
-  ancientShrine: { x: 44, z: -24, name: 'Древнее Капище и Озеро', mood: { fog: 0x1d3842, fogDensity: 0.0066, skyTop: 0x0a2230, skyHorizon: 0x5cc4c9 } },
-  wolfDen: { x: 64, z: -64, name: 'Волчья Чаща (Логово)', mood: { fog: 0x362028, fogDensity: 0.0074, skyTop: 0x1a0e18, skyHorizon: 0xb8462c } },
-  goldenGrove: { x: 96, z: 8, name: 'Золотая Роща Стрибога', mood: { fog: 0x4a3822, fogDensity: 0.0056, skyTop: 0x1e2c4a, skyHorizon: 0xffc864 } },
+  forestClearing: { x: -6, z: -4, name: 'Опушка Чёрного Бора', mood: { fog: 0x2e293d, fogDensity: 0.0068, skyTop: 0x0d152e, skyHorizon: 0xb06f3f } },
+  ancientShrine: { x: 44, z: -24, name: 'Древнее Капище и Озеро', mood: { fog: 0x1d3842, fogDensity: 0.0066, skyTop: 0x0a2230, skyHorizon: 0x4a9f9f } },
+  wolfDen: { x: 64, z: -64, name: 'Волчья Чаща (Логово)', mood: { fog: 0x362028, fogDensity: 0.0074, skyTop: 0x1a0e18, skyHorizon: 0x9a4a33 } },
+  goldenGrove: { x: 96, z: 8, name: 'Золотая Роща Стрибога', mood: { fog: 0x4a3822, fogDensity: 0.0056, skyTop: 0x1e2c4a, skyHorizon: 0xc9a55c } },
   pogostCastle: { x: -62, z: -46, name: 'Крепость Старого Погоста', mood: { fog: 0x221b38, fogDensity: 0.0078, skyTop: 0x0b091c, skyHorizon: 0x6c4aa8 } },
-  frostPass: { x: -98, z: -88, name: 'Ледяной Перевал Нави', mood: { fog: 0x1c2d48, fogDensity: 0.0072, skyTop: 0x09162e, skyHorizon: 0x70c6ff } },
-  bossCastle: { x: 0, z: -92, name: 'Цитадель Разлома (Северный Замок)', mood: { fog: 0x3d141b, fogDensity: 0.0082, skyTop: 0x1a050b, skyHorizon: 0xd9381e } }
+  frostPass: { x: -98, z: -88, name: 'Ледяной Перевал Нави', mood: { fog: 0x1c2d48, fogDensity: 0.0072, skyTop: 0x09162e, skyHorizon: 0x5a9fd0 } },
+  bossCastle: { x: 0, z: -92, name: 'Цитадель Разлома (Северный Замок)', mood: { fog: 0x3d141b, fogDensity: 0.0082, skyTop: 0x1a050b, skyHorizon: 0xb83820 } }
 };
 
 // Guided NPC-to-NPC Story Chain (Leads player across the whole 360x360 world!)

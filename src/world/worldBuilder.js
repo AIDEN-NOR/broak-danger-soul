@@ -106,9 +106,9 @@ export async function buildWorld(scene, textures, models,breathe) {
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
-      topColor: { value: new THREE.Color(0x0d152e) },
-      midColor: { value: new THREE.Color(0x472f59) },
-      horizonColor: { value: new THREE.Color(0xe68b45) },
+      topColor: { value: new THREE.Color(0x0a1124) },
+      midColor: { value: new THREE.Color(0x3a2947) },
+      horizonColor: { value: new THREE.Color(0xc9834c) },
       daylight: { value: 1 },
       sunDir: { value: new THREE.Vector3(-0.52, 0.24, -0.82).normalize() }
     },
@@ -171,7 +171,7 @@ export async function buildWorld(scene, textures, models,breathe) {
     cloudGroup.rotation.y = t * 0.005;
   });
 
-  scene.fog = new THREE.FogExp2(0x362740, 0.0065);
+  scene.fog = new THREE.FogExp2(0x2f2436, 0.0065);
 
   const ambient = new THREE.HemisphereLight(0x9bb4ff, 0x3b281c, 0.85);
   scene.add(ambient);

@@ -1,3 +1,4 @@
+import {validGuilds} from './guilds.js';
 import { encounter } from './trials.js';
 import { DUNGEONS } from '../data/dungeons.js';
 const key = n => n===1 ? 'bds_save_v8' : 'bds_save_v8_'+n;
@@ -16,7 +17,13 @@ function decode(raw) {
     if (d.version===9 && (!Number.isFinite(d.camera) || !Number.isInteger(d.pagesCount) ||
         d.pagesCount<0 || d.pagesCount>50 || !Array.isArray(d.progress.altars) ||
         !Array.isArray(d.progress.portals) || !Array.isArray(d.collectedPageIds))) return null;
+    if(!validGuilds(d.progress.guilds))return null;
+    const letters=d.progress.letters;
+    if(letters!=null&&(!Array.isArray(letters)||letters.length>3||letters.some(n=>n!==0&&n!==1)))return null;
+    if(d.progress.mastered!=null&&!Array.isArray(d.progress.mastered))return null;
     const a = d.run;
+    if(a?.feats&&(!Array.isArray(a.feats.moves)||!['guard','clean','chain'].every(k=>Number.isSafeInteger(a.feats[k])&&a.feats[k]>=0)))return null;
+    if(a?.chosen!=null&&!Array.isArray(a.chosen))return null;
     const def = a && DUNGEONS.find(x=>x.id===a.id);
     if (d.progress.altars?.some((v,i)=>v!==i+1 || i>=3) ||
         d.progress.dungeonMinibosses?.some(k=>typeof k!=='string')) return null;

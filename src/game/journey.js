@@ -5,7 +5,7 @@ export function regionAt(x,z) {
   return Object.values(CONTINENTS).find(c => Math.hypot(x-c.cx,z-c.cz) <= c.radius)?.id;
 }
 
-// Strict 15-hour campaign gating across all 4 Continents + Sky Islands!
+// Travel depends on story and first clears.
 export function restriction(id,p) {
   if (id === 'rus') return '';
   const cleared = (p.clearedDungeons || []).length;

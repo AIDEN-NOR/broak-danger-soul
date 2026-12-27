@@ -3,10 +3,10 @@ import { CONTINENTS } from '../data/continents.js';
 
 const DAY_SECONDS = 1200;
 const climates = {
-  ice:   { label: 'Снег', top: 0x4379b1, mist: 0xc3e7ff, density: .014 },
+  ice:   { label: 'Снег', top: 0x2e5a8a, mist: 0x9fd0e8, density: .014 },
   devil: { label: 'Огненный пепел', top: 0x321732, mist: 0xe34921, density: .013 },
-  sky:   { label: 'Золотая пыльца', top: 0x4d83df, mist: 0xffefcd, density: .007 },
-  gold:  { label: 'Ясно', top: 0x4288be, mist: 0xffdda1, density: .006 },
+  sky:   { label: 'Золотая пыльца', top: 0x3a63a0, mist: 0xe8d9b0, density: .007 },
+  gold:  { label: 'Ясно', top: 0x35709f, mist: 0xe8c98f, density: .006 },
   rus:   { label: 'Ясно', top: 0x397ec1, mist: 0xcce7ff, density: .0065 }
 };
 

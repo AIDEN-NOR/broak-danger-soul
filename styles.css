@@ -171,7 +171,7 @@ html, body {
 
 .fantasy-btn.light-choice {
   background: linear-gradient(135deg, #2b7ea1, #194563);
-  border-color: #7ee3ff;
+  border-color: #5fb8cf;
 }
 
 .fantasy-btn.dark-choice {
@@ -227,7 +227,7 @@ html, body {
 }
 
 .compass-dist {
-  color: #7ee3ff;
+  color: #5fb8cf;
 }
 
 .compass-obj {
@@ -1284,13 +1284,13 @@ body.in-pantheon :is(#hud,#minimap-wrap,#v029-extra-bar,#btn-saga-roadmap,#saga-
 #inventory-modal #equipped-slots {max-height:300px;overflow:auto;scrollbar-color:#b68643 #121728}
 #inventory-modal #equipped-slots button {min-height:40px}
 #equipped-slots button:disabled {color:#ada5a2;border:1px dashed #87694788}
-#order-book {width:min(670px,89vw);max-height:80vh;padding:25px;border:1px solid #dcb771;border-radius:17px;color:#e3edf6;background:radial-gradient(ellipse at top left,#214453,#111e30 55%,#191328);font:15px/1.5 system-ui}
-#order-book::backdrop {background:#08091cc4;backdrop-filter:blur(4px)}
-#order-book h2 {font:26px Georgia;color:#ffdd99;margin:18px 0 6px}
-#order-book small {display:block;color:#89e6d6;letter-spacing:1px;margin:12px 0}
-#order-book button {font:14px system-ui;padding:10px 13px;border-radius:8px;color:#ffdfa9;background:#152338;border:1px solid #b68b53;margin:3px;cursor:pointer}
-#order-book button:disabled {opacity:.55;cursor:default}
-#order-book button[aria-pressed=true],#order-book button:hover:enabled {background:#315754;border-color:#96ebcd;color:white}
+:is(#order-book,#letters-dialog) {width:min(670px,89vw);max-height:80vh;padding:25px;border:1px solid #dcb771;border-radius:17px;color:#e3edf6;background:radial-gradient(ellipse at top left,#214453,#111e30 55%,#191328);font:15px/1.5 system-ui}
+:is(#order-book,#letters-dialog)::backdrop {background:#08091cc4;backdrop-filter:blur(4px)}
+:is(#order-book,#letters-dialog) h2 {font:26px Georgia;color:#ffdd99;margin:18px 0 6px}
+:is(#order-book,#letters-dialog) small {display:block;color:#89e6d6;letter-spacing:1px;margin:12px 0}
+:is(#order-book,#letters-dialog) button {font:14px system-ui;padding:10px 13px;border-radius:8px;color:#ffdfa9;background:#152338;border:1px solid #b68b53;margin:3px;cursor:pointer}
+:is(#order-book,#letters-dialog) button:disabled {opacity:.55;cursor:default}
+:is(#order-book,#letters-dialog) button[aria-pressed=true],:is(#order-book,#letters-dialog) button:hover:enabled {background:#315754;border-color:#96ebcd;color:white}
 
 /* Полевая летопись */
 :root { --ink:#142128; --brass:#ad8e58; --vellum:#f5e1b5; }

@@ -1,3 +1,5 @@
+import {guildBook} from '../game/guilds.js';
+import {DUNGEONS} from '../data/dungeons.js';
 import {renderBook} from '../game/book.js';
 // Broak Danger Soul — Full 9-Tab Adventure JournalSystem (#5, #6, #7, #9, #10, #11):
 // Main Story | Factions & Ranged | 6 Specializations & Elemental Combos | Armor Sets (4/4) |
@@ -20,6 +22,7 @@ import { sound } from '../engine/audio.js';
 const TAB_STORAGE_KEY = 'broak.journal.tab.v1';
 const TABS = [
   { id: 'story', label: '📜 Сюжет' },
+  { id: 'guilds', label: '⚜ Гильдии' },
   { id: 'factions', label: '👑 Фракции' },
   { id: 'specs', label: '🔥 Спец. и Комбо' },
   { id: 'sets', label: '🐉 Комплекты' },
@@ -69,6 +72,7 @@ export class JournalSystem {
 
     const g = this.game;
 
+    if(this.activeTab==='guilds')return guildBook(this,body);
     if (this.activeTab === 'story') {
       const items=g.sagaSys.getChapters().map(ch=>({
         reg:ch.title,name:ch.progressText,done:ch.done,meta:ch.desc
@@ -199,6 +203,14 @@ export class JournalSystem {
       statCard.className = 'item-card rarity-legendary';
       statCard.innerHTML = `<div class="item-icon">📊</div><div class="item-info"><div class="item-name">Статистика прохождения (NG+${g.progress.ngPlusLevel || 0})</div><div class="item-meta">Убито врагов: <b>${st.kills || 0}</b> · Макс. комбо: <b>${st.maxCombo || 0}x</b> · Комбо стихий: <b>${st.elementalCombos || 0}</b> · Событий: <b>${st.eventsCompleted || 0}</b> · Башня: <b>Этаж ${g.progress.towerBestFloor || 0}</b> · Время: <b>${Math.floor((st.playSeconds || 0) / 60)} мин</b></div></div>`;
       body.appendChild(statCard);
+      for(const d of DUNGEONS){
+        const split=g.progress.splits?.[d.id];
+        if(!split)continue;
+        const row=document.createElement('div');
+        row.className='item-card';
+        row.textContent=d.shortName+' · первый успешный поход · '+Math.floor(split.time/60)+' мин '+split.time%60+' с · ур. '+split.level;
+        body.append(row);
+      }
       ACHIEVEMENTS_DATA.forEach((a) => {
         const done = a.check(g);
         const card = document.createElement('div');

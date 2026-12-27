@@ -129,11 +129,11 @@ export class WorldEventSystem {
     marker.position.set(ex, ey + 2.8, ez);
     const ring = new THREE.Mesh(
       new THREE.TorusGeometry(2.2, 0.14, 8, 28),
-      new THREE.MeshBasicMaterial({ color: def.type === 'interact' ? 0x66ffbb : 0xff5a22 })
+      new THREE.MeshBasicMaterial({ color: def.type === 'interact' ? 0x3fd6a0 : 0xd9542a })
     );
     const beam = new THREE.Mesh(
       new THREE.CylinderGeometry(0.18, 0.45, 16, 8, 1, true),
-      new THREE.MeshBasicMaterial({ color: def.type === 'interact' ? 0x66ffbb : 0xff5a22, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: def.type === 'interact' ? 0x3fd6a0 : 0xd9542a, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
     );
     beam.position.y = 6;
     marker.add(ring, beam);

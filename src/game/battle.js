@@ -1,3 +1,4 @@
+import {guildEvent} from './guilds.js';
 import * as T from 'three';
 import {BattleArt,hues} from './battleArt.js';
 import {sound} from '../engine/audio.js';
@@ -150,6 +151,11 @@ export class Battle{
     const g=this.g,p=g.player;
     this.critUntil=g.elapsed+3;g.focusUntil=g.elapsed+1.5;
     p.mana=Math.min(p.maxMana,p.mana+20);
+    if(g.activeDungeon)g.activeDungeon.feats.guard++;
+    if(p.equipped.helm==='guild_order')p.hp=Math.min(p.maxHp,p.hp+Math.ceil(p.maxHp*.04));
+    guildEvent(g,'order');
+    if(g.progress.letters?.[1]===0)p.mana=Math.min(p.maxMana,p.mana+12);
+    if(g.progress.letters?.[1]===1)this.ink=Math.min(100,this.ink+8);
     const gift=g.progress.odinGift;
     if(gift){
       if(gift==='huginn')this.ink=Math.min(100,this.ink+15);

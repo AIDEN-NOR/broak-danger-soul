@@ -337,6 +337,9 @@ export class DenseGameplaySystem {
     grid.querySelectorAll('[data-boon]').forEach((card) => {
       card.addEventListener('click', () => {
         const id = card.dataset.boon;
+        const ad=this.game.activeDungeon;
+        if(!ad||ad.chosen.includes(ad.roomIndex)||!modal.classList.contains('open'))return;
+        ad.chosen.push(ad.roomIndex);
         this.activeBoons.add(id);
         const boon = DUNGEON_BOONS.find((x) => x.id === id);
         if (id === 'aegis_shield') {
@@ -348,9 +351,14 @@ export class DenseGameplaySystem {
         this.game.showBanner?.(`✨ Выбрано благословение: ${boon.icon} ${boon.title}!`);
         modal.classList.remove('open');
         this.game.modalOpen = false;
+        this.game.saveGame();
       });
     });
     modal.classList.add('open');
+  }
+
+  restoreBoons(ids){
+    this.activeBoons=new Set(DUNGEON_BOONS.filter(b=>Array.isArray(ids)&&ids.includes(b.id)).map(b=>b.id));
   }
 
   clearDungeonBoons() {

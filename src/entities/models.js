@@ -96,8 +96,8 @@ export function createHeroModel(models) {
       if (obj.isMesh && obj.name === 'Mage_ArmRight') {
         obj.material = new THREE.MeshStandardMaterial({
           color: 0x1a0909,
-          emissive: 0xff3c0d,
-          emissiveIntensity: 1.9,
+          emissive: 0xd94a12,
+          emissiveIntensity: 1.2,
           roughness: 0.45,
           metalness: 0.25
         });
@@ -201,7 +201,7 @@ export function createHeroModel(models) {
 
   // Visual Armor Sets on Hero (Ice / Gold / Dragon / Abyss shoulder pauldrons & aura!)
   const armorVisualGroup = new THREE.Group();
-  const pauldronMat = new THREE.MeshStandardMaterial({ color: 0x7ce8ff, emissive: 0x1b6ca8, emissiveIntensity: 0.7, roughness: 0.25, metalness: 0.65 });
+  const pauldronMat = new THREE.MeshStandardMaterial({ color: 0x5cb8d9, emissive: 0x176a8a, emissiveIntensity: 0.7, roughness: 0.25, metalness: 0.65 });
   const leftPauldron = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), pauldronMat);
   leftPauldron.position.set(-0.62, 1.55, 0);
   const rightPauldron = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), pauldronMat);
@@ -236,7 +236,7 @@ export function createHeroModel(models) {
       backHalo.material.color.setHex(0xffe97d);
       auraRing.material.color.setHex(0xffd740); auraRing.material.opacity = 0.68;
     } else if (isIce) {
-      pauldronMat.color.setHex(0x7ce8ff); pauldronMat.emissive.setHex(0x1f85c9);
+      pauldronMat.color.setHex(0x4fb8d9); pauldronMat.emissive.setHex(0x14607f);
       backHalo.material.color.setHex(0x8cf0ff);
       auraRing.material.color.setHex(0x6ee7ff); auraRing.material.opacity = 0.65;
     }

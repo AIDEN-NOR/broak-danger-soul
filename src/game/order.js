@@ -1,3 +1,4 @@
+import {forge,stylesPanel} from './chronicle.js';
 import * as T from 'three';
 import {createEnemyModel} from '../entities/models.js';
 import {getTerrainHeight as height} from '../world/worldBuilder.js';
@@ -105,7 +106,9 @@ export class Order{
     };
     button('× Закрыть',()=>d.close(),false,false).style.float='right';
     line('small','ЛЕТОПИСЬ   /   '+p.gold+' золота   ·   '+p.resources.iron_ore+' руды');
-    ['Путь мастера','Рагнарёк','Орден'].forEach((name,i)=>button(name,()=>this.open(i),false,false).ariaPressed=String(i===tab));
+    ['Путь мастера','Рагнарёк','Орден','Приёмы','Перековка'].forEach((name,i)=>button(name,()=>this.open(i),false,false).ariaPressed=String(i===tab));
+    if(tab===3)return stylesPanel(g,button,line);
+    if(tab===4)return forge(g,button,line);
     if(!tab){
       const points=Math.min(6,1+Math.floor(p.level/5))-a.path.length;
       line('h2','Школы пера · '+points+' очк.');
@@ -216,7 +219,7 @@ export class Order{
       this.pet.position.copy(p.pos);this.pet.position.x+=1.2;this.pet.position.y+=1.8+.24*Math.sin(g.elapsed*3);
       this.wings.forEach((w,i)=>w.rotation.z=(i?1:-1)*(.9+.6*Math.sin(g.elapsed*9)));
     }
-    if(a.town.length&&a.stock<8&&(a.time+=dt)>=60){a.time-=60;a.stock++}
+    if(a.town.length&&a.stock<8&&(a.time+=dt)>=60){a.time-=60;a.stock=Math.min(8,a.stock+(g.progress.letters?.[2]===0?2:1))}
     if(!f)return;
     if(!this.near(f.tab)||(f.tab===2&&(f.left-=dt)<=0)){
       this.stop();g.showBanner('Бой прерван · повтори через Ж');return;
