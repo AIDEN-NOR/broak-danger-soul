@@ -9,8 +9,30 @@ import { CONTINENTS, SKY_GOD_QUESTS } from '../data/continents.js';
 // 5. Floating Sky Islands (Kingdom of God, y = +85) with Light Bridges, 3 Altars & Throne of God
 // 6. 3D Animated Airships at all 5 Docks + 1 Cinematic Flying Airship
 
-export function createAirshipMesh(accentColor = 0xffd24d) {
+export function createAirshipMesh(accentColor = 0xffd24d, models = null) {
   const ship = new THREE.Group();
+  const gltf = models && models.airship;
+  if (gltf && gltf.scene) {
+    const meshRoot = gltf.scene.clone(true);
+    meshRoot.traverse((ch) => {
+      if (ch.isMesh) {
+        ch.castShadow = true;
+        ch.receiveShadow = true;
+        if (ch.material && ch.material.name === 'ShipAccent') {
+          ch.material = ch.material.clone();
+          ch.material.color.setHex(accentColor);
+          ch.material.emissive.setHex(accentColor);
+          ch.material.emissiveIntensity = 0.25;
+        }
+      }
+    });
+    ship.add(meshRoot);
+    const propGroup = meshRoot.getObjectByName('Propeller') || new THREE.Group();
+    const glow = new THREE.PointLight(accentColor, 4.5, 26);
+    glow.position.set(0, 4.5, 5.5);
+    ship.add(glow);
+    return { group: ship, propGroup };
+  }
   const hullMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.78 });
   const balloonMat = new THREE.MeshStandardMaterial({ color: 0xe6dcc8, roughness: 0.65 });
   const stripeMat = new THREE.MeshStandardMaterial({ color: accentColor, emissive: accentColor, emissiveIntensity: 0.35, roughness: 0.4 });
@@ -76,7 +98,7 @@ export function createAirshipMesh(accentColor = 0xffd24d) {
   return { group: ship, propGroup };
 }
 
-export function buildContinentsAndOcean(scene, textures, addProp, getTerrainHeight, animatedProps) {
+export function buildContinentsAndOcean(scene, textures, addProp, getTerrainHeight, animatedProps, models = null) {
   // 1. ANIMATED SHIMMERING 3D OCEAN PLANE (y = -1.9)
   const oceanUniforms = { uTime: { value: 0 } };
   const oceanGeo = new THREE.PlaneGeometry(3200, 3200, 64, 64);
@@ -117,12 +139,13 @@ export function buildContinentsAndOcean(scene, textures, addProp, getTerrainHeig
   // Helper to build a grand walled Kingdom Castle City on Continent II / III
   const buildKingdomCastle = (cx, cz, bannerKey, lightColor, plazaColor) => {
     const cy = getTerrainHeight(cx, cz);
+    // Solid 3D stone foundation plinth extending 7.5m deep into terrain (ZERO floating floors!)
+    const plinthH = 7.5;
     const plaza = new THREE.Mesh(
-      new THREE.CircleGeometry(56, 48),
+      new THREE.CylinderGeometry(56, 61, plinthH, 48),
       new THREE.MeshStandardMaterial({ map: textures.stone, color: plazaColor, roughness: 0.85 })
     );
-    plaza.rotation.x = -Math.PI / 2;
-    plaza.position.set(cx, cy + 0.08, cz);
+    plaza.position.set(cx, cy + 0.08 - plinthH / 2, cz);
     plaza.receiveShadow = true;
     scene.add(plaza);
 
@@ -179,7 +202,7 @@ export function buildContinentsAndOcean(scene, textures, addProp, getTerrainHeig
   addProp('barrel', pX + 5, pZ + 3, 1.1, 1.3);
   addProp('torch_lit', pX - 5, pZ + 5, 0, 1.4);
   addProp('torch_lit', pX + 5, pZ + 5, 0, 1.4);
-  const pirateShip = createAirshipMesh(0xff2e44);
+  const pirateShip = createAirshipMesh(0xff2e44, models);
   pirateShip.group.position.set(pX - 14, pY + 2.5, pZ + 12);
   pirateShip.group.rotation.y = 0.7;
   scene.add(pirateShip.group);
@@ -331,7 +354,7 @@ export function buildContinentsAndOcean(scene, textures, addProp, getTerrainHeig
     scene.add(beacon);
 
     // Hovering 3D Airship right beside the dock!
-    const ship = createAirshipMesh(new THREE.Color(c.color).getHex());
+    const ship = createAirshipMesh(new THREE.Color(c.color).getHex(), models);
     ship.group.position.set(dx - 11, dy + 4.5, dz);
     scene.add(ship.group);
     animatedProps.push((t) => {
@@ -349,7 +372,7 @@ export function buildContinentsAndOcean(scene, textures, addProp, getTerrainHeig
   });
 
   // Cinematic Flying Airship (visible during live continent-to-continent flight!)
-  const flyingAirship = createAirshipMesh(0xffd740);
+  const flyingAirship = createAirshipMesh(0xffd740, models);
   flyingAirship.group.visible = false;
   scene.add(flyingAirship.group);
 

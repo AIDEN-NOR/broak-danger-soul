@@ -78,6 +78,9 @@ import {
   createMountModel,
   createQuestMarkerSprite,
   createAskeladdModel,
+  createJarlIceModel,
+  createEmperorGoldModel,
+  createPirateCrewModel,
   createScientistModel,
   createArchangelGodModel
 } from '../entities/models.js';
@@ -758,7 +761,7 @@ class BroakDangerSoulGame {
 
     // CONTINENT II (ICE KINGDOM): Jarl Ragnar + Demon Advisor Malgor + Ice Blacksmith Bjorn!
     const ic = CONTINENTS.ice.castle;
-    this.jarl = createKingModel(this.models);
+    this.jarl = createJarlIceModel(this.models);
     this.jarl.root.position.set(ic.x, getTerrainHeight(ic.x, ic.z - 12), ic.z - 12);
     this.scene.add(this.jarl.root);
 
@@ -774,7 +777,7 @@ class BroakDangerSoulGame {
 
     // CONTINENT III (GOLDEN EMPIRE): Emperor Svyatoslav + Gold Master Miroslav!
     const gc = CONTINENTS.gold.castle;
-    this.emperor = createKingModel(this.models);
+    this.emperor = createEmperorGoldModel(this.models);
     this.emperor.root.position.set(gc.x, getTerrainHeight(gc.x, gc.z - 12), gc.z - 12);
     this.scene.add(this.emperor.root);
 
@@ -811,7 +814,7 @@ class BroakDangerSoulGame {
     this.apprenticeLuka.root.position.set(lPos.x - 6, getTerrainHeight(lPos.x - 6, lPos.z + 4), lPos.z + 4);
     this.scene.add(this.apprenticeLuka.root);
 
-    this.boatswainTorvald = createBlacksmithModel(this.models);
+    this.boatswainTorvald = createPirateCrewModel(this.models);
     const tPos = this.world.askeladdPos;
     this.boatswainTorvald.root.position.set(tPos.x + 9, getTerrainHeight(tPos.x + 9, tPos.z + 2), tPos.z + 2);
     this.boatswainTorvald.root.rotation.y = -0.8;

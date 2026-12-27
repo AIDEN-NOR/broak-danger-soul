@@ -314,6 +314,39 @@ export function createAskeladdModel(models) {
   return { root, mixer, playAnim };
 }
 
+export function createJarlIceModel(models) {
+  const root = new THREE.Group();
+  const gltf = models.jarl_ice || models.blacksmith || models.king;
+  const meshRoot = cloneModelScene(gltf, true);
+  const { mixer, playAnim } = buildAnimController(meshRoot, gltf);
+  if (meshRoot) { meshRoot.scale.setScalar(1.30); root.add(meshRoot); }
+  const light = new THREE.PointLight(0x5eead4, 4.6, 15);
+  light.position.set(0, 3.0, 0.8);
+  root.add(light);
+  return { root, mixer, playAnim };
+}
+
+export function createEmperorGoldModel(models) {
+  const root = new THREE.Group();
+  const gltf = models.emperor_gold || models.hermit || models.king;
+  const meshRoot = cloneModelScene(gltf, true);
+  const { mixer, playAnim } = buildAnimController(meshRoot, gltf);
+  if (meshRoot) { meshRoot.scale.setScalar(1.32); root.add(meshRoot); }
+  const light = new THREE.PointLight(0xffd166, 5.0, 16);
+  light.position.set(0, 3.2, 0.8);
+  root.add(light);
+  return { root, mixer, playAnim };
+}
+
+export function createPirateCrewModel(models) {
+  const root = new THREE.Group();
+  const gltf = models.pirate_crew || models.villager;
+  const meshRoot = cloneModelScene(gltf, true);
+  const { mixer, playAnim } = buildAnimController(meshRoot, gltf);
+  if (meshRoot) { meshRoot.scale.setScalar(1.14); root.add(meshRoot); }
+  return { root, mixer, playAnim };
+}
+
 export function createArchangelGodModel(models) {
   const root = new THREE.Group();
   const gltf = models.archangel_god || models.hero;

@@ -5,15 +5,28 @@ export function regionAt(x,z) {
   return Object.values(CONTINENTS).find(c => Math.hypot(x-c.cx,z-c.cz) <= c.radius)?.id;
 }
 
-// Use the same requirements for docks, portals, walking and the travel menu.
+// Strict 15-hour campaign gating across all 4 Continents + Sky Islands!
 export function restriction(id,p) {
   if (id === 'rus') return '';
-  if (id === 'ice') return p.peaceStep >= 1 ? '' : 'Получите Грамоту перемирия у Всеволода после освобождения священника';
-  if (id === 'gold') return p.peaceStep >= 5 ? '' : 'Верните договор Рагнара Всеволоду и завершите переговоры';
+  const cleared = (p.clearedDungeons || []).length;
+  const dragons = (p.defeatedDragons || []).length;
+  if (id === 'ice') {
+    if ((p.peaceStep || 0) < 1) return 'Получите Грамоту перемирия у Всеволода после освобождения священника';
+    if (cleared < 2) return `Сначала пройдите хотя бы 2 подземелья Руси (${cleared}/2), чтобы окрепнуть для Северограда`;
+    return '';
+  }
+  if (id === 'gold') {
+    if ((p.peaceStep || 0) < 5) return 'Верните договор Рагнара Всеволоду и завершите примирение I и II Королевств';
+    if (cleared < 4) return `Сначала зачистите 4 подземелья Руси и Северограда (${cleared}/4)`;
+    return '';
+  }
   if (id==='sky' || id==='devil') {
-    if (p.shipStep<5 && !p.devilDefeated) return 'Постройте «Ковчег Небес» с Архипом';
+    if ((p.shipStep || 0) < 5 && !p.devilDefeated) return 'Постройте «Ковчег Небес» с Архипом и Аскеладом';
+    if (cleared < 6 && !p.devilDefeated) return `Сначала пройдите 6 подземелий Трёх Королевств (${cleared}/6)`;
     if (id==='devil' && !p.godGiftWings && !p.devilDefeated && !p.devilPartsDefeated)
-      return 'Пройдите испытания у Престола на Небесных Островах и получите крылья';
+      return 'Пройдите испытания у Престола на Небесных Островах и получите Крылья Бога';
+    if (id==='devil' && dragons < 4 && !p.devilDefeated)
+      return `Победите минимум 4 Древних Драконов (${dragons}/4), прежде чем спускаться в Пекло Ада`;
     return '';
   }
   return 'За пределами суши';

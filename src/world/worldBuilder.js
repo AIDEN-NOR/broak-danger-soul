@@ -278,19 +278,23 @@ export async function buildWorld(scene, textures, models,breathe) {
   // Helper to place props cleanly + register real 3D physical colliders for walls, houses, castles & trees!
   const colliders = [],fragile=[];
   const COLLIDER_BASE_RADIUS = {
-    castle_keep: 1.45,
-    castle_church: 1.25,
-    city_tower: 0.68,
-    city_house_a: 0.98,
-    city_house_b: 0.98,
-    city_tavern: 1.08,
-    city_market: 1.05,
-    izba: 3.5,
-    ruin_arch: 1.65,
-    shrine_pillar: 0.78,
-    rock_mossy: 1.15,
-    tree_pine: 0.9,
-    tree_birch: 0.8
+    castle_keep: 2.35,
+    castle_church: 2.05,
+    city_tower: 0.92,
+    city_house_a: 1.55,
+    city_house_b: 1.55,
+    city_tavern: 1.75,
+    city_market: 1.65,
+    izba: 4.4,
+    ruin_arch: 1.95,
+    shrine_pillar: 0.95,
+    smith_table: 1.35,
+    barrel: 0.82,
+    chest_gold: 0.9,
+    lantern_post: 0.55,
+    rock_mossy: 1.35,
+    tree_pine: 1.05,
+    tree_birch: 0.95
   };
   const addProp = (modelKey, x, z, rotY = 0, scale = 1.0) => {
     const town=models.towns?.scene;
@@ -496,13 +500,13 @@ export async function buildWorld(scene, textures, models,breathe) {
     }
   }
 
-  // Huge Cobblestone Fort Plaza Floor (radius 58!)
+  // Huge Solid 3D Cobblestone Fort Plinth (radius 58, embedded 7.5m deep — ZERO floating floor!)
+  const fortPlinthH = 7.5;
   const plaza = new THREE.Mesh(
-    new THREE.CircleGeometry(58, 48),
+    new THREE.CylinderGeometry(58, 63, fortPlinthH, 48),
     new THREE.MeshStandardMaterial({ map: textures.stone, roughness: 0.88 })
   );
-  plaza.rotation.x = -Math.PI / 2;
-  plaza.position.set(rc.x, rcy + 0.06, rc.z);
+  plaza.position.set(rc.x, rcy + 0.06 - fortPlinthH / 2, rc.z);
   plaza.receiveShadow = true;
   scene.add(plaza);
 
@@ -739,7 +743,7 @@ export async function buildWorld(scene, textures, models,breathe) {
 
   animatedProps.push(buildHearths(scene,campfires,fireLight));
   // Build Ocean + Continents II/III/IV Castles + Floating Sky Islands + 5 Airship Docks!
-  const multiWorld = buildContinentsAndOcean(scene, textures, addProp, getTerrainHeight, animatedProps);
+  const multiWorld = buildContinentsAndOcean(scene, textures, addProp, getTerrainHeight, animatedProps, models);
 
   return {
     weather: createWeather(scene, {sun:sunLight, ambient, rim:rimLight, sky:skyMat.uniforms, clouds:cloudGroup}, textures),

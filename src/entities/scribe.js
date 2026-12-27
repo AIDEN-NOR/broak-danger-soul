@@ -32,12 +32,17 @@ export function dressScribe(hero,kit) {
     });
   }
   const weapons={staff:pieces.Pen,sword:pieces.Sword,axe:pieces.Axe,grimoire:pieces.Grimoire};
-  const socket=hero.setWeaponVisual;
-  hero.setWeaponVisual=(style,color)=>{
-    socket(style,color);
-    for(const obj of Object.values(weapons)) obj.visible=obj===(weapons[style]||pieces.Pen);
+  // Hide duplicate floating gem/ring from base hero when Scribe kit provides real 3D weapons!
+  hero.setWeaponVisual=(style)=>{
+    for(const obj of Object.values(weapons)) {
+      if (obj) obj.visible = obj === (weapons[style] || pieces.Pen);
+    }
   };
   hero.setWeaponVisual('staff');
+  // Prevent Z-fighting / clipping on floating back emblems
+  for (const k of ['Dawn','Cinder','Frost','Drake','Sun','Seal']) {
+    if (pieces[k]) pieces[k].visible = false;
+  }
   const feather=[hero.leftWing,hero.rightWing].map(w=>w.children[0].material);
   const arm=rig.getObjectByName('Mage_ArmRight');
   let last='';
