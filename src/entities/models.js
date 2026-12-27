@@ -1,6 +1,8 @@
 import {staffClips} from './combatMotion.js';
 import * as THREE from 'three';
 import { cloneModelScene } from '../engine/assetLoader.js';
+import { createIceGiantBossModel, createFireGolemBossModel } from './elementalBosses.js';
+export { createIceGiantBossModel, createFireGolemBossModel };
 
 // Pro CC0 KayKit animated character & creature wrappers + visible 3D weapon switching on Hero
 
@@ -664,73 +666,6 @@ export function createMountModel() {
       body.position.y = 1.25 + (moving ? Math.abs(Math.sin(t * spd)) * 0.14 : Math.sin(t * 2.5) * 0.03);
     }
   };
-}
-
-export function createIceGiantBossModel() {
-  const root = new THREE.Group();
-  const iceMat = new THREE.MeshStandardMaterial({ color: 0x5ab8e8, emissive: 0x164a75, emissiveIntensity: 0.55, roughness: 0.28, metalness: 0.35 });
-  const crystalMat = new THREE.MeshBasicMaterial({ color: 0x99f2ff });
-  const body = new THREE.Group();
-  root.add(body);
-
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.8, 1.5), iceMat);
-  torso.position.y = 3.2;
-  body.add(torso);
-  const head = new THREE.Mesh(new THREE.OctahedronGeometry(0.85, 1), iceMat);
-  head.position.y = 5.1;
-  body.add(head);
-  for (const sx of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), crystalMat);
-    eye.position.set(sx * 0.3, 5.2, 0.72);
-    body.add(eye);
-    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.0, 5), crystalMat);
-    spike.position.set(sx * 1.45, 4.7, 0);
-    spike.rotation.z = sx * -0.45;
-    body.add(spike);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2.4, 0.75), iceMat);
-    arm.position.set(sx * 1.75, 3.0, 0.2);
-    body.add(arm);
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.9, 0.85), iceMat);
-    leg.position.set(sx * 0.75, 0.95, 0);
-    body.add(leg);
-  }
-  const hammer = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.9, 0.9), crystalMat);
-  hammer.position.set(1.85, 1.9, 1.4);
-  body.add(hammer);
-  const glow = new THREE.PointLight(0x6ee7ff, 8.0, 26);
-  glow.position.set(0, 4.5, 1.2);
-  root.add(glow);
-  return { root, meshRoot: body, mixer: null, playAnim: () => {}, baseScale: 1.0, animateDragon: (t) => { body.position.y = Math.sin(t * 2.5) * 0.14; } };
-}
-
-export function createFireGolemBossModel() {
-  const root = new THREE.Group();
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x2e1f1c, roughness: 0.85, metalness: 0.4 });
-  const lavaMat = new THREE.MeshBasicMaterial({ color: 0xff5a1a });
-  const body = new THREE.Group();
-  root.add(body);
-
-  const torso = new THREE.Mesh(new THREE.DodecahedronGeometry(1.75, 0), rockMat);
-  torso.position.y = 3.1;
-  body.add(torso);
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.9, 10, 10), lavaMat);
-  core.position.set(0, 3.1, 1.05);
-  body.add(core);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.95, 1.0), rockMat);
-  head.position.y = 4.95;
-  body.add(head);
-  for (const sx of [-1, 1]) {
-    const fist = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85, 0), rockMat);
-    fist.position.set(sx * 2.15, 2.3, 0.5);
-    body.add(fist);
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 1.8, 7), rockMat);
-    leg.position.set(sx * 0.85, 0.9, 0);
-    body.add(leg);
-  }
-  const glow = new THREE.PointLight(0xff4d14, 8.5, 28);
-  glow.position.set(0, 3.4, 1.5);
-  root.add(glow);
-  return { root, meshRoot: body, mixer: null, playAnim: () => {}, baseScale: 1.0, animateDragon: (t) => { core.scale.setScalar(0.92 + Math.sin(t * 5) * 0.12); } };
 }
 
 export function createDevilBossModel(models = null) {
