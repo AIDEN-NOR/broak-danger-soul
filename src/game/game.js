@@ -227,7 +227,15 @@ export class BroakDangerSoulGame {
     this.storyCutscenes = new StoryCutsceneSystem(this);
     this.initUI();
     this.initEvents();
-    this.bootstrap();
+    document.body.classList.add('quiet-screen');
+    this.bootstrap().catch(error=>{
+      this.ready=false;
+      console.error('Ошибка запуска игры',error);
+      const button=document.getElementById('btn-start');
+      button.textContent='Ошибка запуска · Повторить';
+      button.disabled=false;
+      button.onclick=()=>location.reload();
+    });
   }
 
   getHeroStats() {
@@ -451,6 +459,9 @@ export class BroakDangerSoulGame {
     startBtn.textContent='Подготовка персонажей…';
     await breathe();
     this.saves = setupSlots();
+    const caption=startBtn.textContent;
+    startBtn.disabled=true;
+    startBtn.textContent='Подготовка персонажей…';
     const d = this.saves.data;
     if (d) {
       Object.assign(this.progress,d.progress);
@@ -488,8 +499,6 @@ export class BroakDangerSoulGame {
     this.dress?.(this.player,0);
     this.getHeroStats();
     this.player.hp = this.player.maxHp;
-    const caption=startBtn.textContent;
-    startBtn.disabled=true;
     startBtn.textContent='Подготовка освещения…';
     await breathe();
     this.updateCamera(0);
@@ -504,7 +513,7 @@ export class BroakDangerSoulGame {
       await breathe();
     }
     this.ready = true;
-    this.animate();
+    requestAnimationFrame(()=>this.animate());
     startBtn.textContent=caption;
     startBtn.disabled=!!this.saves.broken;
   }
@@ -1146,7 +1155,6 @@ export class BroakDangerSoulGame {
     window.addEventListener('resize', () => {
       this.camera.aspect = window.innerWidth / window.innerHeight;
       this.camera.updateProjectionMatrix();
-      this.menuPainted=false;
       this.renderer.setSize(window.innerWidth, window.innerHeight);
       this.composer.setSize(window.innerWidth, window.innerHeight);
       this.settingsSys.applyAll();
@@ -5253,8 +5261,7 @@ export class BroakDangerSoulGame {
     requestAnimationFrame(() => this.animate());
     if(document.hidden)return;
     const menu=!this.started&&!this.introCutscene?.active;
-    if(menu&&this.menuPainted)return;
-    if(menu)this.menuPainted=true;
+    if(menu)return;
     const hidden=!this.started || this.modalOpen || this.ui.hud.classList.contains('hidden') ||
       !!this.storyCutscenes?.active || !!this.shipCutscene?.active;
     document.body.classList.toggle('quiet-screen',hidden);

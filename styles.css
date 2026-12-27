@@ -1313,3 +1313,8 @@ body.in-pantheon :is(#hud,#minimap-wrap,#v029-extra-bar,#btn-saga-roadmap,#saga-
 @media (min-width:860px) { #title-screen { justify-content:flex-start; padding-inline:clamp(22px,5vw,110px); } #title-screen .title-card { width:min(48vw,690px); padding:clamp(20px,2.4vw,36px); } }
 @media (max-width:859px) { #title-screen .title-aurora { background-position:center; background-size:cover; } #title-screen .title-card { background:linear-gradient(135deg,#17292cf5,#152126ef); } }
 @media (max-height:620px) { #title-screen .title-card { padding:16px 22px; max-height:94vh; } }
+
+#map-modal .glass-modal {max-height:92dvh;overflow:auto;box-sizing:border-box}
+#map-modal .inv-col {min-width:0}
+#map-modal .worldmap-canvas {max-width:100%;height:auto;aspect-ratio:1}
+@media(max-width:740px){#map-modal .inv-grid {grid-template-columns:1fr}}

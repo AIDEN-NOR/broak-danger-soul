@@ -41,6 +41,9 @@ export class IntroCutscene {
     this.timer = 0;
     this.buildStage();
     this.scene.add(this.group);
+    // Start inside the temple, without flying through the floor from the village.
+    this.camera.position.set(this.origin.x+3.8,this.origin.y+3.2,this.origin.z+5.8);
+    this.camera.lookAt(this.origin.x,this.origin.y+1.6,this.origin.z+1.2);
 
     // Position hero at the temple desk
     this.savedHeroPos = this.hero.root.position.clone();

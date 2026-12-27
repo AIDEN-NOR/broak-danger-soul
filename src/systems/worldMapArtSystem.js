@@ -12,7 +12,7 @@ export class WorldMapArtSystem {
     this.canvas = null;
     this.ctx = null;
     this.landmarks = [];
-    this.mount();
+    // render() mounts the illustrated map on first use.
   }
 
   mount() {
@@ -28,8 +28,9 @@ export class WorldMapArtSystem {
         🧭 Кликни по любой точке на карте, чтобы проложить Золотой 3D-луч!
       </div>
     `;
-    const list = card.querySelector('#fast-travel-list') || card.lastElementChild;
-    card.insertBefore(wrap, list);
+    const grid = card.querySelector('.inv-grid');
+    if (grid) grid.before(wrap);
+    else card.append(wrap);
     this.canvas = document.getElementById('illustrated-world-map');
     this.ctx = this.canvas.getContext('2d');
 

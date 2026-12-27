@@ -30,9 +30,15 @@ export class DialoguePortraitSystem {
 
     const spEl = document.getElementById('dialogue-speaker');
     if (spEl) {
-      const obs = new MutationObserver(() => this.updateForSpeaker(spEl.textContent || ''));
+      const obs = new MutationObserver(() => refresh());
       obs.observe(spEl, { childList: true, characterData: true, subtree: true });
-      this.updateForSpeaker(spEl.textContent || '');
+      // Defer portrait requests until a dialogue is actually displayed.
+      const modal = document.getElementById('dialogue-modal');
+      const refresh = () => {
+        if (!modal?.classList.contains('hidden')) this.updateForSpeaker(spEl.textContent || '');
+      };
+      if (modal) obs.observe(modal, { attributes:true, attributeFilter:['class'] });
+      refresh();
     }
   }
 
