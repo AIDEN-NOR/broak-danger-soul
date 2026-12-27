@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CONTINENTS, SKY_GOD_QUESTS } from '../data/continents.js';
+import { buildRegionalSkylines } from './regionalSkyline.js';
 
 // Builds:
 // 1. Shimmering Animated 3D Ocean separating the 4 Continents
@@ -180,6 +181,7 @@ export function buildContinentsAndOcean(scene, textures, addProp, getTerrainHeig
 
   // 3. CONTINENT III: GREAT GOLDEN EMPIRE CASTLE (SOLNTSEGRAD)
   buildKingdomCastle(CONTINENTS.gold.castle.x, CONTINENTS.gold.castle.z, 'banner_red', 0xffd24d, 0xf2d28b);
+  scene.add(...buildRegionalSkylines(getTerrainHeight));
 
   // Scientist Arkhip's Arcane Workshop inside Solntsegrad Castle (x=742, z=-4)
   const scX = CONTINENTS.gold.castle.x + 22, scZ = CONTINENTS.gold.castle.z + 36;

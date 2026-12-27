@@ -1,0 +1,1 @@
+export async function resolve(id,ctx,next){if(id==='three'||id.startsWith('three/addons/'))return {url:new URL(id==='three'?'./vendor/three/build/three.module.min.js':'./vendor/three/examples/jsm/'+id.slice(13),import.meta.url).href,shortCircuit:true};return next(id,ctx)}
