@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { cloneModelScene } from '../engine/assetLoader.js';
+import { buildFloorSigils } from './dungeonArt.js';
 
 import { encounter } from '../game/trials.js';
 
@@ -60,6 +61,9 @@ export function buildDungeonInstance(dungeonDef, textures, models) {
     room.index = i;
     room.z = -48*i - (room.type==='boss' ? 14 : 0);
   });
+  const sigils = buildFloorSigils(rooms, theme);
+  sigils.position.y = baseY + 0.02;
+  group.add(sigils);
   const barriers = [];
   const animated = [];
   const campfires = [];
