@@ -193,8 +193,8 @@ export function buildContinentsAndOcean(scene, textures, addProp, getTerrainHeig
   scene.add(orrery);
   animatedProps.push((t) => { orrery.rotation.y = t * 1.3; orrery.rotation.x = t * 0.7; });
 
-  // Pirate Captain Askeladd's Cove on the southern shore of Continent III (x=635, z=105)
-  const pX = 635, pZ = 105;
+  // Pirate Captain Askeladd's Cove on the far southwestern shore of Continent III (well separated from Odin's Hall at x=700, z=94!)
+  const pX = 565, pZ = 165;
   const pY = getTerrainHeight(pX, pZ);
   addProp('banner_red', pX - 6, pZ - 4, 0.2, 1.7);
   addProp('banner_red', pX + 6, pZ - 4, -0.2, 1.7);
@@ -220,12 +220,12 @@ export function buildContinentsAndOcean(scene, textures, addProp, getTerrainHeig
   // 4. CONTINENT IV: DEVIL'S OBSIDIAN CITADEL & GATE OF 3 HARD MORAL TRIALS
   const dc = CONTINENTS.devil.castle;
   const dcy = getTerrainHeight(dc.x, dc.z);
+  const devilPlinthH = 7.5;
   const devilPlaza = new THREE.Mesh(
-    new THREE.CircleGeometry(48, 40),
+    new THREE.CylinderGeometry(48, 53, devilPlinthH, 40),
     new THREE.MeshStandardMaterial({ map: textures.ash, color: 0x33121b, roughness: 0.9 })
   );
-  devilPlaza.rotation.x = -Math.PI / 2;
-  devilPlaza.position.set(dc.x, dcy + 0.08, dc.z);
+  devilPlaza.position.set(dc.x, dcy + 0.08 - devilPlinthH / 2, dc.z);
   scene.add(devilPlaza);
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2;

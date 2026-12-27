@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {sound} from '../engine/audio.js';
+import {cloneModelScene} from '../engine/assetLoader.js';
 
 const sites={
   odin:[700,87,'Один · трон под Иггдрасилем'],
@@ -63,7 +64,28 @@ export class Pantheon {
     this.roof=add('Roof',700,94);
     add('Tree',700,69);
     add('Throne',700,82);
-    this.odin=add('Odin',700,82);
+    this.mixers=[];
+    const addLivingGod=(modelKey,fallbackName,x,z,y=0,scale=1.32,lightHex=0xffe484)=>{
+      const gltf=g.models[modelKey];
+      if(gltf?.scene){
+        const root=cloneModelScene(gltf,true);
+        root.scale.setScalar(scale);
+        root.position.set(x,g.getGroundY(x,z)+y,z);
+        if(gltf.animations?.length){
+          const mx=new T.AnimationMixer(root);
+          const clip=gltf.animations.find(a=>a.name==='Idle')||gltf.animations[0];
+          mx.clipAction(clip).play();
+          this.mixers.push(mx);
+        }
+        const aura=new T.PointLight(lightHex,4.2,14);
+        aura.position.set(0,2.8,0.8);
+        root.add(aura);
+        this.group.add(root);
+        return root;
+      }
+      return add(fallbackName,x,z,y);
+    };
+    this.odin=addLivingGod('odin_god','Odin',700,82,0.35,1.42,0x7dd3fc);
     const inscription=document.createElement('canvas');
     inscription.width=384;inscription.height=64;
     const pen=inscription.getContext('2d');
@@ -75,8 +97,8 @@ export class Pantheon {
     this.plaque.position.set(700,this.base+10,112.62);
     this.group.add(this.plaque);
     this.plaque.visible=g.progress.odinGift==='huginn';
-    this.thor=add('Thor',710,96,.14);
-    this.freya=add('Freya',690,96,.14);
+    this.thor=addLivingGod('thor_god','Thor',710,96,0.14,1.34,0x38bdf8);
+    this.freya=addLivingGod('freya_god','Freya',690,96,0.14,1.28,0xfbbf24);
     this.thor.rotation.y=-.63;this.freya.rotation.y=.63;
     this.bell=add('Bell',646,124);
     this.bell.rotation.z=.23;
@@ -183,6 +205,7 @@ export class Pantheon {
     ]);
   }
   frame(dt){
+    if(this.mixers&&dt>0)this.mixers.forEach(m=>m.update(dt));
     if(!this.panel.open||this.vista==null||this.vista>5)return;
     const g=this.g;
     this.vista+=dt;

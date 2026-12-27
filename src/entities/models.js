@@ -350,23 +350,24 @@ export function createPirateCrewModel(models) {
 export function createArchangelGodModel(models) {
   const root = new THREE.Group();
   const gltf = models.archangel_god || models.hero;
-  const meshRoot = cloneModelScene(gltf, true);
-  const { mixer, playAnim } = buildAnimController(meshRoot, gltf);
-  if (meshRoot) { meshRoot.scale.setScalar(2.05); root.add(meshRoot); }
+  const meshRoot = cloneModelScene(gltf, false);
+  if (meshRoot) { meshRoot.scale.setScalar(1.45); root.add(meshRoot); }
   const wingL = meshRoot?.getObjectByName('Wing_L');
   const wingR = meshRoot?.getObjectByName('Wing_R');
-  const light = new THREE.PointLight(0xffe799, 10.0, 32);
-  light.position.set(0, 4.8, 1.4);
+  const halo = meshRoot?.getObjectByName('GodHalo');
+  const light = new THREE.PointLight(0xffe799, 12.0, 38);
+  light.position.set(0, 5.2, 1.4);
   root.add(light);
   return {
     root,
-    mixer,
-    playAnim,
+    mixer: null,
+    playAnim: () => {},
     animate: (t) => {
-      const flap = Math.sin(t * 2.2) * 0.16;
+      const flap = Math.sin(t * 2.1) * 0.14;
       if (wingL) wingL.rotation.y = flap;
       if (wingR) wingR.rotation.y = -flap;
-      root.position.y += Math.sin(t * 1.8) * 0.002;
+      if (halo) halo.rotation.z = t * 0.65;
+      if (meshRoot) meshRoot.position.y = Math.sin(t * 1.6) * 0.22;
     }
   };
 }
