@@ -459,9 +459,6 @@ export class BroakDangerSoulGame {
     startBtn.textContent='Подготовка персонажей…';
     await breathe();
     this.saves = setupSlots();
-    const caption=startBtn.textContent;
-    startBtn.disabled=true;
-    startBtn.textContent='Подготовка персонажей…';
     const d = this.saves.data;
     if (d) {
       Object.assign(this.progress,d.progress);
@@ -514,7 +511,7 @@ export class BroakDangerSoulGame {
     }
     this.ready = true;
     requestAnimationFrame(()=>this.animate());
-    startBtn.textContent=caption;
+    startBtn.textContent=this.saves.broken?'Выберите другой слот':this.saves.caption;
     startBtn.disabled=!!this.saves.broken;
   }
 
@@ -1101,7 +1098,7 @@ export class BroakDangerSoulGame {
     document.getElementById('btn-start').addEventListener('click', () => {
       if (!this.ready) return;
       this.clock.getDelta();
-      sound.init();
+      try { sound.init(); } catch(error) { console.warn('Звук недоступен',error); }
       this.ui.titleScreen.classList.add('hidden');
       beginTrial(this);
       this.resumeJourney();

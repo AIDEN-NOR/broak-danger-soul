@@ -4,10 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Broak Danger Soul — Большой Мир · 50 Листов · Стихии</title>
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=2.9.1" />
   <script type="importmap">
     {
       "imports": {
+        "./src/game/game.js": "./src/game/game.js?v=2.9.1",
+        "./src/game/saveSlots.js": "./src/game/saveSlots.js?v=2.9.1",
+        "./src/game/introCutscene.js": "./src/game/introCutscene.js?v=2.9.1",
+        "./src/systems/worldMapArtSystem.js": "./src/systems/worldMapArtSystem.js?v=2.9.1",
+        "./src/systems/dialoguePortraitSystem.js": "./src/systems/dialoguePortraitSystem.js?v=2.9.1",
         "three": "./vendor/three/build/three.module.min.js",
         "three/addons/": "./vendor/three/examples/jsm/"
       }
@@ -511,6 +516,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js"></script>
+  <script type="module" src="./src/main.js?v=2.9.1"></script>
 </body>
 </html>

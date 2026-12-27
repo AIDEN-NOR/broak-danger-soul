@@ -62,7 +62,6 @@ export function writeSlot(n,data) {
 export function setupSlots() {
   const n = [1,2,3].find(i=>String(i)===localStorage.getItem(slotKey)) || 1;
   const picker = document.getElementById('save-slots');
-  const start = document.getElementById('btn-start');
   const reset = document.getElementById('btn-reset-save');
   for (const i of [1,2,3]) {
     const {data,broken,recovered} = readSlot(i);
@@ -88,8 +87,7 @@ export function setupSlots() {
     localStorage.removeItem(key(n)+'.backup');
     location.reload();
   };
-  start.disabled = !!entry.broken;
-  start.textContent = entry.broken ? 'Выберите другой слот' : entry.recovered ? 'Продолжить из резерва' :
+  const caption = entry.broken ? 'Выберите другой слот' : entry.recovered ? 'Продолжить из резерва' :
     entry.data ? 'Продолжить приключение' : 'Начать приключение';
-  return {slot:n, ...entry};
+  return {slot:n, caption, ...entry};
 }
