@@ -17,6 +17,7 @@ import { FACTIONS, RANGED_PERKS } from '../data/factions.js';
 import { RESOURCES } from '../data/crafting.js';
 import { sound } from '../engine/audio.js';
 
+const TAB_STORAGE_KEY = 'broak.journal.tab.v1';
 const TABS = [
   { id: 'story', label: '📜 Сюжет' },
   { id: 'factions', label: '👑 Фракции' },
@@ -33,6 +34,10 @@ export class JournalSystem {
   constructor(game) {
     this.game = game;
     this.activeTab = 'story';
+    try {
+      const savedTab = localStorage.getItem(TAB_STORAGE_KEY);
+      if (TABS.some((tab) => tab.id === savedTab)) this.activeTab = savedTab;
+    } catch { /* Storage unavailable; keep the default tab. */ }
   }
 
   render() {
@@ -47,7 +52,13 @@ export class JournalSystem {
       const btn = document.createElement('button');
       btn.className = `fantasy-btn small-btn ${this.activeTab === t.id ? 'primary' : ''}`;
       btn.textContent = t.label;
-      btn.onclick = () => { this.activeTab = t.id; this.render(); };
+      btn.onclick = () => {
+        this.activeTab = t.id;
+        try {
+          localStorage.setItem(TAB_STORAGE_KEY, t.id);
+        } catch { /* Tab navigation still works without storage. */ }
+        this.render();
+      };
       tabBar.appendChild(btn);
     });
     container.appendChild(tabBar);

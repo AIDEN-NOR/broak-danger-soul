@@ -1365,6 +1365,11 @@ export class BroakDangerSoulGame {
     if (!this.started || this.modalOpen || this.player.dead) return;
     if (!this.player.activeStone) return this.showBanner('Сначала найдите Божественный Камень по сюжету (в Часовне или у Кузнеца)!');
     if (this.player.stoneCooldown > 0) return;
+    const stoneManaCost = 30;
+    if ((this.player.mana || 0) < stoneManaCost) {
+      return this.showBanner(`💧 Недостаточно Маны (${Math.floor(this.player.mana)}/${stoneManaCost}) для Камня Стихии [R]! Выпей Эликсир Маны [B]!`);
+    }
+    this.player.mana = Math.max(0, this.player.mana - stoneManaCost);
 
     this.autoRun = false;
     if (this.player.mounted) this.toggleMount(false);
@@ -2481,7 +2486,8 @@ export class BroakDangerSoulGame {
       if (delay<=.22) this.pendingCast={idx,charge,until:this.elapsed+.25};
       return;
     }
-    const manaCost = idx === 0 ? 0 : 12 + idx * 2;
+    const manaTable = [0, 26, 32, 28, 38, 34, 45];
+    const manaCost = manaTable[idx] ?? (24 + idx * 3);
     if (manaCost > 0 && (this.player.mana || 0) < manaCost) {
       return this.showBanner(`💧 Недостаточно Маны (${Math.floor(this.player.mana)}/${manaCost})! Выпей Зелье Маны [B] или скрафти его в [P]!`);
     }
@@ -2493,7 +2499,7 @@ export class BroakDangerSoulGame {
     const stats = this.getHeroStats();
     const pay=()=>{
       this.pendingCast=null;
-      this.player.mana=Math.min(this.player.maxMana||100,this.player.mana+(idx ? -manaCost : 6));
+      this.player.mana=Math.max(0, Math.min(this.player.maxMana||100,this.player.mana+(idx ? -manaCost : 3)));
       this.player.skillCooldowns[idx]=skill.cooldown*(1-stats.cdr);
     };
     if (skill.type === 'heal') {
@@ -3733,6 +3739,11 @@ export class BroakDangerSoulGame {
     if (this.player.pos.distanceTo(target.pos) > maxRange) {
       return this.showBanner(`🏹 Цель слишком далеко (макс. ${maxRange}м)!`);
     }
+    const rangedMana = 12;
+    if ((this.player.mana || 0) < rangedMana) {
+      return this.showBanner(`💧 Недостаточно Маны (${Math.floor(this.player.mana)}/${rangedMana}) для выстрела [X]! Выпей Эликсир Маны [B]!`);
+    }
+    this.player.mana = Math.max(0, this.player.mana - rangedMana);
 
     this.autoRun = false;
     if (this.player.mounted) this.toggleMount(false);
@@ -4294,7 +4305,7 @@ export class BroakDangerSoulGame {
       if (nearby(this.selectedTarget)) this.useSkill(0);
     }
     // Mana Regeneration + Peace Artifacts Regeneration + HELLFIRE BURN (-10 HP/sec in Hell without Anti-Burn Potion!)
-    const manaRegen = 5 + (this.player.peaceArtifacts ? 4 : 0) + ((this.player.reputation?.god || 0) >= 100 ? 8 : 0);
+    const manaRegen = 2.2 + (this.player.peaceArtifacts ? 4 : 0) + ((this.player.reputation?.god || 0) >= 100 ? 8 : 0);
     this.player.mana = Math.min(this.player.maxMana || 100, (this.player.mana || 0) + manaRegen * dt);
     if (this.player.peaceArtifacts && this.player.hp < this.player.maxHp) {
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + 6 * dt);
