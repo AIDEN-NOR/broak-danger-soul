@@ -236,7 +236,7 @@ export function buildDungeonInstance(dungeonDef, textures, models) {
     barriers,
     animated,
     campfires,
-    spawnPos: new THREE.Vector3(0, baseY, 8),
+    spawnPos: new THREE.Vector3(0, baseY, 2),
     exitPortalGroup,
     exitPortalPos: new THREE.Vector3(0, baseY, rooms.at(-1).z - 15),
     backPortalPos

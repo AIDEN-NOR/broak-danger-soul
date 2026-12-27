@@ -88,7 +88,7 @@ import {
   createArchangelGodModel
 } from '../entities/models.js';
 
-class BroakDangerSoulGame {
+export class BroakDangerSoulGame {
   constructor() {
     this.container = document.getElementById('game-container');
     this.ready = false;
@@ -1914,13 +1914,11 @@ class BroakDangerSoulGame {
     if(['captain','hunter','mage','elder'].includes(teacher))return this.meetTeacher();
     for (const dp of this.world.dungeonPortals || []) {
       if (dp.ring.parent.visible && this.player.pos.distanceTo(dp.pos) < 7.0) {
-        if (restriction(dp.continent,this.progress)) return;
+        const locked = dungeonLock(dp,this.progress);
+        if (locked) return this.showBanner('🔒 '+locked);
         this.discoverPortal(dp);
         if (dp.requiresDevilTrials && (this.progress.devilTrialsDone || 0) < DEVIL_TRIALS.length) {
           return this.openDevilTrial(this.progress.devilTrialsDone || 0);
-        }
-        if (dp.requiresDevilPart && (this.progress.devilPartsDefeated || 0) < dp.requiresDevilPart) {
-          return this.showBanner(`🔒 Сначала победи Часть ${dp.requiresDevilPart}/3 Души Дьявола, чтобы открыть «${dp.shortName}»!`);
         }
         return this.enterDungeon(dp);
       }
@@ -3081,7 +3079,7 @@ class BroakDangerSoulGame {
       startedAt: this.elapsed,
       checkpoint:resume?.checkpoint, introduced:!!resume?.introduced,
       cleared: !!resume?.cleared,
-      puzzle: resume?.puzzle || {used:dungeonDef.index===8 ? [1] : [],time:0,charge:0,done:false}
+      puzzle: resume?.puzzle || {kind:encounter({def:dungeonDef}).kind,used:dungeonDef.index===8 ? [1] : [],time:0,charge:0,done:false}
     };
 
     // Move hero into Room 0 looking straight forward (-Z) into the dungeon!
@@ -5348,5 +5346,3 @@ class BroakDangerSoulGame {
     this.renderFrame();
   }
 }
-
-new BroakDangerSoulGame();
