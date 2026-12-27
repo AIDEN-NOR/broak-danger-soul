@@ -41,6 +41,7 @@ import { EpicMagicVfxSystem } from '../systems/epicMagicVfxSystem.js';
 import { SagaUnificationSystem } from '../systems/sagaUnificationSystem.js';
 import { QuestChainSystem } from '../systems/questChainSystem.js';
 import { SkyrimTwistsSystem } from '../systems/skyrimTwistsSystem.js';
+import { DenseGameplaySystem } from '../systems/denseGameplaySystem.js';
 import { StoryCutsceneSystem } from './storyCutscenes.js';
 import { WORLD_RADIUS, FRONTIER } from '../data/frontier.js';
 import { DUNGEONS } from '../data/dungeons.js';
@@ -845,6 +846,7 @@ class BroakDangerSoulGame {
     this.sagaSys = new SagaUnificationSystem(this);
     this.questChainSys = new QuestChainSystem(this);
     this.twistsSys = new SkyrimTwistsSystem(this);
+    this.denseSys = new DenseGameplaySystem(this);
     this.world.dungeonPortals.find(d=>d.index===12).ring.parent.visible=(this.progress.devilPartsDefeated||0)>=2;
 
     // Classic WoW / Aion 3D Floating Quest Markers (! / ?) above major NPCs!
@@ -1947,6 +1949,7 @@ class BroakDangerSoulGame {
       }
     }
     if (this.worldEventSys?.tryInteract()) return;
+    if (this.denseSys?.tryInteractCursedChest()) return;
     if (this.gatherableSystem?.tryHarvestNearest()) { sound.playCoinClink(); return; }
     // 3D Harvestable Resource Nodes (Ore Veins, Frost Crystals, Gold, Herbs & Honey!)
     for (const node of this.world.gatherNodes || []) {
@@ -2407,6 +2410,7 @@ class BroakDangerSoulGame {
 
   triggerDash() {
     if (this.player.dashCooldown > 0 || this.player.dead) return;
+    this.denseSys?.onPlayerDash();
     const forward = new THREE.Vector3(-Math.sin(this.camYaw), 0, -Math.cos(this.camYaw));
     const right = new THREE.Vector3(Math.cos(this.camYaw), 0, -Math.sin(this.camYaw));
     const dir = new THREE.Vector3();
@@ -2559,7 +2563,9 @@ class BroakDangerSoulGame {
     const glancing=idx!==0 && Math.random()>=stats.magicAccuracy;
     if(glancing)power*=.75;
     power*=1+.02*(rank(this.player,idx===0?'melee':'magic')-1);
-    const rawDamage = Math.round(power * (counter ? 2 : 1) * (skill.damage + (idx?stats.magicPower:stats.bonusDamage)) * fireBonus * stats.damageMult * (1 + (this.player.level - 1) * 0.075) * (isCrit ? 1.45 : 1.0));
+    let rawDamage = Math.round(power * (counter ? 2 : 1) * (skill.damage + (idx?stats.magicPower:stats.bonusDamage)) * fireBonus * stats.damageMult * (1 + (this.player.level - 1) * 0.075) * (isCrit ? 1.45 : 1.0));
+    if (this.denseSys) rawDamage = this.denseSys.modifyOutgoingDamage(target, rawDamage, idx);
+    if (idx === 0) this.denseSys?.trySmashNearbyBarrels();
 
     this.player.curse = Math.max(0, Math.min(100, this.player.curse + skill.curseDelta));
     if (skill.opensChain === 'fire' && this.player.level >= 2) this.player.fireChainTimer = skill.chainWindow;
@@ -2773,6 +2779,7 @@ class BroakDangerSoulGame {
     this.spawnFloatingText(enemy.pos.clone().add(new THREE.Vector3(0, 1.6, 0)), `+${goldDrop} 🪙`, 'crit');
     // 3D Glowing Loot Beams (Diablo/WoW style) & Bounty/Sky-Ship Kill Tracking!
     this.companionBountySys?.onEnemyKilled(enemy);
+    this.denseSys?.onEnemyKilled(enemy);
     if (enemy.isBoss || enemy.isDragon || enemy.isElite || Math.random() < 0.55) {
       const rarity = (enemy.isBoss || enemy.isDragon) ? 'legendary' : enemy.isElite ? 'epic' : 'rare';
       this.lootJuiceSys?.spawnLootDrop(enemy.pos, {
@@ -3120,6 +3127,7 @@ class BroakDangerSoulGame {
 
   exitDungeon(silent = false) {
     if (!this.activeDungeon) return;
+    this.denseSys?.clearDungeonBoons();
     this.spells.clear();
     this.clearTelegraphs();
     this.selectedTarget = null;
@@ -3237,6 +3245,11 @@ class BroakDangerSoulGame {
     };
 
     const plan = encounter(ad);
+    if (ad.waveIndex === 0 && ad.roomIndex > 0 && !ad._boonRoomOffered?.[ad.roomIndex]) {
+      ad._boonRoomOffered = ad._boonRoomOffered || {};
+      ad._boonRoomOffered[ad.roomIndex] = true;
+      this.denseSys?.offerDungeonBoon();
+    }
     const [regular,elite] = plan.waves[roomIdx][waveIdx];
     spawnPack(regular,7.5,-4);
     spawnPack(plan.kind==='eggs' && roomIdx===2 && waveIdx===1 ? 3-ad.puzzle.used.length : elite,4,-8,true);
@@ -3398,6 +3411,11 @@ class BroakDangerSoulGame {
     const ad = this.activeDungeon;
     if (!ad || ad.cleared || this.enemies.some(e=>e.isDungeonEnemy && e.alive)) return;
     const plan = encounter(ad);
+    if (ad.waveIndex === 0 && ad.roomIndex > 0 && !ad._boonRoomOffered?.[ad.roomIndex]) {
+      ad._boonRoomOffered = ad._boonRoomOffered || {};
+      ad._boonRoomOffered[ad.roomIndex] = true;
+      this.denseSys?.offerDungeonBoon();
+    }
     if (plan.room===ad.roomIndex && !ad.puzzle.done) {
       if (plan.kind==='eggs' || ad.waveIndex+1===plan.waves[ad.roomIndex].length) return;
     }
@@ -5191,6 +5209,9 @@ class BroakDangerSoulGame {
     if (this.lootJuiceSys && this.lootJuiceSys.hitstopTimer > 0) {
       this.lootJuiceSys.hitstopTimer -= dt;
       dt *= 0.12;
+    } else if (this.denseSys && this.denseSys.slowMoTimer > 0) {
+      this.denseSys.slowMoTimer -= dt;
+      dt *= 0.25;
     }
     if (this.modalOpen) {
       this.pantheon?.frame(dt);
@@ -5292,6 +5313,7 @@ class BroakDangerSoulGame {
       this.sagaSys?.update(dt, this.elapsed);
       this.questChainSys?.update();
       this.twistsSys?.update(dt);
+      this.denseSys?.update(dt, this.elapsed);
       this.storyCutscenes?.update(dt, this.elapsed);
       this.archangelGod?.animate(this.elapsed);
       // Periodic Boss AoE Ground Telegraph for active bosses/dragons in combat!
