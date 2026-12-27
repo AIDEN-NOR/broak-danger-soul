@@ -1,3 +1,5 @@
+import {knockback,react} from './reactions.js';
+import {hitFlash} from './combatFx.js';
 import {guildEvent} from './guilds.js';
 import * as T from 'three';
 import {BattleArt,hues} from './battleArt.js';
@@ -73,7 +75,7 @@ export class Battle{
     const e=this.finisher();if(!e)return false;
     if(p.mounted)g.toggleMount(false);
     p.yaw=Math.atan2(e.pos.x-p.pos.x,e.pos.z-p.pos.z);
-    const type=this.awake?(this.light?'light':'dark'):this.element('normal'),color=hues[type];
+    const type=e.frost>0?'ice':e.burn?'fire':this.awake?(this.light?'light':'dark'):this.element('normal'),color=hues[type];
     this.cinema=g.elapsed+(e.isBoss?1.25:.72);this.subject=e.pos.clone();
     g.focusUntil=this.cinema;g.hero.playAnim('Staff5',.03,true);
     p.attackAnimTimer=.48;p.invulnTimer=Math.max(p.invulnTimer,.55);
@@ -83,6 +85,7 @@ export class Battle{
     else if(type==='fire')g.spawnBurst(e.pos,color,48);
     else if(type==='air')this.art.reaction(e.pos,{id:'fire_tornado',color,aoeRadius:4});
     else this.art.lance(e);
+    if(type==='ice'||type==='fire')this.art.finishBurst(e.pos,type==='ice');
     if(e.isBoss)this.art.pages(e.pos);
     this.art.eruption(e.pos,color);
     sound.playRiftBurst();
@@ -169,24 +172,21 @@ export class Battle{
       this.push(source,1.3);
     }else{this.trail=g.elapsed+.3;this.nextGhost=0}
   }
-  push(e,d){
-    const g=this.g;
-    if(e.isBoss||e.isDragon)return;
-    const dir=e.pos.clone().sub(g.player.pos).setY(0).normalize();
-    if(g.activeDungeon){e.recoil=dir;e.recoilTime=Math.sqrt(d/45);return}
-    const pos=e.pos.clone().addScaledVector(dir,d);
-    const y=g.getGroundY(pos.x,pos.z);
-    if(Math.abs(y-e.pos.y)>1||g.world.colliders.some(o=>Math.hypot(pos.x-o.x,pos.z-o.z)<o.r+.4))return;
-    e.pos.copy(pos);e.pos.y=y;e.model.root.position.copy(e.pos);
-  }
+  push(e,d){knockback(this.g,e,d)}
   hit(e,dmg,critical,style,skill){
     const g=this.g,t=g.elapsed;
     if(!dmg)return;
     const element=this.element(style,skill),color=hues[element]||hues.light;
     const strong=critical||skill?.strike>=4||style==='execute';
     this.art.impact(e.pos,color,strong);
+    hitFlash(this.art,e,element,critical);
     if(style==='echo'||style==='companion'||style==='reaction')return;
-    if(style!=='execute')this.lastHit=dmg;
+    if(style!=='execute'){
+      this.lastHit=dmg;
+      react(g,e,element,dmg,strong);
+      if(e.hp>0 && (e.frost>0&&element==='ice'||e.burn&&element==='fire'))
+        this.art.mantle(e,element==='ice');
+    }
     if(t>=this.awardAt&&style!=='execute'){
       const id=skill?.strike||skill?.id||style;
       const bonus=this.last!==id?3:1;
@@ -259,9 +259,12 @@ export class Battle{
         e.model.root.position.y=e.pos.y+2.6*Math.sin(Math.max(0,e.lift-t)/.85*Math.PI);
         if(t>=e.lift)e.lift=0;
       }
-      if(!e.isBoss&&e.hitFlash>0)e.model.root.rotation.x=-.24*Math.sin(e.hitFlash/.14*Math.PI);
-      else if(e.flinched)e.model.root.rotation.x=0;
-      e.flinched=e.hitFlash>0;
+      if(e.flinch){
+        const f=e.flinch,k=f.strength*Math.sin(Math.PI*Math.max(0,e.hitFlash)/.18);
+        e.model.root.rotation.x=k*f.pitch;
+        e.model.root.rotation.z=k*f.roll;
+        if(e.hitFlash<=0)e.flinch=null;
+      }
     }
     if(this.awake){
       this.awake=Math.max(0,this.awake-dt);
@@ -288,7 +291,12 @@ export class Battle{
     const g=this.g,e=g.selectedTarget;
     this.hud.hidden=!(g.comboTimer>0||e?.alive||this.awake||this.ink>=100||this.soul>=100||this.attuned>g.elapsed||this.copyUntil>g.elapsed);
     const [z,nine,q]=this.buttons;
-    q.hidden=!this.finisher();
+    const victim=this.finisher();
+    q.hidden=!victim;
+    if(victim){
+      const label=victim.frost>0?'Q　Расколоть':victim.burn?'Q　Испепелить':'Q　Добить';
+      if(q.textContent!==label)q.textContent=label;
+    }
     if(this.hud.hidden)return;
     z.lastChild.textContent=this.awake?(this.light?'Свет ':'Пепел ')+Math.ceil(this.awake)+' с':'Z　Душа '+this.soul;
     nine.lastChild.textContent=this.attuned>g.elapsed?affinities[this.affinity]+' '+Math.ceil(this.attuned-g.elapsed)+' с':'9　Чернила '+this.ink;

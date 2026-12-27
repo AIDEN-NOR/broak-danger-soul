@@ -25,7 +25,7 @@ function sheet(){
 
 export class BattleArt{
   constructor(g){
-    this.g=g;this.effects=[];this.paper=sheet();
+    this.flashAt={};this.g=g;this.effects=[];this.paper=sheet();
     this.lamp=new T.PointLight(0xffbf55,0,11);
     g.scene.add(this.lamp);
     this.ghosts=[];
@@ -44,7 +44,7 @@ export class BattleArt{
   }
   remove({group}){
     group.removeFromParent();
-    group.traverse(o=>{if(o.isMesh)o.material.dispose()});
+    group.traverse(o=>{if(o.geometry?.userData.transient)o.geometry.dispose();if(o.isMesh)o.material.dispose()});
   }
   mesh(group,key,color,opacity=1){
     const material=new T.MeshBasicMaterial({color,transparent:true,opacity,side:T.DoubleSide,
@@ -72,6 +72,7 @@ export class BattleArt{
     }
   }
   clear(){
+    this.flashAt={};
     this.effects.splice(0).forEach(v=>this.remove(v));
     this.ghosts.forEach(m=>m.root.visible=false);
     this.lamp.intensity=0;
@@ -216,7 +217,51 @@ export class BattleArt{
     this.mesh(o,'plume',0xfff0a3).scale.set(.24,.91,.24);
     const cross=this.mesh(o,'plume',0xffd055);cross.position.y=.79;cross.scale.set(.63,.12,.1);
   }
+  mantle(e,ice){
+    if(!this.intensity)return;
+    const token=e.mantle=(e.mantle||0)+1;
+    const group=this.effect(ice?2.6:4.4,(t,o)=>{
+      o.visible=e.alive&&e.mantle===token&&!!(ice?e.frost:e.burn);
+      if(!o.visible)return;
+      o.position.copy(e.model.root.position);
+      o.children.forEach((m,i)=>{
+        const a=i*2.4,h=(t*8+i*.37)%1;
+        if(ice){
+          m.position.set(.5*Math.sin(a),.75,.5*Math.cos(a));
+          m.rotation.z=.24*Math.sin(a);
+          m.material.opacity=.52*this.intensity*Math.min(1,e.frost*5);
+        }else{
+          m.position.set(.62*Math.sin(a+t*4),.28+h*1.8,.62*Math.cos(a+t*4));
+          m.scale.set(.35*(1-h),.35+.55*Math.sin(h*Math.PI),.32*(1-h));
+          m.material.opacity=(1-h*h)*this.intensity;
+        }
+      });
+    });
+    group.visible=false;
+    for(let i=0;i<7;i++){
+      const m=this.mesh(group,'plume',ice?0x59dfff:i%2?0xff4313:0xffae22,0);
+      m.scale.set(.4,1+i%3*.24,.4);
+      if(ice||i%3)m.material.blending=T.NormalBlending;
+    }
+  }
+  finishBurst(pos,ice){
+    if(!this.intensity)return;
+    const color=ice?0x9feaff:0xff7623;
+    const group=this.effect(.82,(t,o)=>o.children.forEach((m,i)=>{
+      const a=i*2.4,r=(1-(1-t)**3)*(1.3+i%5*.44);
+      m.position.set(Math.sin(a)*r,1+Math.sin(t*Math.PI)*(1+i%4*.55)-t*t,Math.cos(a)*r);
+      m.rotation.set(a+t*8,a,t*10);
+      m.material.opacity=(1-t*t)*this.intensity;
+    }));
+    group.position.copy(pos);
+    for(let i=0;i<14;i++){
+      const m=this.mesh(group,'plume',i%3?color:0xfff3c9);
+      m.scale.set(.12,ice ? .5 : .23,.12);
+      if(i%3)m.material.blending=T.NormalBlending;
+    }
+  }
   status(e,element){
+    if(!e.isBoss&&!e.isDragon&&(element==="fire"||element==="ice"))return;
     if(!this.intensity||!hues[element])return;
     const tag=e.mark=(e.mark||0)+1;
     const group=this.effect(3,(t,o)=>{

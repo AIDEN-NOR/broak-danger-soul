@@ -6,7 +6,7 @@ import { sound } from '../engine/audio.js';
  * QuestChainSystem (v1.3) — 32 Handcrafted Multi-Stage Quests across all 5 Regions!
  * Regions: Rus' (8), Ice Severograd (7), Golden Solntsegrad (6), Sky Islands (5), Hell & Finale (6).
  * - Automatic real-time progress tracking (kills, gathers, crafts, dungeons, dragons, rings, regions, pages, rep)
- * - Live collapsible Quest Tracker on HUD (shows up to 3 active quests)
+ * - Live collapsible Quest Tracker on HUD (one pinned quest)
  * - Full Quest Book Modal with Region filter tabs & instant Claim Reward buttons
  * - Persisted inside saveGame() / loadSave()!
  */
@@ -262,17 +262,20 @@ export class QuestChainSystem {
     this.claimed = new Set();
     this.activeFilter = 'all';
     this.trackerCollapsed = false;
+    this.pinned = null;
     this.mountUI();
   }
 
   getSaveState() {
     return {
       counters: { ...this.counters },
+      pinned:this.pinned,
       claimed: Array.from(this.claimed)
     };
   }
 
   loadSaveState(st) {
+    this.pinned = st?.pinned ?? null;
     if (!st) return;
     if (st.counters) this.counters = { ...this.counters, ...st.counters };
     // Migrate visits only when a cleared dungeon confirms the old coordinate test.
@@ -325,6 +328,12 @@ export class QuestChainSystem {
         font-family: system-ui, sans-serif; display: none; backdrop-filter: blur(5px);
         box-shadow: 0 8px 24px rgba(0,0,0,0.48);
       }
+      body.quiet-screen #quest-tracker-hud,
+      body:has(dialog[open]) #quest-tracker-hud {display:none!important}
+      #quest-tracker-hud:not(.pinned) {width:auto;padding:6px 9px}
+      #quest-tracker-hud:not(.pinned) .qt-head {margin:0;gap:12px}
+      .qb-pin {display:block;margin:6px 0 0 auto;white-space:nowrap}
+      .qb-pin[aria-pressed=true] {color:#ffd675;border-color:#ffd675}
       .qt-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; cursor: pointer; }
       .qt-title { font-size: 11.5px; font-weight: 800; color: #ffd166; }
       .qt-open-btn { background: rgba(255,209,102,0.18); border: 1px solid rgba(255,209,102,0.48); color: #fff3c4; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 6px; cursor: pointer; }
@@ -360,7 +369,7 @@ export class QuestChainSystem {
     hud.innerHTML = `
       <div class="qt-head" id="qt-head">
         <span class="qt-title" id="qt-title">📖 Квесты (0/32)</span>
-        <button class="qt-open-btn" id="qt-open-all">Все 32</button>
+        <button class="qt-open-btn" id="qt-open-all">Журнал</button>
       </div>
       <div id="qt-body"></div>
     `;
@@ -370,6 +379,7 @@ export class QuestChainSystem {
       this.openQuestBook();
     });
     document.getElementById('qt-head')?.addEventListener('click', () => {
+      if(!this.pinned)return this.openQuestBook();
       this.trackerCollapsed = !this.trackerCollapsed;
       const body = document.getElementById('qt-body');
       if (body) body.style.display = this.trackerCollapsed ? 'none' : 'block';
@@ -406,6 +416,7 @@ export class QuestChainSystem {
     if (!q || !this.available(q) || this.claimed.has(id)) return;
     if (this.getStatValue(q.stat) < q.goal) return;
     this.claimed.add(id);
+    if(this.pinned===id)this.pinned=null;
     const r = q.reward || {};
     const pl = this.game.player;
     if (r.gold) pl.gold = (pl.gold || 0) + r.gold;
@@ -480,11 +491,22 @@ export class QuestChainSystem {
             <button class="qb-claim" data-qclaim="${q.id}" ${!ready ? 'disabled' : ''}>
               ${done ? 'Сдано ✓' : ready ? 'Забрать!' : this.available(q)?'В работе':'Посети регион'}
             </button>
+            ${!done && this.available(q) ? `<button class="qb-tab qb-pin" data-pin="${q.id}" aria-pressed="${this.pinned===q.id}">${this.pinned===q.id?'Снять с экрана':'На экран'}</button>` : ''}
           </div>
         </div>
       `;
     }).join('');
 
+    listEl.querySelectorAll('[data-pin]').forEach(button=>{
+      button.onclick=()=>{
+        this.pinned=this.pinned===button.dataset.pin?null:button.dataset.pin;
+        this.trackerCollapsed=false;
+        document.getElementById('qt-body').style.display='block';
+        this.update();
+        this.renderQuestBook();
+        this.game.saveGame();
+      };
+    });
     listEl.querySelectorAll('[data-qclaim]').forEach((b) => {
       b.addEventListener('click', () => this.claimQuest(b.dataset.qclaim));
     });
@@ -492,7 +514,7 @@ export class QuestChainSystem {
 
   update() {
     const hud = document.getElementById('quest-tracker-hud');
-    if (hud) hud.style.display = this.game.started ? 'block' : 'none';
+    if (hud) hud.style.display = this.game.started && this.game.progress.hermitPageClaimed && !this.game.modalOpen ? 'block' : 'none';
     if (!this.game.started || !this.game.player?.pos) return;
 
     const g=this.game,p=g.player.pos;
@@ -505,20 +527,17 @@ export class QuestChainSystem {
     const active=QUEST_CATALOG.filter(q=>this.available(q)&&!this.claimed.has(q.id));
     const ready=active.filter(q=>this.getStatValue(q.stat)>=q.goal);
     const titleEl = document.getElementById('qt-title');
-    if (titleEl) {
-      titleEl.textContent = ready.length > 0
-        ? `📖 Квесты (${this.claimed.size}/32 · ${ready.length} готово!)`
-        : `📖 Квесты (${this.claimed.size}/32)`;
-    }
-
+    const label=ready.length ? '✓ Награды · '+ready.length : 'Задания';
+    if(titleEl && titleEl.textContent!==label)titleEl.textContent=label;
+    const pinned=active.filter(q=>q.id===this.pinned);
+    hud?.classList.toggle('pinned',pinned.length>0);
     if (this.trackerCollapsed) return;
     const body = document.getElementById('qt-body');
     if (!body) return;
-    const top3 = [...ready, ...active.filter((q) => !ready.includes(q))].slice(0, 3);
-    const stamp=top3.map(q=>q.id+':'+this.getStatValue(q.stat)).join('|');
+    const stamp=pinned.map(q=>q.id+':'+this.getStatValue(q.stat)).join('|');
     if(this.stamp===stamp)return;
     this.stamp=stamp;
-    body.innerHTML = top3.map((q) => {
+    body.innerHTML = pinned.map((q) => {
       const cur = Math.min(q.goal, this.getStatValue(q.stat));
       const isReady = cur >= q.goal;
       return `

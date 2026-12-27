@@ -1,5 +1,6 @@
 import {regionAt,dungeonLock} from '../game/journey.js';
 import {CONTINENTS} from '../data/continents.js';
+import {getTerrainHeight} from '../world/worldBuilder.js';
 const TRAIL_MS = 14000;
 const MAX_SAMPLES = 96;
 const JUMP_METRES = 35;
@@ -12,7 +13,79 @@ export class MinimapSystem {
     this.trailDungeon = null;
     this.canvas = null;
     this.ctx = null;
+    this.terrainCache = null;
+    this.cacheCenter = { x: 1e9, z: 1e9 };
     this.mount();
+  }
+
+  refreshTerrainCache(px, pz, inHell, inSky) {
+    if (!this.terrainCache) {
+      this.terrainCache = document.createElement('canvas');
+      this.terrainCache.width = 74;
+      this.terrainCache.height = 74;
+    }
+    const c = this.terrainCache;
+    const tctx = c.getContext('2d');
+    const S = c.width;
+    const img = tctx.createImageData(S, S);
+    const data = img.data;
+    const span = this.worldRange * 2;
+    const half = S / 2;
+    for (let gy = 0; gy < S; gy++) {
+      for (let gx = 0; gx < S; gx++) {
+        const wx = px + ((gx - half) / half) * this.worldRange;
+        const wz = pz + ((gy - half) / half) * this.worldRange;
+        const h = getTerrainHeight(wx, wz);
+        let r, g, b;
+        if (inSky) {
+          if (h > 40) { r = 228; g = 218; b = 186; }
+          else { r = 48; g = 92; b = 148; }
+        } else if (h < -1.85) {
+          // Flyff-style crisp sky-blue inland lake & ocean water
+          const deep = Math.min(1, Math.max(0, (-1.85 - h) / 4.2));
+          r = Math.round(92 - deep * 44);
+          g = Math.round(176 - deep * 56);
+          b = Math.round(224 - deep * 42);
+        } else if (inHell) {
+          const elev = Math.min(1, Math.max(0, h / 12));
+          r = Math.round(86 + elev * 48);
+          g = Math.round(34 + elev * 18);
+          b = Math.round(38 + elev * 16);
+        } else if (wx < -420) {
+          // Ice Kingdom
+          const elev = Math.min(1, Math.max(0, h / 12));
+          r = Math.round(168 + elev * 52);
+          g = Math.round(202 + elev * 38);
+          b = Math.round(224 + elev * 24);
+        } else if (wx > 420) {
+          // Golden Empire
+          const elev = Math.min(1, Math.max(0, h / 12));
+          r = Math.round(196 + elev * 24);
+          g = Math.round(158 + elev * 22);
+          b = Math.round(88 + elev * 18);
+        } else {
+          // Flyff-style painted green valleys + ochre/brown hills + dark ridges
+          if (h < 1.2) {
+            r = 104; g = 146; b = 74;
+          } else if (h < 4.8) {
+            const t = (h - 1.2) / 3.6;
+            r = Math.round(104 + t * 62);
+            g = Math.round(146 - t * 18);
+            b = Math.round(74 - t * 8);
+          } else {
+            const t = Math.min(1, (h - 4.8) / 8.0);
+            r = Math.round(166 - t * 44);
+            g = Math.round(128 - t * 40);
+            b = Math.round(66 - t * 22);
+          }
+        }
+        const idx = (gy * S + gx) * 4;
+        data[idx] = r; data[idx + 1] = g; data[idx + 2] = b; data[idx + 3] = 255;
+      }
+    }
+    tctx.putImageData(img, 0, 0);
+    this.cacheCenter.x = px;
+    this.cacheCenter.z = pz;
   }
 
   mount() {
@@ -90,22 +163,30 @@ export class MinimapSystem {
     ctx.arc(cx, cy, R, 0, Math.PI * 2);
     ctx.clip();
 
-    // Biome tint
+    // Flyff-style painted terrain Navigator (green valleys, brown ridges, blue lake/coast)
     const inHell = (!this.game.activeDungeon && pz < -560) || Boolean(this.game.activeDungeon?.def?.isDevilDungeon);
     const inSky = Boolean(this.game.player.pos.y > 40);
-    const bgGrad = ctx.createRadialGradient(cx, cy, 8, cx, cy, R);
-    if (inHell) {
-      bgGrad.addColorStop(0, '#3a100c');
-      bgGrad.addColorStop(1, '#180506');
-    } else if (inSky) {
-      bgGrad.addColorStop(0, '#2a4670');
-      bgGrad.addColorStop(1, '#12213d');
+    if (this.game.activeDungeon) {
+      const bgGrad = ctx.createRadialGradient(cx, cy, 8, cx, cy, R);
+      bgGrad.addColorStop(0, inHell ? '#3a100c' : '#241e30');
+      bgGrad.addColorStop(1, '#100c18');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
     } else {
-      bgGrad.addColorStop(0, '#1c3128');
-      bgGrad.addColorStop(1, '#0d171c');
+      if (Math.hypot(px - this.cacheCenter.x, pz - this.cacheCenter.z) > 14 || !this.terrainCache) {
+        this.refreshTerrainCache(px, pz, inHell, inSky);
+      }
+      ctx.imageSmoothingEnabled = true;
+      const offX = (this.cacheCenter.x - px) * (R / this.worldRange);
+      const offY = (this.cacheCenter.z - pz) * (R / this.worldRange);
+      ctx.drawImage(this.terrainCache, cx - R + offX, cy - R + offY, R * 2, R * 2);
+      // Soft dark edge vignette so icons pop cleanly
+      const vig = ctx.createRadialGradient(cx, cy, R * 0.62, cx, cy, R);
+      vig.addColorStop(0, 'rgba(0,0,0,0)');
+      vig.addColorStop(1, 'rgba(10,12,18,0.42)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, W, H);
     }
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, W, H);
 
     // Subtle radar rings
     ctx.strokeStyle = 'rgba(255,255,255,0.08)';

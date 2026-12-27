@@ -3,11 +3,11 @@ import { CONTINENTS } from '../data/continents.js';
 
 const DAY_SECONDS = 1200;
 const climates = {
-  ice:   { label: 'Снег', top: 0x2e5a8a, mist: 0x9fd0e8, density: .014 },
-  devil: { label: 'Огненный пепел', top: 0x321732, mist: 0xe34921, density: .013 },
-  sky:   { label: 'Золотая пыльца', top: 0x3a63a0, mist: 0xe8d9b0, density: .007 },
-  gold:  { label: 'Ясно', top: 0x35709f, mist: 0xe8c98f, density: .006 },
-  rus:   { label: 'Ясно', top: 0x397ec1, mist: 0xcce7ff, density: .0065 }
+  ice:   { label: 'Снег', top: 0x2e5a8a, mist: 0x9fd0e8, ground: 0x7c9cb8, density: .014 },
+  devil: { label: 'Огненный пепел', top: 0x321732, mist: 0xe34921, ground: 0x5c241c, density: .013 },
+  sky:   { label: 'Золотая пыльца', top: 0x3a63a0, mist: 0xe8d9b0, ground: 0xa89e8c, density: .007 },
+  gold:  { label: 'Ясно', top: 0x35709f, mist: 0xe8c98f, ground: 0x9c7b4f, density: .006 },
+  rus:   { label: 'Ясно', top: 0x397ec1, mist: 0xcce7ff, ground: 0x4d4034, density: .0065 }
 };
 
 // A single draw call per climate. Wrap world-space particles around the camera
@@ -114,7 +114,32 @@ function cloudSea() {
 }
 
 export function createWeather(scene, lights, textures) {
-  const {sun,ambient,rim,sky,clouds} = lights;
+  const {sun,ambient,rim,sky,clouds,ocean} = lights;
+  const _up = new THREE.Vector3(0, 1, 0);
+  const _lightDir = new THREE.Vector3();
+  const _lightRight = new THREE.Vector3();
+  const _lightUp = new THREE.Vector3();
+  const _snappedTarget = new THREE.Vector3();
+  const snapSunToTexelGrid = (anchor, dir) => {
+    _lightDir.copy(dir).normalize();
+    _lightRight.crossVectors(_up, _lightDir);
+    if (_lightRight.lengthSq() < 1e-4) _lightRight.set(1, 0, 0);
+    else _lightRight.normalize();
+    _lightUp.crossVectors(_lightDir, _lightRight).normalize();
+    const mapW = sun.shadow?.mapSize?.x || 2048;
+    const camSpan = (sun.shadow?.camera?.right || 52) - (sun.shadow?.camera?.left || -52);
+    const texel = camSpan / mapW;
+    const tx = Math.round(anchor.dot(_lightRight) / texel) * texel;
+    const ty = Math.round(anchor.dot(_lightUp) / texel) * texel;
+    const tz = anchor.dot(_lightDir);
+    _snappedTarget.set(0, 0, 0)
+      .addScaledVector(_lightRight, tx)
+      .addScaledVector(_lightUp, ty)
+      .addScaledVector(_lightDir, tz);
+    sun.target.position.copy(_snappedTarget);
+    sun.position.copy(_snappedTarget).addScaledVector(_lightDir, 115);
+    sun.target.updateMatrixWorld();
+  };
   const fields = {ice:precipitation('ice',4800),devil:precipitation('devil',2400),sky:precipitation('sky',2100)};
   const sea = cloudSea();
   const wisps = new THREE.Group();
@@ -161,9 +186,11 @@ export function createWeather(scene, lights, textures) {
       if (inside) {
         if (!underground) {
           ambient.color.setHex(0x9bb4ff); ambient.groundColor.setHex(0x3b281c);
-          ambient.intensity=.85; rim.intensity=.55; scene.environmentIntensity=.58;
-          sun.color.setHex(0xffc97d); sun.intensity=1.75;
+          ambient.intensity=.68; rim.intensity=.42; scene.environmentIntensity=.45;
+          sun.color.setHex(0xffc97d); sun.intensity=1.65;
         }
+        sun.target.position.copy(pos);
+        sun.target.updateMatrixWorld();
         this.bloom = .52;
         underground = true;
         return;
@@ -185,20 +212,35 @@ export function createWeather(scene, lights, textures) {
       scene.fog.density += ((local?.fogDensity || climate.density)*(id==="rus" ? 1-.22*day : 1)-scene.fog.density)*blend;
       sky.topColor.value.lerp(tint.setHex(climate.top).lerp(night,1-day),blend);
       sky.midColor.value.copy(sky.topColor.value).lerp(sky.horizonColor.value,.44);
+      if (sky.fogColor) sky.fogColor.value.copy(scene.fog.color);
       sky.sunDir.value.set(Math.cos(phase),height,-.43).normalize();
       sky.daylight.value = day;
-      sun.position.copy(pos).addScaledVector(sky.sunDir.value,height>=0?130:-130);
-      sun.color.setHex(0xffe6bc).lerp(sunset,dusk*.67).lerp(moon,1-day);
+      // Texel-snapped directional shadow light aligned to single-sun (or moon at night)
+      _lightDir.copy(sky.sunDir.value).multiplyScalar(height>=0 ? 1 : -1);
+      if (_lightDir.y < 0.14) { _lightDir.y = 0.14; _lightDir.normalize(); }
+      snapSunToTexelGrid(pos, _lightDir);
+      sun.color.setHex(0xffe4b5).lerp(sunset,dusk*.68).lerp(moon,1-day);
       const bright = id==='sky' || id==='ice';
-      this.bloom = bright ? .09 : .36-.16*day;
-      ambient.color.setHex(0xa6c8ff).lerp(moon,1-day);
-      ambient.groundColor.setHex(0x675044).lerp(night,1-day);
-      sun.intensity = (.48+day*(bright ? .74 : 1.36))*(1-.55*dusk);
-      ambient.intensity = .46+day*.45;
-      rim.intensity = .58+day*.14;
-      scene.environmentIntensity = .23+day*.21;
+      this.bloom = bright ? .10 : .34-.15*day;
+      // Calibrated clear-sky sun-to-sky irradiance ratio & biome ground bounce
+      ambient.color.setHex(0x9ec4ff).lerp(moon,1-day);
+      ambient.groundColor.setHex(climate.ground || 0x4d4034).lerp(night,(1-day)*.85);
+      sun.intensity = (.46+day*(bright ? 1.06 : 1.52))*(1-.48*dusk);
+      ambient.intensity = .34+day*.28;
+      rim.intensity = .30+day*.14;
+      scene.environmentIntensity = .20+day*.18;
+      // Lock ocean optics uniforms to the exact same single-sun, sky & fog state
+      if (ocean) {
+        ocean.uSunDir.value.copy(sky.sunDir.value);
+        ocean.uSunColor.value.copy(sun.color);
+        ocean.uSkyTop.value.copy(sky.topColor.value);
+        ocean.uSkyHorizon.value.copy(sky.horizonColor.value);
+        ocean.uFogColor.value.copy(scene.fog.color);
+        ocean.uFogDensity.value = scene.fog.density;
+        ocean.uDaylight.value = day;
+      }
       clouds.position.y = pos.y;
-      for (const cloud of clouds.children) cloud.material.opacity = .08+.26*day;
+      for (const cloud of clouds.children) cloud.material.opacity = .06+.22*day;
     }
   };
 }

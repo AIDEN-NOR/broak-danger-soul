@@ -49,16 +49,39 @@ export function socketLine(g,id){
   return Array.from({length:capacity(id)},(_,i)=>row[i]?
     '<span style="color:'+gems[row[i]][2]+'" title="'+gems[row[i]][1]+'">◆</span>':'◇').join(' ');
 }
+// PixelFX crystal-shard atlas, 11 columns of 64 × 76 pixels.
+const hues={hp:164,mp:18,crit:75,magic:205,aim:222,armor:-38};
+function revealGems(panel,keys){
+  panel.setAttribute('role','status');
+  panel.className='gem-reveal';
+  const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const frames=Array.from({length:96},(_,i)=>({
+    backgroundPosition:(-64*(i%11))+'px '+(-76*Math.floor(i/11))+'px',
+    easing:'steps(1,end)'
+  }));
+  keys.forEach((key,i)=>{
+    const [name,effect,color]=gems[key];
+    const card=document.createElement('div');
+    card.style.color=color;
+    card.innerHTML='<i aria-hidden="true"></i><b>'+name+'</b><small>'+effect+'</small>';
+    panel.append(card);
+    const icon=card.firstChild;
+    icon.style.filter='hue-rotate('+hues[key]+'deg)';
+    if(!still&&icon.animate)icon.animate(frames,{duration:3200,delay:i*120,fill:'forwards'});
+  });
+  panel.scrollIntoView({block:'nearest'});
+}
+
 function openBag(g){
   if(!g.gems.bags)return;
   g.gems.bags--;
-  const pool=kinds.slice(0,6),names=[];
+  const pool=kinds.slice(0,6),keys=[];
   for(let i=0;i<3;i++){
     const [key]=pool.splice(Math.floor(Math.random()*pool.length),1);
     g.gems.stock[key]++;
-    names.push(gems[key][0]);
+    keys.push(key);
   }
-  return names.join(' · ');
+  return keys;
 }
 
 // The platform adapter must resolve true only on its confirmed reward event.
@@ -141,7 +164,8 @@ export function jeweler(g,id=g.player.equipped.relic){
         state.stock[k]-=3;state.stock[next]++;commit('Создан камень · '+gems[next][0]);
       });
     }
-    add('p',msg||'Каждый мешочек содержит три разных камня.');
+    if(Array.isArray(msg))revealGems(add('div',''),msg);
+    else add('p',msg||'Каждый мешочек содержит три разных камня.');
     const actions=add('nav','');
     button(actions,'Открыть мешочек · '+state.bags,()=>commit(openBag(g)),!state.bags);
     if(typeof g.showRewardedAd==='function')button(actions,'Смотреть рекламу · +1 мешочек',async()=>{

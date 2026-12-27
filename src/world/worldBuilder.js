@@ -7,6 +7,7 @@ import { WORLD_LOCATIONS } from '../data/gameData.js';
 import { DUNGEONS } from '../data/dungeons.js';
 import { CONTINENTS } from '../data/continents.js';
 import { buildContinentsAndOcean } from './continentsBuilder.js';
+import { buildFlyffCanopyTrees } from './flyffTrees.js';
 import { cloneModelScene } from '../engine/assetLoader.js';
 
 // Multi-Continent Stylized Slavic RPG World: Ocean + 4 Continents + Floating Sky Islands!
@@ -56,10 +57,27 @@ export function getTerrainHeight(x, z) {
   if (islandMask <= 0.001) return -6.5;
 
   if(Math.abs(x+22)<14&&Math.abs(z-55)<6)return 1.2;
+  // Flyff-inspired sweeping hills, broad valleys & dramatic earthen ridges
+  const macroHill =
+    Math.sin(x * 0.017 + 0.6) * Math.cos(z * 0.015 - 0.3) * 6.8 +
+    Math.cos(x * 0.029 - z * 0.024) * 4.2;
+  const ridge = Math.pow(Math.abs(Math.sin(x * 0.013 - z * 0.018 + 1.1)), 1.6) * 5.2;
   let h =
-    Math.sin(x * 0.042) * Math.cos(z * 0.042) * 2.2 +
-    Math.sin(x * 0.095 + z * 0.075) * 0.65 +
-    Math.cos(x * 0.022 - z * 0.028) * 1.3;
+    macroHill + ridge * 0.55 +
+    Math.sin(x * 0.048) * Math.cos(z * 0.048) * 1.6 +
+    Math.sin(x * 0.095 + z * 0.075) * 0.45;
+
+  // Scenic sunken inland valley lake in eastern Rus (x=86, z=-34, naturally filled by y=-1.9 water!)
+  const lakeDist = Math.hypot((x - 86) * 0.85, (z + 34) * 1.15);
+  const lakeBasin = 1 - Math.max(0, Math.min(1, (lakeDist - 22) / 26));
+  const lakeSmooth = lakeBasin * lakeBasin * (3 - 2 * lakeBasin);
+  h -= lakeSmooth * 9.5;
+
+  // Keep main roads gently graded so walking never hits vertical cliffs
+  const roadW = getPathFactor(x, z);
+  if (roadW > 0.01) {
+    h = h * (1 - roadW * 0.72) + 0.65 * (roadW * 0.72);
+  }
 
   for (const [loc, radius, targetH] of locs) {
     if(Math.abs(x-loc.x)>=radius||Math.abs(z-loc.z)>=radius)continue;
@@ -70,7 +88,8 @@ export function getTerrainHeight(x, z) {
       h = targetH * (1 - smooth) + h * smooth;
     }
   }
-  return -6.5 * (1 - islandMask) + Math.max(0.15, h + 1.2) * islandMask;
+  const landY = lakeSmooth > 0.35 ? Math.max(-4.3, h + 1.1) : Math.max(0.15, h + 1.2);
+  return -6.5 * (1 - islandMask) + landY * islandMask;
 }
 
 function getPathFactor(x, z) {
@@ -100,8 +119,8 @@ function getPathFactor(x, z) {
 export async function buildWorld(scene, textures, models,breathe) {
   const animatedProps = [];
 
-  // 1. Epic Sunset-Twilight Sky Dome + Volumetric Clouds
-  const skyGeo = new THREE.SphereGeometry(320, 36, 24);
+  // 1. Physically-Motivated Rayleigh/Mie Sky Dome + Backlit High-Altitude Clouds
+  const skyGeo = new THREE.SphereGeometry(320, 40, 28);
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -109,7 +128,9 @@ export async function buildWorld(scene, textures, models,breathe) {
       topColor: { value: new THREE.Color(0x0a1124) },
       midColor: { value: new THREE.Color(0x3a2947) },
       horizonColor: { value: new THREE.Color(0xc9834c) },
+      fogColor: { value: new THREE.Color(0x2f2436) },
       daylight: { value: 1 },
+      uTime: { value: 0 },
       sunDir: { value: new THREE.Vector3(-0.52, 0.24, -0.82).normalize() }
     },
     vertexShader: `
@@ -124,29 +145,116 @@ export async function buildWorld(scene, textures, models,breathe) {
       uniform vec3 topColor;
       uniform vec3 midColor;
       uniform vec3 horizonColor;
+      uniform vec3 fogColor;
       uniform vec3 sunDir;
       uniform float daylight;
+      uniform float uTime;
       varying vec3 vDir;
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(127.1, 311.7));
+        p += dot(p, p + 34.345);
+        return fract(p.x * p.y);
+      }
+
+      float skyNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+          mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
+          f.y
+        );
+      }
+
+      float fbmClouds(vec2 p) {
+        float v = 0.0;
+        float a = 0.52;
+        for (int i = 0; i < 4; i++) {
+          v += a * skyNoise(p);
+          p = p * 2.07 + vec2(17.3, -9.1);
+          a *= 0.48;
+        }
+        return v;
+      }
+
+      // Henyey-Greenstein phase function for realistic Mie solar aureole
+      float hgPhase(float cosTheta, float g) {
+        float g2 = g * g;
+        float denom = max(1.0 + g2 - 2.0 * g * cosTheta, 0.001);
+        return (1.0 - g2) / (4.0 * 3.14159265 * pow(denom, 1.5));
+      }
+
       void main() {
-        float h = clamp(vDir.y, 0.0, 1.0);
-        vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.26, h));
-        col = mix(col, topColor, smoothstep(0.22, 0.72, h));
         vec3 ray = normalize(vDir);
-        float sunAmt = max(dot(ray, sunDir), 0.0);
-        float moon = max(dot(ray,-sunDir),0.);
-        col += vec3(.73,.85,1.)*(smoothstep(.9991,.9993,moon)+.28*pow(moon,100.))*(1.-daylight);
-        vec3 grid = ray*125.;
-        float star = fract(sin(dot(floor(grid),vec3(3.13,52.61,91.46)))*21351.);
-        col += vec3(.88,.9,1.)*step(.962,star)*(1.-smoothstep(.04,.23,length(fract(grid)-.5)))*(1.-daylight)*smoothstep(.03,.25,h);
-        col += vec3(2.,1.7,1.)*smoothstep(.9988,.9992,sunAmt)*daylight;
-        col += vec3(1.0, 0.68, 0.30) * pow(sunAmt, 10.0) * 0.65 * daylight;
-        col += vec3(1.0, 0.92, 0.72) * pow(sunAmt, 180.0) * 1.4 * daylight;
+        float h = clamp(ray.y, 0.0, 1.0);
+
+        // Rayleigh vertical atmospheric gradient
+        vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.24, h));
+        col = mix(col, topColor, smoothstep(0.18, 0.72, h));
+
+        // Sun & Moon directional alignment
+        float cosTheta = dot(ray, sunDir);
+        float sunAmt = max(cosTheta, 0.0);
+        float moonAmt = max(dot(ray, -sunDir), 0.0);
+        float duskBand = (1.0 - smoothstep(0.0, 0.36, abs(sunDir.y))) * daylight;
+
+        // Mie forward scattering aureole (warm golden near dusk, crisp white-gold at noon)
+        float mieWide = hgPhase(cosTheta, 0.62) * 0.48;
+        float mieCore = hgPhase(cosTheta, 0.90) * 0.16;
+        vec3 mieTint = mix(vec3(1.0, 0.88, 0.72), vec3(1.0, 0.56, 0.24), duskBand);
+        col += mieTint * (mieWide + mieCore) * daylight * (0.45 + 0.55 * smoothstep(-0.08, 0.18, ray.y));
+
+        // Limb-darkened 0.53-deg solar disc
+        float disc = smoothstep(0.9990, 0.99965, sunAmt);
+        float limb = mix(0.75, 1.0, smoothstep(0.9990, 0.9999, sunAmt));
+        col += vec3(2.3, 1.95, 1.35) * disc * limb * daylight;
+
+        // Moon disc + cool atmospheric lunar halo at night
+        float nightW = 1.0 - daylight;
+        col += vec3(0.76, 0.87, 1.0) * (smoothstep(0.9990, 0.99945, moonAmt) * 1.35 + 0.30 * pow(moonAmt, 75.0)) * nightW;
+
+        // Subtle Milky Way dust ribbon + crisp twinkling stars at night
+        if (nightW > 0.02 && h > 0.02) {
+          float mwBand = exp(-pow(dot(ray, normalize(vec3(0.45, 0.62, -0.64))) * 3.8, 2.0));
+          float mwDetail = fbmClouds(ray.xz * 3.5 + ray.y * 2.2);
+          col += vec3(0.11, 0.15, 0.26) * mwBand * mwDetail * nightW * smoothstep(0.04, 0.35, h);
+
+          vec3 grid = ray * 135.0;
+          vec3 cell = floor(grid);
+          float star = fract(sin(dot(cell, vec3(3.13, 52.61, 91.46))) * 21351.0);
+          float twinkle = 0.72 + 0.28 * sin(uTime * (2.0 + star * 4.0) + star * 40.0);
+          float spark = step(0.962, star) * (1.0 - smoothstep(0.03, 0.21, length(fract(grid) - 0.5)));
+          vec3 starCol = mix(vec3(0.82, 0.89, 1.0), vec3(1.0, 0.90, 0.74), fract(star * 17.3));
+          col += starCol * spark * twinkle * nightW * smoothstep(0.03, 0.25, h);
+        }
+
+        // High-altitude backlit procedural cloud layer (subtle, never obscures sky veil)
+        if (ray.y > 0.03) {
+          vec2 cloudUv = ray.xz / (ray.y + 0.22) * 0.55 + vec2(uTime * 0.0065, uTime * 0.0028);
+          float cRaw = fbmClouds(cloudUv);
+          float cDensity = smoothstep(0.46, 0.80, cRaw) * smoothstep(0.03, 0.26, ray.y) * (1.0 - smoothstep(0.78, 0.98, ray.y) * 0.35);
+          vec3 cloudDark = mix(topColor * 0.75, midColor * 0.95, daylight);
+          vec3 cloudLit = mix(vec3(0.32, 0.38, 0.52), mix(vec3(0.96, 0.94, 0.90), vec3(1.0, 0.72, 0.45), duskBand), daylight);
+          float silverLining = pow(sunAmt, 7.0) * daylight * (1.0 - cDensity * 0.45);
+          vec3 cloudCol = mix(cloudDark, cloudLit, clamp(0.42 + cRaw * 0.55, 0.0, 1.0)) + mieTint * silverLining * 0.55;
+          col = mix(col, cloudCol, cDensity * 0.52);
+        }
+
+        // Seamless horizon aerial-perspective blend matching scene.fog.color
+        float horizonBlend = 1.0 - smoothstep(-0.02, 0.095, ray.y);
+        col = mix(col, fogColor, horizonBlend * 0.88);
+
         gl_FragColor = vec4(col, 1.0);
       }
     `
   });
   const sky = new THREE.Mesh(skyGeo, skyMat);
   scene.add(sky);
+  animatedProps.push((t) => {
+    skyMat.uniforms.uTime.value = t;
+  });
 
   const cloudGroup = new THREE.Group();
   const cloudPalette = [0xffc387, 0xd98fa6, 0x9b7bb8];
@@ -173,16 +281,16 @@ export async function buildWorld(scene, textures, models,breathe) {
 
   scene.fog = new THREE.FogExp2(0x2f2436, 0.0065);
 
-  const ambient = new THREE.HemisphereLight(0x9bb4ff, 0x3b281c, 0.85);
+  const ambient = new THREE.HemisphereLight(0x9bb4ff, 0x3b281c, 0.62);
   scene.add(ambient);
-  const sunLight = new THREE.DirectionalLight(0xffc97d, 1.75);
+  const sunLight = new THREE.DirectionalLight(0xffd292, 1.92);
   sunLight.position.set(-75, 58, -95);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(2048, 2048);
-  sunLight.shadow.camera.near = 10;
-  sunLight.shadow.camera.far = 280;
-  sunLight.shadow.bias = -0.0005;
-  sunLight.shadow.normalBias=.035;
+  sunLight.shadow.camera.near = 25;
+  sunLight.shadow.camera.far = 215;
+  sunLight.shadow.bias = -0.00018;
+  sunLight.shadow.normalBias = 0.042;
   const d = 52;
   sunLight.shadow.camera.left = -d;
   sunLight.shadow.camera.right = d;
@@ -190,24 +298,28 @@ export async function buildWorld(scene, textures, models,breathe) {
   sunLight.shadow.camera.bottom = -d;
   scene.add(sunLight, sunLight.target);
 
-  const rimLight = new THREE.DirectionalLight(0x7c9aff, 0.55);
+  const rimLight = new THREE.DirectionalLight(0x7c9aff, 0.42);
   rimLight.position.set(65, 32, 75);
   scene.add(rimLight);
 
+  const terrainTimeUniform = { value: 0 };
+  animatedProps.push((t) => { terrainTimeUniform.value = t; });
   const terrainMat = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0.04, vertexColors: true });
   terrainMat.onBeforeCompile = (shader) => {
     const zone = c => ({value:new THREE.Vector3(c.cx,c.cz,c.radius)});
     shader.uniforms.iceZone = zone(CONTINENTS.ice);
+    shader.uniforms.goldZone = zone(CONTINENTS.gold);
     shader.uniforms.ashZone = zone(CONTINENTS.devil);
+    shader.uniforms.uTerrainTime = terrainTimeUniform;
     shader.uniforms.uGrass = { value: textures.grass };
     shader.uniforms.uDirt = { value: textures.dirt };
     shader.uniforms.uStone = { value: textures.stone };
     shader.uniforms.uAsh = { value: textures.ash };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWorldPos;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWorldPos;\nvarying vec3 vWorldNorm;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWorldNorm = normalize(mat3(modelMatrix) * objectNormal);');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 iceZone; uniform vec3 ashZone; uniform sampler2D uGrass;\nuniform sampler2D uDirt;\nuniform sampler2D uStone;\nuniform sampler2D uAsh;\nvarying vec3 vWorldPos;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 iceZone; uniform vec3 goldZone; uniform vec3 ashZone; uniform float uTerrainTime; uniform sampler2D uGrass;\nuniform sampler2D uDirt;\nuniform sampler2D uStone;\nuniform sampler2D uAsh;\nvarying vec3 vWorldPos;\nvarying vec3 vWorldNorm;\nfloat gCrack = 0.0;')
       .replace(
         '#include <color_fragment>',
         `
@@ -222,12 +334,56 @@ export async function buildWorld(scene, textures, models,breathe) {
         float wS = clamp(vColor.g, 0.0, 1.0);
         float wA = clamp(vColor.b, 0.0, 1.0);
         float wG = clamp(1.0 - wD - wS - wA, 0.0, 1.0);
-        float macro = 0.92 + 0.12 * sin(vWorldPos.x * 0.05) * cos(vWorldPos.z * 0.05);
-        diffuseColor.rgb = (cG * wG + cD * wD + cS * wS + cA * wA) * macro;
-        float snow = 1.-smoothstep(0.82,1.,length(vWorldPos.xz-iceZone.xy)/iceZone.z);
-        float cinder = 1.-smoothstep(0.82,1.,length(vWorldPos.xz-ashZone.xy)/ashZone.z);
-        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.69,.83,.97)*(.76+cS.r*.55)*macro,snow);
-        diffuseColor.rgb = mix(diffuseColor.rgb,(cA*.6+vec3(.08,.02,.025))*macro,cinder);
+        float macro = 0.90 + 0.14 * sin(vWorldPos.x * 0.05) * cos(vWorldPos.z * 0.05);
+        float flatSlope = clamp(vWorldNorm.y, 0.0, 1.0);
+        float rockMask = 1.0 - smoothstep(0.72, 0.92, flatSlope);
+
+        // Rus base: Flyff-inspired mossy-olive valley meadows + stratified brown-ochre cliff slopes
+        vec3 valleyGrass = mix(cG * vec3(0.84, 0.90, 0.74), cD * vec3(0.82, 0.74, 0.58), 0.24);
+        diffuseColor.rgb = (valleyGrass * wG + cD * wD + cS * wS + cA * wA) * macro;
+        float strata = 0.84 + 0.16 * sin(vWorldPos.y * 1.55 + cS.r * 3.8 + sin(vWorldPos.x * 0.08) * 1.4);
+        vec3 earthenCliff = mix(vec3(0.36, 0.28, 0.20), vec3(0.49, 0.40, 0.29), cS.r) * strata * macro;
+        float steepSlope = 1.0 - smoothstep(0.68, 0.91, flatSlope);
+        diffuseColor.rgb = mix(diffuseColor.rgb, earthenCliff, steepSlope * 0.86);
+
+        // Continent II (Severograd): slope-driven snow deposition over dark glacier slate
+        float iceW = 1.0 - smoothstep(0.80, 1.0, length(vWorldPos.xz - iceZone.xy) / iceZone.z);
+        vec3 glacierRock = vec3(0.18, 0.27, 0.38) * (0.72 + cS.r * 0.55);
+        vec3 freshSnow = vec3(0.76, 0.87, 0.97) * (0.82 + cS.r * 0.34);
+        float snowCover = smoothstep(0.70, 0.91, flatSlope + (cS.r - 0.5) * 0.12);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(glacierRock, freshSnow, snowCover) * macro, iceW);
+
+        // Continent III (Solntsegrad): sunlit golden steppe, wind-rippled ochre dunes & sandstone
+        float goldW = 1.0 - smoothstep(0.80, 1.0, length(vWorldPos.xz - goldZone.xy) / goldZone.z);
+        float ripple = 0.5 + 0.5 * sin(vWorldPos.x * 0.32 + sin(vWorldPos.z * 0.11) * 2.4);
+        vec3 goldenSand = mix(vec3(0.76, 0.60, 0.34), vec3(0.90, 0.76, 0.48), ripple * 0.65 + cD.r * 0.35);
+        vec3 sandstone = vec3(0.56, 0.40, 0.25) * (0.78 + cS.r * 0.45);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(goldenSand, sandstone, rockMask * 0.85) * macro, goldW);
+
+        // Continent IV (Devil's Isle): fractured volcanic obsidian + pulsing magma fissures
+        float cinder = 1.0 - smoothstep(0.80, 1.0, length(vWorldPos.xz - ashZone.xy) / ashZone.z);
+        vec3 obsidian = (cA * 0.52 + vec3(0.06, 0.025, 0.032)) * macro;
+        float veinA = abs(sin(vWorldPos.x * 0.14 + sin(vWorldPos.z * 0.11) * 1.9));
+        float veinB = abs(cos(vWorldPos.z * 0.16 - sin(vWorldPos.x * 0.09) * 1.7));
+        float fissure = smoothstep(0.11, 0.015, min(veinA, veinB)) * smoothstep(2.2, -0.4, vWorldPos.y);
+        float pulse = 0.68 + 0.32 * sin(uTerrainTime * 2.2 + vWorldPos.x * 0.08 + vWorldPos.z * 0.08);
+        gCrack = cinder * fissure * pulse;
+        diffuseColor.rgb = mix(diffuseColor.rgb, obsidian, cinder);
+
+        // Wet coastal shoreline shingle/sand near sea level (y = -1.9)
+        float wetShore = 1.0 - smoothstep(-1.75, -0.45, vWorldPos.y);
+        vec3 shoreTint = mix(vec3(0.28, 0.24, 0.18), vec3(0.18, 0.22, 0.28), iceW);
+        shoreTint = mix(shoreTint, vec3(0.12, 0.07, 0.07), cinder);
+        diffuseColor.rgb = mix(diffuseColor.rgb, shoreTint * (0.75 + cS.r * 0.4), wetShore * 0.82);
+        `
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `
+        #include <emissivemap_fragment>
+        if (gCrack > 0.01) {
+          totalEmissiveRadiance += vec3(1.85, 0.36, 0.04) * gCrack * 0.95;
+        }
         `
       );
   };
@@ -398,7 +554,8 @@ export async function buildWorld(scene, textures, models,breathe) {
   addProp('city_house_a',13,45,-1.7,5);
   addProp('tree_birch',-7,30,1,1.3);
   addProp('tree_pine',17,39,1,1.4);
-  addProp('rock_mossy',-29,48,1,2);
+  addProp('rock_mossy',-29,48,1,.85);
+  let river;
   if(models.towns){
     const bridge=models.towns.scene.getObjectByName('TownBridge').clone();
     bridge.position.set(-19,1.51,55);scene.add(bridge);
@@ -406,14 +563,12 @@ export async function buildWorld(scene, textures, models,breathe) {
       const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color}));
       mesh.position.set(x,y,z);scene.add(mesh);return mesh;
     };
-    slab(-22,1.26,55,22,.15,5,0x218b9a);
-    slab(-33,2.52,55,2,3,6,0x494959);
-    slab(-31.92,2.68,55,.24,2.73,4,0x72d8ed);
-    for(let i=0;i<34;i++){
+    river=new THREE.Box3().setFromObject(slab(-22,1.26,55,22,.15,5,0x218b9a));
+    // The waterfall curtain and cliff belong to the ice grotto.
+    for(let i=10;i<34;i++){
       const m=slab(-31.7,1.37,53.1+i%8*.53,.32+i%4*.18,.04,.11,0xc0fbff);
       animatedProps.push(t=>{
-        if(i<10)m.position.y=4-(t*3+i*.72)%2.6;
-        else m.position.x=-31.4+(t*1.6+i*3.79)%20;
+        m.position.x=-31.4+(t*1.6+i*3.79)%20;
       });
     }
   }
@@ -656,8 +811,6 @@ export async function buildWorld(scene, textures, models,breathe) {
     stream.update(pos.x, pos.z,quality);
     sky.position.copy(pos);
     cloudGroup.position.set(pos.x, 0, pos.z);
-    sunLight.target.position.copy(pos);
-
   }
 
   // NO scattered Bible pages on the ground!
@@ -744,10 +897,11 @@ export async function buildWorld(scene, textures, models,breathe) {
   animatedProps.push(buildHearths(scene,campfires,fireLight));
   // Build Ocean + Continents II/III/IV Castles + Floating Sky Islands + 5 Airship Docks!
   const multiWorld = buildContinentsAndOcean(scene, textures, addProp, getTerrainHeight, animatedProps, models);
+  buildFlyffCanopyTrees(scene, getTerrainHeight, getPathFactor, colliders, textures);
 
   return {
-    weather: createWeather(scene, {sun:sunLight, ambient, rim:rimLight, sky:skyMat.uniforms, clouds:cloudGroup}, textures),
-    follow, stream, fragile, bend, animatedProps, riftLight, chests, biblePages, campfires,
+    weather: createWeather(scene, {sun:sunLight, ambient, rim:rimLight, sky:skyMat.uniforms, clouds:cloudGroup, ocean:multiWorld.oceanUniforms}, textures),
+    pond, river, grassInst, follow, stream, fragile, bend, animatedProps, riftLight, chests, biblePages, campfires,
     skyUniforms: skyMat.uniforms, churchDarkLight, dungeonPortals, colliders,
     ...multiWorld
   };

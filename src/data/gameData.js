@@ -728,3 +728,8 @@ export const DIALOGUES = {
     choices: [{ label: '✦ Продолжить великий поход (12 данжей и Форт)', action: 'trigger_finale', style: 'primary' }]
   }
 };
+
+const manaCosts = [0,26,32,28,38,34,45];
+export const skillMana = i => manaCosts[i] ?? (24+i*3);
+export const shotMana = player => player.equipped.cape==='guild_pirates'?8:12;
+export const skillReach = (skill,enemy) => skill.range+(enemy.isBoss?2.8:0);

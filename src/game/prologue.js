@@ -1,3 +1,4 @@
+import {SKILLS,skillMana,skillReach,shotMana} from '../data/gameData.js';
 import {createEnemyModel} from '../entities/models.js';
 import {sound} from '../engine/audio.js';
 
@@ -62,9 +63,26 @@ export function openingTarget(g){
   if(!e)return;
   const d=e.pos.distanceTo(g.player.pos);
   g.ui.storyStepTitle.textContent='Пролог · Смотритель Пепла';
-  g.ui.storyStepObj.textContent=d>15?'Иди по следу к часовне. Стреляй [X] с расстояния.':
-    e.casting||g.telegraphs.some(t=>t.owner===e||t.label===e.name)?'Выйди из красного круга рывком [Shift] или парируй [ПКМ]':
-    g.player.hp<g.player.maxHp*.5?'Восстанови здоровье [6] или выпей зелье [F]':
-    d>5?'Попробуй [2] вблизи врага, затем нажми [3].':'Удерживай [1] для серии. Четвёртый удар ломает защиту.';
+  g.ui.storyStepObj.textContent=wardenHint(g,e,d);
   return e.pos;
+}
+
+export function wardenHint(g,e,d){
+  const p=g.player;
+  const ready=i=>p.level>=SKILLS[i].unlockLevel && p.skillCooldowns[i]<=0 &&
+    p.mana>=skillMana(i) && (!SKILLS[i].range || d<=skillReach(SKILLS[i],e));
+  if(e.casting || g.telegraphs.some(t=>t.owner===e||t.label===e.name))
+    return p.dashCooldown>0?'Выйди из красного круга. Рывок восстанавливается.':'Уходи из красного круга рывком [Shift].';
+  if(p.hp<p.maxHp*.5){
+    if(ready(5))return 'Восстанови здоровье печатью Света [6].';
+    if(p.potions>0 && p.potionCooldown<=0)return 'Выпей зелье здоровья [F].';
+  }
+  if(p.fireChainTimer>0 && ready(2))return 'Коготь открыл цепочку! Нажми [3] для Разлома.';
+  if(ready(1))return 'Удерживай [2] и отпусти, чтобы усилить Коготь.';
+  if(d<=skillReach(SKILLS[0],e))return 'Удерживай [1] для серии ударов и восстановления маны.';
+  if(d<=g.shotRange(e) && p.mana>=shotMana(p) && p.rangedCooldown<=0){
+    const key=(g.settingsSys?.settings.keybinds?.ranged||'KeyX').replace(/^Key/,'');
+    return 'Выбери Смотрителя [Tab] и стреляй ['+key+'].';
+  }
+  return 'Иди к часовне по следу. Сократи расстояние до Смотрителя.';
 }

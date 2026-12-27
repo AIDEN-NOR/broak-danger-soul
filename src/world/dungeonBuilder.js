@@ -67,6 +67,9 @@ export function buildDungeonInstance(dungeonDef, textures, models) {
   const barriers = [];
   const animated = [];
   const campfires = [];
+  const ribMatrices = [];
+  const sconceMatrices = [];
+  const _ribObj = new THREE.Object3D();
 
   const addBox = (w, h, d, x, y, z, mat) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -98,6 +101,29 @@ export function buildDungeonInstance(dungeonDef, textures, models) {
     // Glowing trim strips along floor edges
     addBox(0.45, 0.25, r.l - 2, -r.w / 2 + 0.6, 0.14, r.z, trimMat);
     addBox(0.45, 0.25, r.l - 2, r.w / 2 - 0.6, 0.14, r.z, trimMat);
+
+    // Architectural stone buttress ribs + glowing wall sconces along chamber walls
+    const ribCount = r.type === 'boss' ? 4 : 3;
+    for (let k = 0; k < ribCount; k++) {
+      const rz = r.z - r.l * 0.36 + (k / Math.max(1, ribCount - 1)) * (r.l * 0.72);
+      for (const sx of [-1, 1]) {
+        _ribObj.position.set(sx * (r.w / 2 - 0.35), baseY + wallH * 0.5, rz);
+        _ribObj.rotation.set(0, 0, 0);
+        _ribObj.scale.set(1.15, wallH, 1.35);
+        _ribObj.updateMatrix();
+        ribMatrices.push(_ribObj.matrix.clone());
+
+        _ribObj.position.set(sx * (r.w / 2 - 1.0), baseY + 4.2, rz);
+        _ribObj.scale.set(0.32, 1.1, 0.32);
+        _ribObj.updateMatrix();
+        sconceMatrices.push(_ribObj.matrix.clone());
+      }
+      // Overhead stone arch beam framing the vaulted chamber
+      _ribObj.position.set(0, baseY + wallH - 0.65, rz);
+      _ribObj.scale.set(r.w + 1.2, 1.15, 1.2);
+      _ribObj.updateMatrix();
+      ribMatrices.push(_ribObj.matrix.clone());
+    }
 
     // Decorative pillars & braziers inside each room
     const px = r.w / 2 - 4.2;
@@ -200,6 +226,19 @@ export function buildDungeonInstance(dungeonDef, textures, models) {
         }
       });
     }
+  }
+
+  // Commit instanced architectural stone ribs & glowing wall sconces (2 draw calls total)
+  if (ribMatrices.length > 0) {
+    const ribMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), wallMat, ribMatrices.length);
+    ribMesh.receiveShadow = true;
+    ribMatrices.forEach((m, idx) => ribMesh.setMatrixAt(idx, m));
+    group.add(ribMesh);
+  }
+  if (sconceMatrices.length > 0) {
+    const sconceMesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.65, 0), trimMat, sconceMatrices.length);
+    sconceMatrices.forEach((m, idx) => sconceMesh.setMatrixAt(idx, m));
+    group.add(sconceMesh);
   }
 
   // Exit Portal in Boss Room (appears after Main Boss dies!)

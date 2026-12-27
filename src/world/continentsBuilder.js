@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { CONTINENTS, SKY_GOD_QUESTS } from '../data/continents.js';
 import { buildRegionalSkylines } from './regionalSkyline.js';
+import { createOceanOptics } from './oceanOptics.js';
+import { buildContinentLandmarks } from './continentAtmosphere.js';
 
 // Builds:
 // 1. Shimmering Animated 3D Ocean separating the 4 Continents
@@ -100,42 +102,8 @@ export function createAirshipMesh(accentColor = 0xffd24d, models = null) {
 }
 
 export function buildContinentsAndOcean(scene, textures, addProp, getTerrainHeight, animatedProps, models = null) {
-  // 1. ANIMATED SHIMMERING 3D OCEAN PLANE (y = -1.9)
-  const oceanUniforms = { uTime: { value: 0 } };
-  const oceanGeo = new THREE.PlaneGeometry(3200, 3200, 64, 64);
-  oceanGeo.rotateX(-Math.PI / 2);
-  const oceanMat = new THREE.ShaderMaterial({
-    transparent: true,
-    uniforms: oceanUniforms,
-    vertexShader: `
-      uniform float uTime;
-      varying vec3 vWorld;
-      void main() {
-        vec3 p = position;
-        p.y += sin(p.x * 0.025 + uTime * 1.4) * 0.45 + cos(p.z * 0.028 + uTime * 1.1) * 0.45;
-        vec4 wp = modelMatrix * vec4(p, 1.0);
-        vWorld = wp.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }
-    `,
-    fragmentShader: `
-      uniform float uTime;
-      varying vec3 vWorld;
-      void main() {
-        float wave = sin(vWorld.x * 0.08 + uTime * 1.8) * cos(vWorld.z * 0.08 - uTime * 1.3);
-        vec3 deep = vec3(0.05, 0.18, 0.32);
-        vec3 shallow = vec3(0.11, 0.42, 0.56);
-        vec3 col = mix(deep, shallow, clamp(wave * 0.35 + 0.45, 0.0, 1.0));
-        float sparkle = pow(max(0.0, sin(vWorld.x * 0.16 + uTime * 2.4) * cos(vWorld.z * 0.14 + uTime * 2.0)), 8.0);
-        col += vec3(0.75, 0.9, 1.0) * sparkle * 0.32;
-        gl_FragColor = vec4(col, 0.92);
-      }
-    `
-  });
-  const ocean = new THREE.Mesh(oceanGeo, oceanMat);
-  ocean.position.y = -1.9;
-  scene.add(ocean);
-  animatedProps.push((t) => { oceanUniforms.uTime.value = t; });
+  // 1. ANALYTIC MULTI-WAVE 3D OCEAN OPTICS (Fresnel, Beer-Lambert depth, shoreline foam & glints)
+  const { oceanUniforms } = createOceanOptics(scene, animatedProps);
 
   // Helper to build a grand walled Kingdom Castle City on Continent II / III
   const buildKingdomCastle = (cx, cz, bannerKey, lightColor, plazaColor) => {
@@ -182,6 +150,7 @@ export function buildContinentsAndOcean(scene, textures, addProp, getTerrainHeig
   // 3. CONTINENT III: GREAT GOLDEN EMPIRE CASTLE (SOLNTSEGRAD)
   buildKingdomCastle(CONTINENTS.gold.castle.x, CONTINENTS.gold.castle.z, 'banner_red', 0xffd24d, 0xf2d28b);
   scene.add(...buildRegionalSkylines(getTerrainHeight));
+  buildContinentLandmarks(scene, getTerrainHeight, animatedProps);
 
   // Scientist Arkhip's Arcane Workshop inside Solntsegrad Castle (x=742, z=-4)
   const scX = CONTINENTS.gold.castle.x + 22, scZ = CONTINENTS.gold.castle.z + 36;
@@ -420,6 +389,7 @@ export function buildContinentsAndOcean(scene, textures, addProp, getTerrainHeig
   });
 
   return {
+    oceanUniforms,
     airshipDocks,
     flyingAirship,
     devilAltarPos,

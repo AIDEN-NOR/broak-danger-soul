@@ -1318,3 +1318,8 @@ body.in-pantheon :is(#hud,#minimap-wrap,#v029-extra-bar,#btn-saga-roadmap,#saga-
 #map-modal .inv-col {min-width:0}
 #map-modal .worldmap-canvas {max-width:100%;height:auto;aspect-ratio:1}
 @media(max-width:740px){#map-modal .inv-grid {grid-template-columns:1fr}}
+
+#jeweler .gem-reveal {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:12px 0}
+#jeweler .gem-reveal div {text-align:center;background:radial-gradient(ellipse at top,#293454,#0a0d19);border:1px solid #ffffff24;border-radius:10px;padding:0 2px 9px;font-size:clamp(11px,3vw,14px)}
+#jeweler .gem-reveal i {display:block;width:64px;height:76px;margin:0 auto -6px;background:url("./assets/pixelfx/crystal-shard.png") no-repeat;image-rendering:pixelated}
+#jeweler .gem-reveal small {margin:2px 0 0}
