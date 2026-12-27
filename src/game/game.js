@@ -456,6 +456,8 @@ export class BroakDangerSoulGame {
       const tree=this.models.towns?.scene.getObjectByName('Town'+name);
       if(tree)this.models[key]={scene:tree.clone()};
     }
+    if (this.models.q_tree_birch?.scene) this.models.tree_birch = this.models.q_tree_birch;
+    if (this.models.q_tree_oak?.scene) this.models.tree_oak = this.models.q_tree_oak;
     startBtn.textContent='Подготовка ландшафта…';
     const breathe=()=>new Promise(resolve=>setTimeout(resolve,0));
     await breathe();
@@ -4506,10 +4508,10 @@ export class BroakDangerSoulGame {
     } else {
       this.player.pos.x = Math.max(-WORLD_RADIUS, Math.min(WORLD_RADIUS, this.player.pos.x));
       this.player.pos.z = Math.max(-WORLD_RADIUS, Math.min(WORLD_RADIUS, this.player.pos.z));
-      // REAL 3D COLLISION RESOLUTION against walls, castles, houses, churches, pillars & trees!
+      // REAL 3D COLLISION RESOLUTION against walls, castles, houses, churches, pillars, rocks & trees!
       const playerR = 0.95;
-      for (const c of this.world.colliders || []) {
-        if(!c.r)continue;
+      const resolveCircle = (c) => {
+        if (!c || !c.r) return;
         const dx = this.player.pos.x - c.x;
         const dz = this.player.pos.z - c.z;
         const minDist = c.r + playerR;
@@ -4520,6 +4522,10 @@ export class BroakDangerSoulGame {
           this.player.pos.x += dx * push;
           this.player.pos.z += dz * push;
         }
+      };
+      for (const c of this.world.colliders || []) resolveCircle(c);
+      if (this.world.stream?.forEachNearCollider) {
+        this.world.stream.forEachNearCollider(this.player.pos.x, this.player.pos.z, resolveCircle);
       }
     }
     if (!this.activeDungeon) {

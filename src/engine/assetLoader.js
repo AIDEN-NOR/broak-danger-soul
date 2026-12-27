@@ -1,5 +1,36 @@
+import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+// Auto-normalized target height (in metres) for Quaternius CC0 medieval & nature GLBs
+const NORMALIZE_HEIGHT = {
+  q_house_1: 6.2,
+  q_house_3: 5.5,
+  q_inn: 7.5,
+  q_market: 3.6,
+  q_blacksmith: 6.4,
+  q_mill: 11.8,
+  q_well: 2.8,
+  q_cart: 2.1,
+  q_tree_oak: 8.6,
+  q_tree_birch: 8.0
+};
+
+function normalizeGltfToHeight(scene, targetHeight) {
+  scene.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(scene);
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+  if (size.y < 0.0001) return scene;
+  const s = targetHeight / size.y;
+  const wrapper = new THREE.Group();
+  scene.scale.multiplyScalar(s);
+  scene.position.set(-center.x * s, -box.min.y * s, -center.z * s);
+  wrapper.add(scene);
+  return wrapper;
+}
 
 const MODEL_PATHS = {
   pantheon:'./assets/models/pantheon.glb',
@@ -46,7 +77,17 @@ const MODEL_PATHS = {
   city_house_b: './assets/models/city_house_b.glb',
   city_tavern: './assets/models/city_tavern.glb',
   city_market: './assets/models/city_market.glb',
-  city_tower: './assets/models/city_tower.glb'
+  city_tower: './assets/models/city_tower.glb',
+  q_house_1: './assets/models/quaternius/q_house_1.glb',
+  q_house_3: './assets/models/quaternius/q_house_3.glb',
+  q_inn: './assets/models/quaternius/q_inn.glb',
+  q_market: './assets/models/quaternius/q_market.glb',
+  q_blacksmith: './assets/models/quaternius/q_blacksmith.glb',
+  q_mill: './assets/models/quaternius/q_mill.glb',
+  q_well: './assets/models/quaternius/q_well.glb',
+  q_cart: './assets/models/quaternius/q_cart.glb',
+  q_tree_oak: './assets/models/quaternius/q_tree_oak.glb',
+  q_tree_birch: './assets/models/quaternius/q_tree_birch.glb'
 };
 
 export async function loadAllModels(onProgress) {
@@ -68,6 +109,9 @@ export async function loadAllModels(onProgress) {
                   child.receiveShadow = true;
                 }
               });
+              if (NORMALIZE_HEIGHT[key]) {
+                gltf.scene = normalizeGltfToHeight(gltf.scene, NORMALIZE_HEIGHT[key]);
+              }
               loaded[key] = gltf;
               done++;
               if (onProgress) onProgress(done, entries.length);

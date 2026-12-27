@@ -1,0 +1,2 @@
+All models in this folder are by Quaternius (https://quaternius.com) under CC0 1.0 Universal (Public Domain).
+Fetched from https://github.com/trebeljahr/quaternius-showcase (MIT).

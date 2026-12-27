@@ -8,6 +8,7 @@ import { DUNGEONS } from '../data/dungeons.js';
 import { CONTINENTS } from '../data/continents.js';
 import { buildContinentsAndOcean } from './continentsBuilder.js';
 import { buildFlyffCanopyTrees } from './flyffTrees.js';
+import { createFlyffHouse, buildFlyffTownPlaza } from './flyffTownArt.js';
 import { cloneModelScene } from '../engine/assetLoader.js';
 
 // Multi-Continent Stylized Slavic RPG World: Ocean + 4 Continents + Floating Sky Islands!
@@ -452,23 +453,26 @@ export async function buildWorld(scene, textures, models,breathe) {
     tree_pine: 1.05,
     tree_birch: 0.95
   };
+  const QUATERNIUS_HOUSE_MAP = {
+    city_house_a: 'q_house_1',
+    city_house_b: 'q_house_3',
+    city_tavern: 'q_inn',
+    city_market: 'q_market'
+  };
   const addProp = (modelKey, x, z, rotY = 0, scale = 1.0) => {
-    const town=models.towns?.scene;
-    const house=town&&/^city_(house|tavern|market)/.test(modelKey);
-    const m = house?new THREE.Group():cloneModelScene(models[modelKey]);
-    if(house){
-      for(const name of ['House',x<-350?'North':x>350?'Sun':'Rus',
-        modelKey==='city_tavern'?'Inn':modelKey==='city_market'?'Shop':null]){
-        if(!name)continue;
-        const part=town.getObjectByName('Town'+name).clone();
-        part.scale.setScalar(1/5.5);
-        m.add(part);
-      }
+    const qKey = QUATERNIUS_HOUSE_MAP[modelKey];
+    let m = null;
+    if (qKey && models[qKey]) {
+      m = cloneModelScene(models[qKey]);
+    } else if (/^city_(house|tavern|market)/.test(modelKey)) {
+      m = createFlyffHouse(modelKey, x);
+    } else {
+      m = cloneModelScene(models[modelKey]);
     }
     if (!m) return null;
     m.position.set(x, getTerrainHeight(x, z) - 0.06, z);
     m.rotation.y = rotY;
-    m.scale.setScalar(scale);
+    m.scale.setScalar(qKey && models[qKey] ? scale / 3.8 : scale);
     scene.add(m);
     if (COLLIDER_BASE_RADIUS[modelKey]) {
       colliders.push({ x, z, r: COLLIDER_BASE_RADIUS[modelKey] * scale });
@@ -898,6 +902,34 @@ export async function buildWorld(scene, textures, models,breathe) {
   // Build Ocean + Continents II/III/IV Castles + Floating Sky Islands + 5 Airship Docks!
   const multiWorld = buildContinentsAndOcean(scene, textures, addProp, getTerrainHeight, animatedProps, models);
   buildFlyffCanopyTrees(scene, getTerrainHeight, getPathFactor, colliders, textures);
+  // Flyff-inspired Fairytale Town Plazas, Central Fountains, Twin Streetlamps & Village Props
+  buildFlyffTownPlaza(scene, WORLD_LOCATIONS.royalCity.x, WORLD_LOCATIONS.royalCity.z, 46, getTerrainHeight, colliders, animatedProps, { withFountain: true, lanternCount: 8 });
+  buildFlyffTownPlaza(scene, 34, 64, 18, getTerrainHeight, colliders, animatedProps, { withFountain: false, lanternCount: 4 });
+  buildFlyffTownPlaza(scene, CONTINENTS.ice.castle.x, CONTINENTS.ice.castle.z, 46, getTerrainHeight, colliders, animatedProps, { withFountain: true, lanternCount: 8 });
+  buildFlyffTownPlaza(scene, CONTINENTS.gold.castle.x, CONTINENTS.gold.castle.z, 46, getTerrainHeight, colliders, animatedProps, { withFountain: true, lanternCount: 8 });
+
+  // Quaternius CC0 Iconic Medieval Landmarks (Windmills, Blacksmith Forges, Village Wells & Carts)
+  const qLandmarks = [
+    ['q_mill', -54, 224, 0.5, 1.0, 4.2],
+    ['q_mill', 56, 56, -0.7, 0.92, 3.8],
+    ['q_mill', 666, -16, 0.9, 1.0, 4.2],
+    ['q_blacksmith', -25, 260, 0.8, 1.0, 3.4],
+    ['q_blacksmith', -745, -20, 0.6, 1.0, 3.4],
+    ['q_well', 34, 64, 0, 1.0, 1.6],
+    ['q_well', 12, 34, 0.4, 0.95, 1.5],
+    ['q_cart', 24, 58, 0.9, 1.0, 1.5],
+    ['q_cart', -14, 226, -0.5, 1.0, 1.5],
+    ['q_cart', 704, -18, 0.4, 1.0, 1.5]
+  ];
+  for (const [key, lx, lz, rot, sc, rad] of qLandmarks) {
+    const lm = cloneModelScene(models[key]);
+    if (!lm) continue;
+    lm.position.set(lx, getTerrainHeight(lx, lz) - 0.08, lz);
+    lm.rotation.y = rot;
+    lm.scale.setScalar(sc);
+    scene.add(lm);
+    colliders.push({ x: lx, z: lz, r: rad });
+  }
 
   return {
     weather: createWeather(scene, {sun:sunLight, ambient, rim:rimLight, sky:skyMat.uniforms, clouds:cloudGroup, ocean:multiWorld.oceanUniforms}, textures),

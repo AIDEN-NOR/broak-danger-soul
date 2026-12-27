@@ -4,6 +4,22 @@ import { TILE_SIZE as size, FRONTIER } from '../data/frontier.js';
 const cell = x => Math.floor(x / size + 0.5);
 const key = (i,j) => i + ',' + j;
 
+const STREAM_COLLIDER_RADIUS = {
+  rock_mossy: 1.35,
+  tree_pine: 0.92,
+  tree_birch: 0.85,
+  ruin_arch: 1.75,
+  shrine_pillar: 0.92,
+  barrel: 0.78,
+  lantern_post: 0.52,
+  city_tower: 1.0,
+  city_house_a: 1.65,
+  city_house_b: 1.65,
+  city_tavern: 1.85,
+  city_market: 1.75,
+  izba: 4.2
+};
+
 // Keep shared GLB geometry and materials alive across tile evictions.
 export function createStream(scene, models, ground, height, clear) {
   const tiles = new Map(), sites = new Map();
@@ -23,6 +39,7 @@ export function createStream(scene, models, ground, height, clear) {
     let seed = (Math.imul(i,73856093) ^ Math.imul(j,19349663) ^ 719) >>> 0;
     const random = () => (seed = (Math.imul(seed,1664525)+1013904223) >>> 0) / 4294967296;
     const batches = new Map();
+    const tileColliders = [];
     function place(model,x,z,yaw=0,scale=1) {
       if (!models[model]?.scene) return;
       const transform = new THREE.Object3D();
@@ -32,6 +49,8 @@ export function createStream(scene, models, ground, height, clear) {
       transform.updateMatrix();
       if (!batches.has(model)) batches.set(model,[]);
       batches.get(model).push(transform.matrix);
+      const baseR = STREAM_COLLIDER_RADIUS[model];
+      if (baseR) tileColliders.push({ x, z, r: baseR * scale });
     }
     for (let n=0; n<37; n++) {
       const x=(i+random()-0.5)*size, z=(j+random()-0.5)*size;
@@ -64,7 +83,7 @@ export function createStream(scene, models, ground, height, clear) {
       });
     }
     scene.add(group);
-    return {group,terrain,i,j};
+    return {group,terrain,i,j,colliders:tileColliders};
   }
   let cx,cz,queue=[];
   function update(x,z,quality='medium'){
@@ -103,6 +122,16 @@ export function createStream(scene, models, ground, height, clear) {
       }
     }
   }
+  function forEachNearCollider(x, z, fn) {
+    const a = cell(x), b = cell(z);
+    for (let i = a - 1; i <= a + 1; i++) {
+      for (let j = b - 1; j <= b + 1; j++) {
+        const t = tiles.get(key(i, j));
+        if (!t || !t.colliders) continue;
+        for (let k = 0; k < t.colliders.length; k++) fn(t.colliders[k]);
+      }
+    }
+  }
   update(0,42);
-  return {update,tiles};
+  return {update,tiles,forEachNearCollider};
 }
