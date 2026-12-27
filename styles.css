@@ -1291,3 +1291,25 @@ body.in-pantheon :is(#hud,#minimap-wrap,#v029-extra-bar,#btn-saga-roadmap,#saga-
 #order-book button {font:14px system-ui;padding:10px 13px;border-radius:8px;color:#ffdfa9;background:#152338;border:1px solid #b68b53;margin:3px;cursor:pointer}
 #order-book button:disabled {opacity:.55;cursor:default}
 #order-book button[aria-pressed=true],#order-book button:hover:enabled {background:#315754;border-color:#96ebcd;color:white}
+
+/* Полевая летопись */
+:root { --ink:#142128; --brass:#ad8e58; --vellum:#f5e1b5; }
+#title-screen { background:#17252a; backdrop-filter:none; }
+#title-screen .title-aurora { inset:0; animation:none; background:linear-gradient(90deg, #132128 0%, #14242bf0 31%, #18292c55 59%, transparent 76%),url('./assets/chronicle-panorama.svg') right center / auto 100% no-repeat,#28383b; }
+#title-screen .title-card { border:1px solid var(--brass); border-radius:3px; background:linear-gradient(138deg,#23353a,#142328 68%,#242922); box-shadow:inset 0 0 0 4px #18252a,inset 0 0 0 5px #706448,0 12px 40px #091317a8; scrollbar-color:#968156 #17262b; }
+#title-screen .game-title { background:none; color:var(--vellum); -webkit-text-fill-color:currentColor; filter:none; text-shadow:0 2px #0e171c; letter-spacing:.045em; }
+#title-screen .title-crest { color:#e4c487; letter-spacing:.15em; }
+#title-screen .game-subtitle { color:#d5d9c9; }
+#title-screen .title-lore { border-color:#76694c; background:#101f24; color:#e4decf; }
+#title-screen .fantasy-btn.primary:not(:disabled) { background:linear-gradient(#efd59d,#c6a567); color:#1e2827; border-color:#ebd39b; text-shadow:none; box-shadow:inset 0 0 0 2px #a98751; }
+#hud .glass-panel,#hud .compass-bar,#hud .minimap-modern,.modal-backdrop .glass-modal { background:linear-gradient(135deg,#243639f7,#142126f7 73%); border:1px solid #978257; box-shadow:inset 0 0 0 2px #19272a,inset 0 0 0 3px #4c5043,0 3px 12px #080f1390; }
+#hud .glass-panel,.modal-backdrop .glass-modal { border-radius:5px; }
+.modal-backdrop .modal-title,.modal-backdrop .dialogue-speaker,.modal-backdrop h2 { font-family:Georgia,serif; color:var(--vellum); letter-spacing:.025em; }
+.modal-backdrop .modal-top-row,.modal-backdrop .dialogue-speaker-row { border-bottom:1px solid #806e4e; }
+#hud .modern-bar { border-color:#786c52; background-color:#101a1f; }
+#hud .modern-bar-text { text-shadow:0 1px 2px #000,1px 0 2px #000; }
+#hud .modern-btn,#hud .zone-pill { border-color:#887650; background-color:#1d2c30; color:#f1dfbd; }
+#title-screen button:focus-visible,#hud button:focus-visible,.modal-backdrop button:focus-visible { outline:3px solid #ffe4a1; outline-offset:2px; }
+@media (min-width:860px) { #title-screen { justify-content:flex-start; padding-inline:clamp(22px,5vw,110px); } #title-screen .title-card { width:min(48vw,690px); padding:clamp(20px,2.4vw,36px); } }
+@media (max-width:859px) { #title-screen .title-aurora { background-position:center; background-size:cover; } #title-screen .title-card { background:linear-gradient(135deg,#17292cf5,#152126ef); } }
+@media (max-height:620px) { #title-screen .title-card { padding:16px 22px; max-height:94vh; } }

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 760 800">
+  <title>Перевал переписчика</title>
+  <desc>Гравюра: дирижабль над снежным хребтом, сторожевая башня и река в хвойной долине.</desc>
+  <defs>
+    <linearGradient id="paper" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#c99863"/><stop offset=".48" stop-color="#f3d9a1"/><stop offset="1" stop-color="#a89c70"/></linearGradient>
+    <pattern id="grain" width="19" height="8" patternUnits="userSpaceOnUse"><path d="M1 2h10m3 4h3" stroke="#593f32" opacity=".14" stroke-width=".8"/></pattern>
+    <pattern id="burin" width="9" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><path d="M1 0v11m3-8v7" stroke="#f2d89b" stroke-width="1.3"/></pattern>
+    <path id="face" d="m75 523 97-128 24 12 118-150 17 42 21 9 42 69 36-19 78 97 49-41 26 6 72-101 39 61 66 40v145H75z"/>
+    <g id="fir"><path d="m0 0-5 18 4-2-9 16 6-2-10 15 11-3-1 11h6L1 42l13 3-10-15 6 2-8-16 4 2z"/><path d="m-1 17-3 7m3 3-5 8m6 0-5 6" stroke="#c5bf8d" fill="none"/></g>
+    <g id="grove"><use xlink:href="#fir" transform="translate(0 10)"/><use xlink:href="#fir" transform="translate(17) scale(1.3)"/><use xlink:href="#fir" transform="translate(37 25) scale(.8)"/></g>
+  </defs>
+  <path fill="url(#paper)" d="M0 0h760v800H0z"/><path fill="url(#grain)" d="M0 0h760v800H0z"/>
+  <g transform="translate(216 219)" stroke="#b67a46"><circle r="94" fill="none" stroke-dasharray="1 7" stroke-width="12"/><circle r="84" fill="none"/><circle r="76" fill="#f7dd9e" stroke-width="3"/></g>
+  <g fill="none" stroke="#997854" stroke-linecap="round"><path d="M0 156h81q18-21 42-9h39m-132 16h92m420-25h72q23-19 54-7h92M9 273h105q22-18 37-8h57m-131 15h105m360 40h96q17-15 34-8h88"/><path d="M24 176h67m528-28h119M4 291h99m504 39h104" stroke-dasharray="30 5 9 6"/></g>
+  <path fill="#a49f81" d="M0 352l54-40 38 20 73-64 71 83 63-52 62 37 60-47 41 28 40-45 67 62 53-32 58 26 80-74v280H0z"/>
+  <use xlink:href="#face" fill="#596e64"/><use xlink:href="#face" fill="url(#burin)" opacity=".64"/>
+  <path fill="#f1d8a4" d="m196 407 118-150-19 60 15-12-47 67 4-21-46 61 9-27zm118-150 38 51 18 37-21-21 3 14-27-33zm257 184 84-122-24 64 12-10-42 54 7-24z"/>
+  <path fill="#304f4c" d="m0 326 42 17 74 64 44 14 67 74 101 37 82-33 86 13 83-34 75-18 106-77v225H0z"/>
+  <g fill="none" stroke="#bdc19a" stroke-width="2"><path d="m0 337 39 17 66 63 48 19 40 47m-176-113 66 58 48 21 41 38m-141-92 59 51 41 19m502 25 49-17 63-50m-88 75 58-26 30-28"/></g>
+  <path fill="#9da88a" d="M0 499q130-15 254 26t252 4q98-35 254-29v195H0z"/>
+  <path fill="#e2d4a3" d="M509 524q-210 31-73 47t-19 46q-104 18-21 34l-110 39q-93-45 65-77t32-37q-118-19 126-52z"/>
+  <!-- Survey tower on the near bluff -->
+  <g fill="#273e3a"><path d="M90 491v-57h-5l19-24 19 24h-5v57zm10-78v-23l21 6-18 5v12z"/><path d="M0 481q70-18 121-4l97 49 74 15-63 14L0 537z"/></g><path fill="#edd59d" d="M101 441h5v9h-5zm0 20h5v10h-5z"/>
+  <g fill="#415b50"><use xlink:href="#grove" transform="translate(9 447) scale(.6)"/><use xlink:href="#grove" transform="translate(160 484) scale(.5)"/><use xlink:href="#grove" transform="translate(602 459) scale(.7)"/><use xlink:href="#grove" transform="translate(668 445)"/></g>
+  <path fill="#203c39" d="M0 557q109-6 202 50l86 43-59 35q177-60 301-66 128-7 230-99v280H0z"/>
+  <path fill="url(#burin)" opacity=".5" d="m0 567 89 9 97 49-66-21 28 19-89-32-59-8zm371 90 148-29 91-25-63 32-132 24-90 32z"/>
+  <g fill="#162f2e"><use xlink:href="#grove" transform="translate(12 474) scale(1.9)"/><use xlink:href="#grove" transform="translate(97 553) scale(1.2)"/><use xlink:href="#grove" transform="translate(642 495) scale(1.5)"/><use xlink:href="#grove" transform="translate(710 440) scale(2)"/></g>
+  <!-- Ribbed gas envelope, suspension cables and carved gondola -->
+  <g transform="translate(346 134) rotate(-8 106 60)" stroke="#3b3931" stroke-linejoin="round">
+    <path fill="#976442" stroke-width="3" d="m29 53-39-29 7 28-14 17 46-3z"/>
+    <path fill="#d5ab72" stroke-width="4" d="M9 57C30-7 174-15 223 42q12 15 1 26C165 123 38 116 9 57z"/>
+    <path fill="#8c5c42" d="M10 58q105 45 217-2c-25 64-183 69-217 2z"/>
+    <g fill="none" stroke-width="2"><path d="M10 57Q108-7 224 50M13 59q105-33 213-5M18 62q100-10 205-4M55 17q-29 48 5 78m34-87q-25 49 0 96m36-98q-12 54 0 98m36-92q6 47-3 85m36-69q12 28-2 53"/><path d="m44 87 27 52 21-37 18 40 27-40 18 33 32-49m-119 52 88-4"/></g>
+    <path fill="#2e4641" stroke-width="3" d="m46 126 23 8 89-2 17-12-9 20-20 12-65 1-20-10z"/><path fill="#ba915e" d="M82 131v-13h50l8 13z"/><path fill="none" stroke="#dfbd83" stroke-width="2" d="m65 139 18 7 63-1 17-8"/>
+  </g>
+  <g fill="#ddc48e" text-anchor="middle" font-family="Georgia,serif"><path fill="none" stroke="#b29a6d" d="M173 717h179m56 0h179m-213 0 6-6 6 6-6 6z"/><text x="380" y="748" font-size="16" letter-spacing="4">ПЕРЕВАЛ ПЕРЕПИСЧИКА</text><text x="380" y="772" font-size="12" letter-spacing="3">ТАБЛИЦА I</text></g>
+</svg>
