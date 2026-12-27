@@ -4,6 +4,30 @@ import { cloneModelScene } from '../engine/assetLoader.js';
 import { createIceGiantBossModel, createFireGolemBossModel } from './elementalBosses.js';
 export { createIceGiantBossModel, createFireGolemBossModel };
 
+// Grounded soft contact shadow disc under hero & NPCs for crisp visual depth!
+let _contactShadowTex = null;
+function attachContactShadow(root, radius = 0.95) {
+  if (!_contactShadowTex) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+    g.addColorStop(0, 'rgba(0,0,0,0.52)');
+    g.addColorStop(0.65, 'rgba(0,0,0,0.22)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    _contactShadowTex = new THREE.CanvasTexture(c);
+  }
+  const disc = new THREE.Mesh(
+    new THREE.PlaneGeometry(radius * 2, radius * 2),
+    new THREE.MeshBasicMaterial({ map: _contactShadowTex, transparent: true, depthWrite: false })
+  );
+  disc.rotation.x = -Math.PI / 2;
+  disc.position.y = 0.04;
+  root.add(disc);
+}
+
 // Pro CC0 KayKit animated character & creature wrappers + visible 3D weapon switching on Hero
 
 function buildAnimController(meshRoot, gltf, extra=[]) {
@@ -65,6 +89,7 @@ export function createHeroModel(models) {
   if (meshRoot) {
     meshRoot.scale.setScalar(1.05);
     root.add(meshRoot);
+    attachContactShadow(root, 1.05);
 
     // 1. Charred Glowing Burned Right Arm!
     meshRoot.traverse((obj) => {
@@ -241,6 +266,7 @@ export function createHermitModel(models) {
   if (meshRoot) {
     meshRoot.scale.setScalar(1.05);
     root.add(meshRoot);
+    attachContactShadow(root, 1.05);
   }
 
   const lanternLight = new THREE.PointLight(0xffcb66, 3.8, 12);
@@ -309,7 +335,7 @@ export function createAskeladdModel(models) {
   const gltf = models.pirate_askeladd || models.king || models.villager;
   const meshRoot = cloneModelScene(gltf, true);
   const { mixer, playAnim } = buildAnimController(meshRoot, gltf);
-  if (meshRoot) { meshRoot.scale.setScalar(1.26); root.add(meshRoot); }
+  if (meshRoot) { meshRoot.scale.setScalar(1.26); root.add(meshRoot); attachContactShadow(root, 1.15); }
   const light = new THREE.PointLight(0xff4252, 4.2, 14);
   light.position.set(0, 2.8, 0.8);
   root.add(light);
@@ -321,7 +347,7 @@ export function createJarlIceModel(models) {
   const gltf = models.jarl_ice || models.blacksmith || models.king;
   const meshRoot = cloneModelScene(gltf, true);
   const { mixer, playAnim } = buildAnimController(meshRoot, gltf);
-  if (meshRoot) { meshRoot.scale.setScalar(1.30); root.add(meshRoot); }
+  if (meshRoot) { meshRoot.scale.setScalar(1.30); root.add(meshRoot); attachContactShadow(root, 1.2); }
   const light = new THREE.PointLight(0x5eead4, 4.6, 15);
   light.position.set(0, 3.0, 0.8);
   root.add(light);
@@ -333,7 +359,7 @@ export function createEmperorGoldModel(models) {
   const gltf = models.emperor_gold || models.hermit || models.king;
   const meshRoot = cloneModelScene(gltf, true);
   const { mixer, playAnim } = buildAnimController(meshRoot, gltf);
-  if (meshRoot) { meshRoot.scale.setScalar(1.32); root.add(meshRoot); }
+  if (meshRoot) { meshRoot.scale.setScalar(1.32); root.add(meshRoot); attachContactShadow(root, 1.2); }
   const light = new THREE.PointLight(0xffd166, 5.0, 16);
   light.position.set(0, 3.2, 0.8);
   root.add(light);

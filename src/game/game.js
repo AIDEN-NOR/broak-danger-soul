@@ -1,3 +1,5 @@
+import {GuildSites,guildEvent,sworn} from './guilds.js';
+import {Letters,mastery,awardMastery,tale,applyStyle} from './chronicle.js';
 import {localLights} from '../engine/localLights.js';
 import {restore,drop,bonuses} from './legacy.js';
 import {Order} from './order.js';
@@ -42,6 +44,8 @@ import { SagaUnificationSystem } from '../systems/sagaUnificationSystem.js';
 import { QuestChainSystem } from '../systems/questChainSystem.js';
 import { SkyrimTwistsSystem } from '../systems/skyrimTwistsSystem.js';
 import { DenseGameplaySystem } from '../systems/denseGameplaySystem.js';
+import { WorldMapArtSystem } from '../systems/worldMapArtSystem.js';
+import { DialoguePortraitSystem } from '../systems/dialoguePortraitSystem.js';
 import { StoryCutsceneSystem } from './storyCutscenes.js';
 import { WORLD_RADIUS, FRONTIER } from '../data/frontier.js';
 import { DUNGEONS } from '../data/dungeons.js';
@@ -344,6 +348,13 @@ export class BroakDangerSoulGame {
       lifesteal += 0.20;
     }
 
+    if(sworn(this,'mages'))cdr+=.08;
+    if(sworn(this,'ash'))lifesteal+=.04;
+    if(sworn(this,'order'))bonusHp+=100;
+    const letters=this.progress.letters;
+    if(letters?.[0]===0)bonusHp+=30;
+    if(letters?.[0]===1)bonusDamage+=5;
+    if(letters?.[2]===1)bossDamageMult+=.08;
     const extra=bonuses(this);
     bonusDamage+=extra.damage+(this.progress.ragnarok===4?12:0);
     bonusHp+=extra.hp+(this.progress.ragnarok===3?60:0);
@@ -461,6 +472,8 @@ export class BroakDangerSoulGame {
     this.loadSave();
     this.pantheon=new Pantheon(this);
     this.order=new Order(this);
+    this.letters=new Letters(this);
+    this.guildSites=new GuildSites(this);
     this.life=new Life(this);
     this.battle=new Battle(this);
     if(d?.combat){
@@ -522,7 +535,8 @@ export class BroakDangerSoulGame {
           id:this.activeDungeon.def.id, room:this.activeDungeon.roomIndex,
           bookUsed:!!this.activeDungeon.bookUsed, wave:this.activeDungeon.waveIndex, cleared:this.activeDungeon.cleared,
           checkpoint:this.activeDungeon.checkpoint, introduced:this.activeDungeon.introduced,
-          puzzle:this.activeDungeon.puzzle,
+          puzzle:this.activeDungeon.puzzle,feats:this.activeDungeon.feats,
+          seconds:this.activeDungeon.seconds,boons:[...(this.denseSys?.activeBoons||[])],chosen:this.activeDungeon.chosen,
           foes:this.enemies.filter(e=>e.isDungeonEnemy && e.alive && !e.summon).map(e=>({
             slot:e.slot,armor:e.armor,revived:e.revived,raised:e.raised,pos:e.pos.toArray(),hp:e.hp,phase:e.phase,stagger:e.stagger,staggerStunned:e.staggerStunned,
             attackTimer:e.attackTimer,specialTimer:e.specialTimer,stunTimer:e.stunTimer
@@ -847,6 +861,8 @@ export class BroakDangerSoulGame {
     this.questChainSys = new QuestChainSystem(this);
     this.twistsSys = new SkyrimTwistsSystem(this);
     this.denseSys = new DenseGameplaySystem(this);
+    this.worldMapArtSys = new WorldMapArtSystem(this);
+    this.dialoguePortraitSys = new DialoguePortraitSystem();
     this.world.dungeonPortals.find(d=>d.index===12).ring.parent.visible=(this.progress.devilPartsDefeated||0)>=2;
 
     // Classic WoW / Aion 3D Floating Quest Markers (! / ?) above major NPCs!
@@ -1069,6 +1085,7 @@ export class BroakDangerSoulGame {
   initEvents() {
     document.getElementById('btn-start').addEventListener('click', () => {
       if (!this.ready) return;
+      this.clock.getDelta();
       sound.init();
       this.ui.titleScreen.classList.add('hidden');
       beginTrial(this);
@@ -1093,7 +1110,7 @@ export class BroakDangerSoulGame {
     });
 
     window.addEventListener('pagehide',()=>this.saveGame());
-    document.addEventListener('visibilitychange',()=>{ if (document.hidden) this.saveGame(); });
+    document.addEventListener('visibilitychange',()=>{ this.clock.getDelta(); if (document.hidden) this.saveGame(); });
     document.getElementById('save-now').onclick = e => {
       e.target.textContent = this.saveGame() ? 'Сохранено ✓' : 'Не сохранено';
       setTimeout(()=>e.target.textContent='Сохранить',1600);
@@ -1157,7 +1174,7 @@ export class BroakDangerSoulGame {
         return;
       }
       if(document.getElementById('jeweler')?.open)return;
-      if(this.order?.panel.open||this.pantheon?.panel.open||this.battle?.panel.open)return;
+      if(this.letters?.panel.open||this.order?.panel.open||this.pantheon?.panel.open||this.battle?.panel.open)return;
       if(this.life?.open){if(code==='Escape'||code==='Backslash')this.life.close();return;}
       if(this.started&&!this.player.dead&&!this.modalOpen){
         if(['Digit9','KeyZ','KeyQ'].includes(code)&&this.battle.input(code))return;
@@ -1505,6 +1522,7 @@ export class BroakDangerSoulGame {
     if (shouldOpen) {
       this.ui.inventoryModal.classList.add('hidden');
       this.ui.shopModal.classList.add('hidden');
+      this.worldMapArtSys?.render();
       this.renderWorldMapUI();
       this.ui.mapModal.classList.remove('hidden');
       this.modalOpen = true;
@@ -1682,7 +1700,7 @@ export class BroakDangerSoulGame {
     for (const d of DUNGEONS) {
       const known = this.progress.portals.includes(d.id);
       const cleared = this.progress.clearedDungeons.includes(d.id);
-      const note = 'Ур. '+d.recLevel+' · '+roomCount(d)+' · '+pageLabel(d)+' и +'+clearXp(d)+' опыта за первое прохождение · '+
+      const note = (this.progress.mastered?.includes(d.id)?'◆ Мастерство · ':'')+'Ур. '+d.recLevel+' · '+roomCount(d)+' · '+pageLabel(d)+' и +'+clearXp(d)+' опыта за первое прохождение · '+
         (known ? 'Перейти ко входу' : this.destination?.portalId===d.id ? 'Снять метку' : 'Указать путь к порталу');
       addRoute(d.shortName+(cleared?' ✓':''),note,dungeonLock(d,this.progress),()=>{
         if (dungeonLock(d,this.progress)) return;
@@ -1851,6 +1869,7 @@ export class BroakDangerSoulGame {
 
   usePotion() {
     if (this.player.potions <= 0 || this.player.potionCooldown > 0 || this.player.dead || this.player.hp >= this.player.maxHp) return;
+    if(this.activeDungeon)this.activeDungeon.feats.drank=true;
     this.player.potions -= 1;
     this.player.potionCooldown = 4.0;
     const restored=Math.min(this.player.maxHp-this.player.hp,this.potionPower());
@@ -1912,6 +1931,8 @@ export class BroakDangerSoulGame {
       }
       return;
     }
+    if(this.guildSites?.interact())return;
+    if(this.letters?.open())return;
     const site=this.order.site();
     if(site)return this.order.open(site);
     if(this.pantheon.interact())return;
@@ -2505,6 +2526,7 @@ export class BroakDangerSoulGame {
     if (skill.type === 'heal') {
       if (this.player.hp>=this.player.maxHp && !this.player.curse) return this.showBanner('Здоровье полное');
       pay();
+      applyStyle(this,skill);
       const strength=Math.max(skill.heal,stats.maxHp*.17)*stats.healMult;
       const healAmount=Math.min(stats.maxHp-this.player.hp,Math.round(strength*(this.player.moralPath==='light'?1.35:1)));
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + healAmount);
@@ -2568,6 +2590,8 @@ export class BroakDangerSoulGame {
     if(glancing)power*=.75;
     power*=1+.02*(rank(this.player,idx===0?'melee':'magic')-1);
     let rawDamage = Math.round(power * (counter ? 2 : 1) * (skill.damage + (idx?stats.magicPower:stats.bonusDamage)) * fireBonus * stats.damageMult * (1 + (this.player.level - 1) * 0.075) * (isCrit ? 1.45 : 1.0));
+    const feats=this.activeDungeon?.feats;
+    if(feats&&!feats.moves.includes(idx))feats.moves.push(idx);
     if (this.denseSys) rawDamage = this.denseSys.modifyOutgoingDamage(target, rawDamage, idx);
     if (idx === 0) this.denseSys?.trySmashNearbyBarrels();
 
@@ -2576,6 +2600,7 @@ export class BroakDangerSoulGame {
     if (skill.opensChain === 'light' && this.player.level >= 4) this.player.lightChainTimer = skill.chainWindow;
     if (skill.requiresChain === 'fire') this.player.fireChainTimer = 0;
     if (skill.requiresChain === 'light') this.player.lightChainTimer = 0;
+    applyStyle(this,skill);
 
     const color = counter ? 0x5fffea : skill.color;
     if (skill.id === 'archangel_wing') this.player.wingsTimer = 3.2;
@@ -2630,6 +2655,13 @@ export class BroakDangerSoulGame {
       dealt += this.damageEnemy(enemy, damage, critical || wings || judgment, fire ? 'fire' : 'normal',skill);
       if (judgment && !enemy.isBoss && enemy.alive) enemy.stunTimer = skill.stunDuration;
     }
+    if(dealt>0){
+      if(fire)guildEvent(this,'ash');
+      if(judgment||skill.type==='light')guildEvent(this,'mages');
+      if(fire&&this.player.equipped.left==='guild_ash')lifesteal+=.04;
+      if(skill.type==='chain_aoe'&&this.player.equipped.book==='guild_mages')
+        this.player.mana=Math.min(this.player.maxMana,this.player.mana+12);
+    }
     if(dealt>0 && fire && this.player.school.dragon)practice(this,'dragon',8);
     if(dealt>0)practice(this,skill.strike?'melee':'magic',skill.strike?4:8);
     if (dealt && target.alive && skill.strike===4 && this.player.pagesCount>=15 && this.companionBountySys?.companionActive) {
@@ -2662,6 +2694,7 @@ export class BroakDangerSoulGame {
     if(style!=='execute')amount=this.battle.armor(enemy,amount,skill);
     if (!assist) {
       this.comboCount = Math.min(99, (this.comboCount || 0) + 1);
+      if(this.activeDungeon)this.activeDungeon.feats.chain=Math.max(this.activeDungeon.feats.chain,this.comboCount);
       if (this.comboCount > (this.stats.maxCombo || 0)) this.stats.maxCombo = this.comboCount;
       this.comboTimer = 4.5;
       const elemTag = style==='execute'?null:this.battle.element(style,skill);
@@ -2773,6 +2806,7 @@ export class BroakDangerSoulGame {
     }
     if(this.companionBountySys?.companionActive)this.legacy.bond++;
     drop(this,enemy);
+    this.questChainSys?.recordEvent("regionalKills");
     this.stats.kills = (this.stats.kills || 0) + 1;
     this.gainXp(enemy.xp);
     const foundPack=rollPack(this,enemy);
@@ -2926,6 +2960,7 @@ export class BroakDangerSoulGame {
     const stats = this.getHeroStats();
     this.autoRun = false;
     const diffMult = this.settingsSys ? this.settingsSys.getDifficultyMultipliers().enemyDmg : 1.0;
+    if(this.denseSys?.activeBoons.has('aegis_shield'))amount*=.75;
     let dmg = Math.max(1, Math.round(amount * diffMult * (1 - stats.defense)));
 
     if (label==='Адский жар') dmg=10;
@@ -3081,6 +3116,8 @@ export class BroakDangerSoulGame {
       ...inst,
       def: dungeonDef,
       roomIndex: 0,
+      feats:resume?.feats||{chain:0,guard:0,moves:[],clean:0,drank:false},
+      seconds:resume?.seconds||0,chosen:resume?.chosen||[],
       bookUsed:!!resume?.bookUsed, waveIndex: 0,
       startedAt: this.elapsed,
       checkpoint:resume?.checkpoint, introduced:!!resume?.introduced,
@@ -3100,6 +3137,8 @@ export class BroakDangerSoulGame {
     sound.playBossRoar();
     this.showBanner(`🌀 ${dungeonDef.name} (Ур. ${dungeonDef.recLevel}) · Зал 1/${inst.rooms.length} — Очистите подземелье!`);
     const ad = this.activeDungeon;
+    this.denseSys?.restoreBoons(resume?.boons);
+    this.comboCount=0;
     ad.roomIndex = resume?.room ?? 0;
     if (resume && !ad.checkpoint && ad.roomIndex>=2) ad.checkpoint={room:ad.roomIndex};
     for (const b of ad.barriers) {
@@ -3249,11 +3288,7 @@ export class BroakDangerSoulGame {
     };
 
     const plan = encounter(ad);
-    if (ad.waveIndex === 0 && ad.roomIndex > 0 && !ad._boonRoomOffered?.[ad.roomIndex]) {
-      ad._boonRoomOffered = ad._boonRoomOffered || {};
-      ad._boonRoomOffered[ad.roomIndex] = true;
-      this.denseSys?.offerDungeonBoon();
-    }
+    if(waveIdx===0&&roomIdx>0&&!ad.chosen.includes(roomIdx))this.denseSys?.offerDungeonBoon();
     const [regular,elite] = plan.waves[roomIdx][waveIdx];
     spawnPack(regular,7.5,-4);
     spawnPack(plan.kind==='eggs' && roomIdx===2 && waveIdx===1 ? 3-ad.puzzle.used.length : elite,4,-8,true);
@@ -3351,11 +3386,15 @@ export class BroakDangerSoulGame {
     if (enemy.dungeonRole === 'mainboss') {
       resetArena(this);
       ad.cleared = true;
+      awardMastery(this,ad);
       ad.exitPortalGroup.visible = true;
       this.clearTelegraphs();
       sound.playQuestComplete();
       if (!this.progress.clearedDungeons.includes(d.id)) {
         this.progress.clearedDungeons.push(d.id);
+        (this.progress.splits??={})[d.id]={time:Math.round(ad.seconds),level:this.player.level};
+        if(this.progress.letterRead&&[3,6,9][this.progress.letters?.length||0]===d.index)
+          this.sagaSys?.setGuideTarget(tale(this).target);
         this.gems.bags++;
         const gained=this.gainXp(clearXp(d));
         this.spawnFloatingText(this.player.pos.clone().add(new THREE.Vector3(0,4,0)),
@@ -3415,11 +3454,6 @@ export class BroakDangerSoulGame {
     const ad = this.activeDungeon;
     if (!ad || ad.cleared || this.enemies.some(e=>e.isDungeonEnemy && e.alive)) return;
     const plan = encounter(ad);
-    if (ad.waveIndex === 0 && ad.roomIndex > 0 && !ad._boonRoomOffered?.[ad.roomIndex]) {
-      ad._boonRoomOffered = ad._boonRoomOffered || {};
-      ad._boonRoomOffered[ad.roomIndex] = true;
-      this.denseSys?.offerDungeonBoon();
-    }
     if (plan.room===ad.roomIndex && !ad.puzzle.done) {
       if (plan.kind==='eggs' || ad.waveIndex+1===plan.waves[ad.roomIndex].length) return;
     }
@@ -3435,6 +3469,8 @@ export class BroakDangerSoulGame {
       barrier.mesh.visible = false;
       sound.playQuestComplete();
       this.showBanner(`🔓 Барьер снят! Проходите дальше в Зал ${ad.roomIndex + 2}/${ad.rooms.length}!`);
+      if(!ad.feats.drank)ad.feats.clean++;
+      ad.feats.drank=false;
       this.spawnDungeonRoomWave(ad.roomIndex + 1, 0);
       markRoom(this);
     }
@@ -3457,6 +3493,7 @@ export class BroakDangerSoulGame {
       this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xffe484, 36);
       const unlocked = SKILLS.filter((s) => s.unlockLevel === this.player.level);
       if (unlocked.length > 0) this.showBanner(`✦ УРОВЕНЬ ${this.player.level}! +1 Очко Таланта [T] · ОТКРЫТО: ${unlocked.map((s) => `[${s.key}] ${s.name}`).join(', ')}!`);
+      else if([8,16,24,32].includes(this.player.level))this.showBanner('Уровень '+this.player.level+' · выбери новый боевой приём [Ж]');
       else this.showBanner(`✦ НОВЫЙ УРОВЕНЬ ${this.player.level}! +1 Очко Таланта [T]!`);
     }
     return gained;
@@ -3739,7 +3776,7 @@ export class BroakDangerSoulGame {
     if (this.player.pos.distanceTo(target.pos) > maxRange) {
       return this.showBanner(`🏹 Цель слишком далеко (макс. ${maxRange}м)!`);
     }
-    const rangedMana = 12;
+    const rangedMana = this.player.equipped.cape==='guild_pirates'?8:12;
     if ((this.player.mana || 0) < rangedMana) {
       return this.showBanner(`💧 Недостаточно Маны (${Math.floor(this.player.mana)}/${rangedMana}) для выстрела [X]! Выпей Эликсир Маны [B]!`);
     }
@@ -3754,7 +3791,7 @@ export class BroakDangerSoulGame {
     this.hero.playAnim('Spellcast_Shoot', 0.08, true);
 
     const baseDmg = 20 + rLvl * 4 + stats.bonusDamage;
-    const rangedBonus = 1 + (rLvl >= 2 ? 0.15 : 0);
+    const rangedBonus = (1 + (rLvl >= 2 ? 0.15 : 0))*(sworn(this,'pirates')?1.2:1);
     const critChance = stats.crit + (rLvl >= 4 ? 0.20 : 0);
     const isCrit = this.battle.critUntil>this.elapsed||Math.random() < critChance;
     this.battle.critUntil=0;
@@ -3769,7 +3806,7 @@ export class BroakDangerSoulGame {
         this.spawnBurst(point, color, isStormShot ? 24 : 10);
         sound.playNoise(0.08, 0.09, 900);
         const dealt = this.damageEnemy(target, Math.round(dmg * scaleDmg), isCrit, isCrit ? 'crit' : 'normal');
-        if(dealt>0)this.gainRangedXp(14);
+        if(dealt>0){this.gainRangedXp(14);guildEvent(this,'pirates')}
         if (stats.lifesteal > 0 && dealt > 0) {
           this.player.hp = Math.min(this.player.maxHp, this.player.hp + Math.max(1, Math.round(dealt * stats.lifesteal)));
         }
@@ -4271,7 +4308,8 @@ export class BroakDangerSoulGame {
     if (this.activeDungeon?.arena?.intro>0) return;
     if (!this.started || this.modalOpen || this.player.dead) return;
 
-    for (let i = 0; i < this.player.skillCooldowns.length; i++) if (this.player.skillCooldowns[i] > 0) this.player.skillCooldowns[i] = Math.max(0, this.player.skillCooldowns[i] - dt);
+    const cooldownStep=dt*(this.denseSys?.activeBoons.has('mana_surge')?1.3:1);
+    for(let i=0;i<this.player.skillCooldowns.length;i++)this.player.skillCooldowns[i]=Math.max(0,this.player.skillCooldowns[i]-cooldownStep);
     if (this.player.stoneCooldown > 0) this.player.stoneCooldown = Math.max(0, this.player.stoneCooldown - dt);
     if (this.player.darkEntityTimer > 0) this.player.darkEntityTimer = Math.max(0, this.player.darkEntityTimer - dt);
     if (this.player.darkEntityCooldown > 0) this.player.darkEntityCooldown = Math.max(0, this.player.darkEntityCooldown - dt);
@@ -4984,6 +5022,8 @@ export class BroakDangerSoulGame {
     label=this.pantheon.prompt()||label;
     const site=this.order.site();
     if(site)label=site===1?'Асгард · Рагнарёк':'Орден Переписчиков';
+    if(this.letters?.near)label='Письма забытых · '+this.letters.near.place;
+    if(this.guildSites?.current)label=this.guildSites.current.name+' · забрать находку';
     const raid=this.order.fight;
     if(raid?.tab===2){
       this.ui.storyStepTitle.textContent='Осада · волна '+raid.wave+' / 2';
@@ -4995,7 +5035,9 @@ export class BroakDangerSoulGame {
     if (this.activeDungeon) {
       const ad = this.activeDungeon;
       const alive = this.enemies.filter((e) => e.alive).length;
-      this.ui.storyStepTitle.textContent = ad.def.shortName+' · Зал '+(ad.roomIndex+1);
+      const [task,score,goal]=mastery(ad);
+      const mark=this.progress.mastered?.includes(ad.def.id)?'✓ Мастерство':task+' '+Math.min(score,goal)+'/'+goal;
+      this.ui.storyStepTitle.textContent = 'Зал '+(ad.roomIndex+1)+' · '+mark;
       this.ui.storyStepObj.textContent = ad.arena?.b.casting?.name || trialHint(ad);
       this.ui.compassDist.textContent = ad.cleared ? 'Выход' : 'Врагов · '+alive;
       this.bearing.hidden = true;
@@ -5214,7 +5256,12 @@ export class BroakDangerSoulGame {
       this.ui.hud.classList.remove('expanded');
       document.getElementById('field-menu').setAttribute('aria-expanded','false');
     }
-    let dt = Math.min(0.05, this.clock.getDelta());
+    const realSeconds=this.clock.getDelta();
+    if(this.started&&!this.modalOpen&&!this.player.dead){
+      this.stats.playSeconds=(this.stats.playSeconds||0)+realSeconds;
+      if(this.activeDungeon&&!this.activeDungeon.cleared)this.activeDungeon.seconds+=realSeconds;
+    }
+    let dt = Math.min(0.05, realSeconds);
     if (this.lootJuiceSys && this.lootJuiceSys.hitstopTimer > 0) {
       this.lootJuiceSys.hitstopTimer -= dt;
       dt *= 0.12;
@@ -5300,7 +5347,7 @@ export class BroakDangerSoulGame {
     if(this.modalOpen)return;
     if (!this.activeDungeon) this.world.follow(this.player.pos,this.settingsSys.settings.quality);
     this.pantheon.update();
-    if(this.started&&!this.player.dead)this.order.update(dt);
+    if(this.started&&!this.player.dead){this.order.update(dt);this.letters.update();this.guildSites.update()}
     const enemyDt=this.focusUntil>this.elapsed ? dt*.45 : dt;
     tickArena(this,enemyDt);
     if (this.modalOpen) return;
@@ -5308,7 +5355,6 @@ export class BroakDangerSoulGame {
     this.updateEnemies(enemyDt);
     this.updateTelegraphsAndVFX(enemyDt,dt);
     if (this.started && !this.modalOpen) {
-      this.stats.playSeconds = (this.stats.playSeconds || 0) + dt;
       this.worldEventSys?.update(dt);
       this.combatSpecSys?.update(dt);
       this.combatUiSys?.update(dt, this.elapsed);
