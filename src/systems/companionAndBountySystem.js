@@ -241,6 +241,7 @@ export class CompanionAndBountySystem {
    * Sky-Ship Deck Defense Encounter (3 waves of winged raiders!)
    */
   startSkyDeckBattle() {
+    if (this.game.activeDungeon || !(this.game.progress.shipStep>=5)) return this.game.showBanner('Бой доступен после постройки корабля вне подземелий');
     if (this.skyBattleActive) {
       return this.game.showBanner?.('⛵ Бой на палубе «Ковчега Небес» уже идёт! Отбей налётчиков!');
     }
@@ -263,7 +264,7 @@ export class CompanionAndBountySystem {
       if (!model) continue;
       model.root.position.set(sx, sy, sz);
       this.game.scene.add(model.root);
-      this.game.enemies.push({
+      this.game.registerEnemy({
         id: `sky_raider_${wave}_${i}_${Date.now()}`,
         name: wave === 3 && i === 0 ? '🔥 Капитан Крылатых Бесов' : '🦇 Небесный Налётчик',
         level: 10 + wave * 3,
@@ -340,16 +341,13 @@ export class CompanionAndBountySystem {
     // Companion auto-attack nearest enemy within 16m
     this.attackCd = Math.max(0, this.attackCd - dt);
     if (this.attackCd <= 0) {
-      const enemy = (this.game.enemies || []).find((e) => e.alive && e.pos && e.pos.distanceTo(p) < 16);
+      const valid=e=>e?.alive && !e.untouchable && e.pos.distanceTo(p)<16;
+      const enemy=valid(this.game.selectedTarget) ? this.game.selectedTarget :
+        this.game.enemies.filter(valid).sort((a,b)=>a.pos.distanceToSquared(p)-b.pos.distanceToSquared(p))[0];
       if (enemy) {
         this.attackCd = 2.4;
-        const dmg = 16 + (this.game.player.level || 1) * 3;
-        enemy.hp = Math.max(0, enemy.hp - dmg);
-        this.game.spawnBurst?.(enemy.pos.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xffe999, 8);
-        this.game.spawnFloatingText?.(enemy.pos.clone().add(new THREE.Vector3(0, 2.2, 0)), `✨ ${dmg}`, 'heal');
-        if (enemy.hp <= 0 && typeof this.game.killEnemy === 'function') {
-          this.game.killEnemy(enemy);
-        }
+        this.game.spawnBurst(enemy.pos,0xffe999,8);
+        this.game.damageEnemy(enemy,16+this.game.player.level*3+6*Math.min(5,Math.floor(this.game.legacy.bond/12)),false,'companion');
       }
     }
 
@@ -357,7 +355,7 @@ export class CompanionAndBountySystem {
     this.healCd = Math.max(0, this.healCd - dt);
     if (this.healCd <= 0 && !this.game.player.dead && this.game.player.hp < this.game.player.maxHp * 0.75) {
       this.healCd = 14.0;
-      const heal = 22 + (this.game.player.level || 1) * 2;
+      const heal = 22+4*Math.min(5,Math.floor(this.game.legacy.bond/12)) + (this.game.player.level || 1) * 2;
       this.game.player.hp = Math.min(this.game.player.maxHp, this.game.player.hp + heal);
       this.game.spawnFloatingText?.(p.clone().add(new THREE.Vector3(0, 2.3, 0)), `✨ +${heal} HP (Спутник)`, 'heal');
     }

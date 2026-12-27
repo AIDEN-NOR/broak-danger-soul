@@ -10,15 +10,26 @@ export function restriction(id,p) {
   if (id === 'rus') return '';
   if (id === 'ice') return p.peaceStep >= 1 ? '' : 'Получите Грамоту перемирия у Всеволода после освобождения священника';
   if (id === 'gold') return p.peaceStep >= 5 ? '' : 'Верните договор Рагнара Всеволоду и завершите переговоры';
-  if (id === 'devil') return p.shipStep >= 5 ? '' : 'Постройте «Ковчег Небес» с Архипом в Солнцеграде';
-  if (id === 'sky') return p.devilDefeated ? '' : 'Победите Дьявола в Чертогах';
+  if (id==='sky' || id==='devil') {
+    if (p.shipStep<5 && !p.devilDefeated) return 'Постройте «Ковчег Небес» с Архипом';
+    if (id==='devil' && !p.godGiftWings && !p.devilDefeated && !p.devilPartsDefeated)
+      return 'Пройдите испытания у Престола на Небесных Островах и получите крылья';
+    return '';
+  }
   return 'За пределами суши';
 }
 
-export const bossPages = d => d.isDevilDungeon ? 1 : 3;
-export const pageLabel = d => d.isDevilDungeon ? '3 листа' : '5 листов';
+export function dungeonLock(d,p) {
+  return restriction(d.continent,p) ||
+    ((p.devilPartsDefeated||0)<(d.requiresDevilPart||0) ? 'Сначала победите часть '+d.requiresDevilPart+' Души Дьявола' : '');
+}
+
+// Three story pages, eleven four-page dungeons and the three-page Sun Temple.
+export const bossPages = d => d?.id==='dungeon_sun_temple'?1:2;
+export const pageLabel = d => (2+bossPages(d))+' листа';
 
 export function migrateJourney(p) {
+  if (p.devilDefeated) p.devilPartsDefeated=3;
   p.portals = [...new Set([...(p.portals || []), ...p.clearedDungeons,
     ...DUNGEONS.filter(d=>p.dungeonMinibosses.some(key=>key.startsWith(d.id+'_'))).map(d=>d.id)])];
   // Old saves only recorded the highest altar index. Do not infer completion

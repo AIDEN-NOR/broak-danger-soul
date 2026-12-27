@@ -63,13 +63,16 @@ export class CombatAndSpecSystem {
       if (combo) {
         enemy.lastElement = null;
         const comboDmg = Math.round(baseDamage * combo.mult);
+        g.battle?.art.reaction(enemy.pos,combo);
+        if(combo.id==='bloodburst')g.player.hp=Math.min(g.player.maxHp,g.player.hp+Math.ceil(comboDmg*.18));
         sound.playRiftBurst();
         g.spawnShockwave(enemy.pos, combo.aoeRadius, combo.color);
         g.spawnBurst(enemy.pos.clone().add(new THREE.Vector3(0, 2.0, 0)), combo.color, 36);
         g.spawnFloatingText(enemy.pos.clone().add(new THREE.Vector3(0, 3.6, 0)), combo.name, 'crit');
         g.enemies.forEach((e) => {
           if (e.alive && e.pos.distanceTo(enemy.pos) <= combo.aoeRadius) {
-            g.damageEnemy(e, comboDmg, true, 'crit');
+            if(combo.id==='blackfire')e.shieldDown=g.elapsed+5;
+            if(!g.modalOpen)g.damageEnemy(e, comboDmg, true, 'reaction');
             if (!e.isBoss && combo.stun) e.stunTimer = Math.max(e.stunTimer, combo.stun);
           }
         });
@@ -80,6 +83,7 @@ export class CombatAndSpecSystem {
     }
     enemy.lastElement = element;
     enemy.lastElementTime = now;
+    g.battle?.art.status(enemy,element);
   }
 
   // Activate Temporary Dragon Form [U] when wearing full 4/4 Ancient Dragon Set!

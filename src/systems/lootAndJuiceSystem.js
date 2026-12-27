@@ -10,7 +10,7 @@ import { sound } from '../engine/audio.js';
 const RARITY_COLORS = {
   common: 0xe2e8f0,
   rare: 0x38bdf8,
-  epic: 0xc084fc,
+  epic: 0xfbbf24,
   legendary: 0xf97316
 };
 
@@ -81,13 +81,16 @@ export class LootAndJuiceSystem {
    * 40ms Hitstop + Giant Golden Crit / Finisher Juice
    */
   triggerCritJuice(pos, damage, isKill = false) {
-    this.hitstopTimer = isKill ? 0.055 : 0.038;
+    this.hitstopTimer = Math.max(this.hitstopTimer,isKill ? 0.075 : 0.038);
     if (this.game.cameraShake !== false) {
       this.game.shakeTimer = Math.max(this.game.shakeTimer || 0, isKill ? 0.28 : 0.14);
     }
     if (pos) {
       const topPos = pos.clone().add(new THREE.Vector3(0, 2.7, 0));
-      this.game.spawnFloatingText?.(topPos, isKill ? `💀 ДОБИВАНИЕ! ${Math.round(damage)}` : `💥 КРИТ! ${Math.round(damage)}`, 'crit');
+      if(isKill&&(!this.nextMark||this.game.elapsed>=this.nextMark)){
+        this.game.spawnFloatingText?.(topPos,'✦ Победа','crit');
+        this.nextMark=this.game.elapsed+.38;
+      }
       this.game.spawnBurst?.(pos.clone().add(new THREE.Vector3(0, 1.4, 0)), isKill ? 0xffaa00 : 0xffe466, isKill ? 28 : 16);
     }
   }

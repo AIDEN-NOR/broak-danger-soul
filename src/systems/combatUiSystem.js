@@ -3,7 +3,7 @@ import * as THREE from 'three';
 /**
  * CombatUiSystem (v0.28)
  * - Boss AoE Ground Telegraphs (glowing expanding red circles/cones on ground 1.5s before impact)
- * - Target Lock-on ([Tab]) + WoW/Aion Top Target Frame (HP, Stagger, Phase, Elemental Debuffs)
+ * - Target Lock-on ([L]) + WoW/Aion Top Target Frame (HP, Stagger, Phase, Elemental Debuffs)
  * - Quick-Potion Hotbar ([Q] Heal, [B] Mana, [V] Anti-Burn) with live counts & timers
  * - Hellfire Screen Vignette (-10 HP/s burn FX) + 3D Icy Frost Barrier around hero when Anti-Burn is active
  */
@@ -81,7 +81,7 @@ export class CombatUiSystem {
       tf.innerHTML = `
         <div class="tf-top">
           <span class="tf-name" id="tf-name">Цель</span>
-          <span class="tf-tag" id="tf-tag">[Tab] Захват</span>
+          <span class="tf-tag" id="tf-tag">[L] Захват</span>
         </div>
         <div class="tf-bar">
           <div class="tf-fill" id="tf-fill" style="width:100%"></div>
@@ -283,7 +283,7 @@ export class CombatUiSystem {
         const distEl = document.getElementById('tf-dist');
         const stEl = document.getElementById('tf-status');
         if (nameEl) nameEl.textContent = target.name || 'Противник';
-        if (tagEl) tagEl.textContent = target === this.game.selectedTarget ? '🎯 ЗАХВАТ [Tab]' : (target.isBoss ? '👑 БОСС' : '⚔️ ВРАГ');
+        if (tagEl) tagEl.textContent = target === this.game.selectedTarget ? (this.game.lockOn ? '🎯 Захвачено [L]' : 'Tab · сменить / L · захват') : (target.isBoss ? '👑 БОСС' : '⚔️ ВРАГ');
         if (fillEl) fillEl.style.width = `${pct.toFixed(1)}%`;
         if (hpEl) hpEl.textContent = `${Math.ceil(target.hp)} / ${Math.ceil(target.maxHp)}`;
         if (distEl) distEl.textContent = `Дистанция: ${dist}м`;

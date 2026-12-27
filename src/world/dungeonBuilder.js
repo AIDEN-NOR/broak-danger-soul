@@ -47,7 +47,7 @@ export function buildDungeonInstance(dungeonDef, textures, models) {
   // Narrow approaches, broad arenas and longer sanctuaries share door anchors.
   const [entry,arena,length] = [
     [26,32,28],[34,36,32],[30,28,38],[38,28,34],[26,38,28],
-    [36,26,38],[40,36,36],[28,40,28],[34,34,40],[38,40,34]
+    [36,26,38],[40,36,36],[28,40,28],[34,34,40],[38,40,34],[34,38,38],[40,36,36]
   ][dungeonDef.index-1];
   rooms[0].w = entry;
   rooms[1].w = rooms[3].w = arena;

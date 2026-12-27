@@ -2,7 +2,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const MODEL_PATHS = {
+  pantheon:'./assets/models/pantheon.glb',
+  ascension:'./assets/models/ascension.glb',
+  towns:'./assets/models/towns.glb',
   hero: './assets/models/hero.glb',
+  scribe: './assets/models/scribe.glb',
   hermit: './assets/models/hermit.glb',
   boss_serpent: './assets/models/boss_serpent.glb',
   devil_boss: './assets/models/devil_boss.glb',

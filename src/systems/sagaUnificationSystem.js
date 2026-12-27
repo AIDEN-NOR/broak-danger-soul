@@ -1,3 +1,8 @@
+import {norseChapter} from '../game/pantheon.js';
+import { CONTINENTS } from '../data/continents.js';
+import { DUNGEONS } from '../data/dungeons.js';
+import { SEVEN_DRAGONS } from '../data/dragons.js';
+import { regionAt, restriction } from '../game/journey.js';
 import * as THREE from 'three';
 
 /**
@@ -65,7 +70,7 @@ export class SagaUnificationSystem {
 
     const btn = document.createElement('button');
     btn.id = 'btn-saga-roadmap';
-    btn.textContent = '🧭 Путь Саги (7 Глав)';
+    btn.textContent = '🧭 Путь Саги · 8 глав';
     btn.addEventListener('click', () => this.openModal());
     document.body.appendChild(btn);
 
@@ -119,70 +124,43 @@ export class SagaUnificationSystem {
   }
 
   getChapters() {
-    const pl = this.game.player || {};
-    const pr = this.game.progress || {};
-    const rep = pl.reputation || {};
-    const dragons = (pr.defeatedDragons || []).length;
-    const parts = pr.devilPartsDefeated || 0;
-    const fortZ = 245;
-
+    const g=this.game, p=g.progress, pl=g.player;
+    const at=(obj,label)=>{
+      const pos=obj?.root?.position || obj?.pos || obj;
+      return pos && {x:pos.x,z:pos.z,label};
+    };
+    const king=at(g.king,'Всеволод');
+    const peace=p.peaceStep;
+    const diplomat=peace===1 || peace===3.5 ? at(g.jarl,'Рагнар') :
+      peace===2 && p.advisorTaskStarted ? at(g.world.provocateurPos,'Агент Малгора') :
+      peace===2 || peace===3 ? at(g.demonAdvisor,'Малгор') : king;
+    const ship=p.shipStep;
+    const builder=!ship ? at(g.emperor,'Император') : ship===2 || ship===3 ?
+      at(g.askeladd,'Аскелад') : at(g.scientist,'Архип');
+    const altar=g.world.skyAltars.find(a=>a.index===p.skyQuestStep);
+    const dragon=SEVEN_DRAGONS.find(d=>!p.defeatedDragons.includes(d.id));
+    const armor=pl.inventory.includes('craft_dragon_armor_enchanted');
+    const parts=p.devilPartsDefeated||0;
+    const chapter=(id,title,desc,done,target,progressText)=>({
+      id,title,desc,done:!!done,target:target && {...target,chapter:id},progressText
+    });
     return [
-      {
-        id: 'ch1',
-        title: 'Глава I · Пробуждение, Савва и Княжий Форт',
-        desc: 'Поговори с Отшельником и Торговцем Саввой, доберись до Княжьего Форта и спаси священника.',
-        done: Boolean(pr.priestSaved || (pl.level || 1) >= 4),
-        progressText: pr.priestSaved ? 'Завершено ✓' : `Уровень ${pl.level || 1} · Иди на юг к Форту`,
-        target: { x: 0, z: fortZ, label: 'Княжий Форт' }
-      },
-      {
-        id: 'ch2',
-        title: 'Глава II · Примирение I и II Королевств',
-        desc: 'Набери 100% доверия Руси и Ледяного Северограда, раскрой Малгора и получи 2 Артефакта Мира.',
-        done: Boolean(pl.peaceArtifacts || ((rep.rus || 0) >= 100 && (rep.ice || 0) >= 100)),
-        progressText: `Русь: ${rep.rus || 0}% · Североград: ${rep.ice || 0}%`,
-        target: { x: -420, z: -40, label: 'Ледяной Североград' }
-      },
-      {
-        id: 'ch3',
-        title: 'Глава III · Пират Аскелад, Архип и «Ковчег Небес»',
-        desc: 'Реши конфликт III Королевства с пиратами, построй Летучий Корабль и отбей налёт на палубе.',
-        done: Boolean(pr.shipBuilt || ((rep.gold || 0) >= 100 && (rep.pirates || 0) >= 100)),
-        progressText: `Солнцеград: ${rep.gold || 0}% · Пираты: ${rep.pirates || 0}%`,
-        target: { x: 420, z: -20, label: 'Золотой Солнцеград' }
-      },
-      {
-        id: 'ch4',
-        title: 'Глава IV · Небесные Острова Бога → Дар Крыльев 🪽',
-        desc: 'Улети на Ковчеге к Богу, заслужи 100% Уважения Небес и получи Крылья Архангела [Space×2]!',
-        done: Boolean((rep.god || 0) >= 100 || pr.godGiftWings),
-        progressText: `Уважение Бога: ${rep.god || 0}% / 100%`,
-        target: { x: 0, z: -220, label: 'Небесные Острова' }
-      },
-      {
-        id: 'ch5',
-        title: 'Глава V · Охота на 8 Древних Драконов и Драконья Броня',
-        desc: 'Победи 8 Древних Драконов и выкуй Драконью Броню в окне Крафта [P] перед походом в Ад.',
-        done: dragons >= 8,
-        progressText: `Побеждено драконов: ${dragons} / 8 🐉`,
-        target: { x: -180, z: 180, label: 'Логово Драконов' }
-      },
-      {
-        id: 'ch6',
-        title: 'Глава VI · Пекло Ада и Части I–II Души Дьявола',
-        desc: 'Скрафти 🧊 Зелья Против Горения (-10 HP/с) и победи первые две части Души Дьявола.',
-        done: parts >= 2,
-        progressText: `Повержено частей: ${parts} / 2 😈`,
-        target: { x: 0, z: -640, label: 'Врата Ада' }
-      },
-      {
-        id: 'ch7',
-        title: 'Глава VII · Пылающая Изба · Истинный Отшельник-Дьявол',
-        desc: 'Вернись на горящую стартовую локацию, победи Третью Часть Дьявола и верни Обложку Библии!',
-        done: Boolean(pr.devilDefeated && pl.hasBibleCover),
-        progressText: `Листы Библии: ${pl.pagesCount || 0} / 50 📜 · Обложка: ${pl.hasBibleCover ? 'Да ✓' : 'Нет'}`,
-        target: { x: 0, z: 0, label: 'Пылающая Изба Отшельника' }
-      }
+      chapter('ch1','I · Пробуждение','Получите лист у Отшельника, спасите священника и заберите награду короля.',
+        p.hermitPageClaimed && p.priestDefeated && p.kingRewardClaimed,
+        !p.hermitPageClaimed ? at(g.hermit,'Отшельник') : !p.priestDefeated ?
+        at(g.enemies.find(e=>e.isPriestBoss) || CONTINENTS.rus.castle,'Церковь Форта') : king,
+        p.priestDefeated?'Священник спасён':'Церковь на востоке Форта'),
+      chapter('ch2','II · Перемирие','Возьмите грамоту у Всеволода. Разоблачите Малгора и верните договор.',peace>=5,diplomat,'Переговоры · '+peace+'/5'),
+      chapter('ch3','III · Ковчег Небес','Договоритесь с пиратами и постройте корабль у Архипа. Защита палубы доступна отдельно.',ship>=5,builder,'Постройка · '+ship+'/5'),
+      norseChapter(p),
+      chapter('ch4','IV · Крылья','От Престола пройдите три алтаря по порядку, победите стража и вернитесь за крыльями.',p.godGiftWings,
+        altar ? at(altar,altar.title) : at(g.world.godThronePos,'Престол'), 'Алтари · '+p.altars.length+'/3'),
+      chapter('ch5','V · Драконья броня','Победите восемь драконов. Выкуйте и зачаруйте броню [P], затем наденьте её [I].',!dragon && armor,
+        dragon ? at(dragon,dragon.name) : null,'Драконы · '+p.defeatedDragons.length+'/8'),
+      chapter('ch6','VI · Пекло','Пройдите три выбора и победите две части Дьявола в залах X и XI.',parts>=2,
+        at(DUNGEONS[parts?10:9].portal,parts?'Затонувшая Бездна':'Чертоги Гнева'),'Печати · '+Math.min(parts,2)+'/2'),
+      chapter('ch7','VII · Горящая изба','Вернитесь на Русь. Войдите в портал XII у избы и верните обложку.',p.devilDefeated && pl.hasBibleCover,
+        at(DUNGEONS[11].portal,'Портал у избы'),'Листы · '+pl.pagesCount+'/50')
     ];
   }
 
@@ -219,7 +197,7 @@ export class SagaUnificationSystem {
             <div style="font-size:12px;color:#cbd5e1;margin-top:3px">${ch.desc}</div>
             <div style="font-size:11.5px;color:#93c5fd;margin-top:4px;font-weight:700">${ch.progressText}</div>
           </div>
-          <button class="saga-btn" data-guide="${ch.id}">✨ Вести лучом</button>
+          ${ch.target && (ch.done || ch===firstActive || ch.id==='odin') ? '<button class="saga-btn" data-guide="'+ch.id+'">✨ Вести лучом</button>' : ''}
         </div>
       `;
     }).join('');
@@ -250,10 +228,18 @@ export class SagaUnificationSystem {
       return;
     }
 
-    const dx = this.guideTarget.x - p.x;
-    const dz = this.guideTarget.z - p.z;
-    const dist = Math.hypot(dx, dz);
-    if (dist < 10) {
+    const target=this.guideTarget;
+    const here=regionAt(p.x,p.z), there=regionAt(target.x,target.z);
+    const transfer=here && there && here!==there;
+    const next=transfer ? CONTINENTS[here].dock : target;
+    const dx=next.x-p.x, dz=next.z-p.z, dist=Math.hypot(dx,dz);
+    if (transfer && dist<10) {
+      this.trailOrbs.forEach(o=>o.visible=false);
+      pill.style.display='block';
+      pill.textContent=restriction(there,this.game.progress) || 'Пристань [E] → '+CONTINENTS[there].name;
+      return;
+    }
+    if (dist < (target.chapter==='odin'?3:10)) {
       this.game.showBanner?.(`🎯 Вы прибыли к цели: «${this.guideTarget.label}»!`);
       this.setGuideTarget(null);
       return;
@@ -261,7 +247,7 @@ export class SagaUnificationSystem {
 
     if (pill) {
       pill.style.display = 'block';
-      pill.textContent = `✨ ${this.guideTarget.label} · ${Math.round(dist)}м`;
+      pill.textContent = `✨ ${transfer?'Пристань → ':''}${this.guideTarget.label} · ${Math.round(dist)}м`;
     }
 
     const nx = dx / dist;

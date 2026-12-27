@@ -2,11 +2,11 @@
 import { sound } from '../engine/audio.js';
 
 export const DEFAULT_SETTINGS = {
-  quality: 'high',       // 'low' | 'medium' | 'high'
+  quality: 'medium',       // 'low' | 'medium' | 'high'
   drawDistance: 460,     // 220..750
   shadows: true,
   foliageDensity: 1.0,   // 0.3..1.0
-  cameraShake: true,
+  cameraShake: true, battleFx:1,
   mouseSensitivity: 1.0, // 0.4..2.0
   musicVolume: 0.7,      // 0..1
   sfxVolume: 0.85,       // 0..1
@@ -62,11 +62,16 @@ export class SettingsAndPerfSystem {
 
     // 1. Graphics Quality & Pixel Ratio
     if (g.renderer) {
-      const pr = s.quality === 'low' ? 0.75 : s.quality === 'medium' ? 1.0 : Math.min(window.devicePixelRatio || 1, 1.8);
-      g.renderer.setPixelRatio(pr);
+      const cap=s.quality==='low'?800000:s.quality==='medium'?1600000:3200000;
+      const pr=Math.min(Math.sqrt(cap/Math.max(1,innerWidth*innerHeight)),s.quality==='low'?.75:s.quality==='medium'?1:Math.min(devicePixelRatio,1.5));
+      if(g.renderer.getPixelRatio()!==pr)g.renderer.setPixelRatio(pr);
+      g.composer.setPixelRatio(pr);
+      g.renderer.shadowMap.autoUpdate=false;
+      g.renderer.shadowMap.needsUpdate=true;
       g.renderer.shadowMap.enabled = !!s.shadows && s.quality !== 'low';
     }
     if (g.bloomPass) {
+      g.bloomPass.enabled=s.quality==='high';
       g.bloomPass.strength = s.quality === 'low' ? 0 : s.quality === 'medium' ? 0.25 : 0.42;
     }
 
@@ -145,6 +150,7 @@ export class SettingsAndPerfSystem {
       <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;align-items:center">
         <label style="color:#efe5d4;font-size:13px"><input id="set-shadows" type="checkbox" ${s.shadows?'checked':''}/> Тени</label>
         <label style="color:#efe5d4;font-size:13px"><input id="set-shake" type="checkbox" ${s.cameraShake?'checked':''}/> Тряска камеры</label>
+        <label style="color:#efe5d4">Эффекты боя и камеры <input id="set-fx" type="range" min="0" max="1" step="0.1" value="${s.battleFx}"></label>
         <button id="btn-fullscreen" class="fantasy-btn small-btn">⛶ Полноэкранный режим</button>
         <button id="btn-export-save" class="fantasy-btn small-btn">💾 Скачать сейв (.json)</button>
         <button id="btn-import-save" class="fantasy-btn small-btn">📂 Загрузить сейв (.json)</button>
@@ -169,7 +175,8 @@ export class SettingsAndPerfSystem {
     bind('set-ui', (e) => { s.uiScale = Number(e.target.value); document.getElementById('val-ui').textContent = `${Math.round(s.uiScale*100)}%`; this.applyAll(); this.save(); });
     bind('set-fol', (e) => { s.foliageDensity = Number(e.target.value); document.getElementById('val-fol').textContent = `${Math.round(s.foliageDensity*100)}%`; this.save(); });
     document.getElementById('set-shadows')?.addEventListener('change', (e) => { s.shadows = e.target.checked; this.applyAll(); this.save(); });
-    document.getElementById('set-shake')?.addEventListener('change', (e) => { s.cameraShake = e.target.checked; this.save(); });
+    document.getElementById('set-fx')?.addEventListener('input',e=>{s.battleFx=Number(e.target.value);this.save()});
+    document.getElementById('set-shake')?.addEventListener('change', (e) => { s.cameraShake = this.game.cameraShake = e.target.checked; localStorage.setItem('bds_camera_shake',s.cameraShake?'on':'off'); this.save(); });
     document.getElementById('btn-fullscreen')?.addEventListener('click', () => {
       if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
       else document.exitFullscreen?.();

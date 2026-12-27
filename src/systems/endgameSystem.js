@@ -16,7 +16,7 @@ export class EndgameSystem {
   // Evaluate which of the 4 Endings the player achieved!
   getUnlockedEnding() {
     const g = this.game;
-    if (g.player.pagesCount >= 50 && g.progress.devilDefeated && g.progress.soulRestored) {
+    if (g.player.pagesCount >= 50 && g.player.hasBibleCover && g.progress.devilDefeated && g.progress.soulRestored) {
       return ENDINGS.find((e) => e.id === 'true_ending');
     }
     if (g.player.moralPath === 'dark' || (g.stats?.darkPowerUses || 0) >= 5) {
@@ -158,7 +158,7 @@ export class EndgameSystem {
   startNewGamePlus() {
     const g = this.game;
     if (!g.progress.devilDefeated) {
-      return g.showBanner('🔒 Новая Игра+ откроется после победы над Дьяволом на 4-м континенте!');
+      return g.showBanner('🔒 Новая Игра+ откроется после победы над третьей частью Дьявола у избы!');
     }
     if (!g.saveGame({newCampaign:true})) return false;
     // Do not let visibilitychange or pagehide write the old run over NG+.

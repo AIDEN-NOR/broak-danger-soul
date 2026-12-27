@@ -1,0 +1,70 @@
+import {createEnemyModel} from '../entities/models.js';
+import {sound} from '../engine/audio.js';
+
+export function beginTrial(g){
+  if(g.progress.opening!=='hunt' || g.enemies.some(e=>e.warden))return;
+  const model=createEnemyModel('elite_knight',g.models);
+  const pos=g.player.pos.clone().set(23,g.getGroundY(23,28),28);
+  model.root.position.copy(pos);
+  g.scene.add(model.root);
+  g.registerEnemy({id:'cinder_warden',name:'Смотритель Пепла',warden:true,
+    hp:310,maxHp:310,level:2,xp:120,damage:14,goldMin:25,goldMax:35,
+    attackTimer:1.6,attackCooldown:2.6,attackRange:3.7,aggroRange:13,speed:2.7,
+    alive:true,isBoss:true,isElite:true,phase:1,hitFlash:0,stunTimer:0,specialTimer:6,
+    model,pos,home:pos.clone()});
+}
+
+export function rescue(g){
+  if(g.progress.opening!=='rescue'||g.activeDungeon||g.player.dead)return;
+  g.life.localVillage();
+  g.modalOpen=true;
+  const u=g.ui;
+  u.dialogueModal.classList.remove('hidden');
+  u.dialogueAvatar.textContent='✧';
+  u.dialogueSpeaker.textContent='Послушник Фома';
+  u.dialogueRole.textContent='Редкая награда · Печать уцелевшего храма (+24 HP, +4 урона)';
+  u.dialogueText.textContent='«В мешке стража последнее лекарство. Моя сестра обожглась, когда мы бежали из храма. Отдашь его мне?»';
+  u.dialogueChoices.replaceChildren();
+  for(const [id,title] of [['mercy','Отдать лекарство · +20 к репутации Руси'],['profit','Продать лекарство · +65 золота, −10 к репутации']]){
+    const b=document.createElement('button');
+    b.className='fantasy-btn';b.textContent=title;
+    b.onclick=()=>{
+      if(g.progress.opening!=='rescue')return;
+      g.progress.opening=id;
+      const city=g.life.data.cities.village;
+      city.rep=Math.max(-100,Math.min(100,city.rep+(id==='mercy'?20:-10)));
+      if(id==='mercy')g.awardReputation('rus',20);
+      else {g.player.gold+=65;g.player.reputation.rus=Math.max(0,g.player.reputation.rus-10);}
+      u.dialogueModal.classList.add('hidden');
+      g.modalOpen=false;
+      g.player.invulnTimer=3;
+      g.saveGame();
+      g.showBanner(id==='mercy'?'Фома запомнит твою помощь. Путь к часовне открыт.':'Фома уходит без лекарства. Серафим ждёт у часовни.');
+    };
+    u.dialogueChoices.append(b);
+  }
+}
+export function defeatWarden(g){
+  g.progress.opening='rescue';
+  g.gainXp(120);
+  if(!g.player.inventory.includes('temple_sigil'))g.player.inventory.push('temple_sigil');
+  g.equipItem('temple_sigil');
+  g.clearTelegraphs();
+  g.spells.clear();
+  g.player.hp=g.player.maxHp;
+  sound.playQuestComplete();
+  g.saveGame();
+  rescue(g);
+}
+export function openingTarget(g){
+  if(g.activeDungeon||g.progress.opening!=='hunt')return;
+  const e=g.enemies.find(v=>v.warden&&v.alive);
+  if(!e)return;
+  const d=e.pos.distanceTo(g.player.pos);
+  g.ui.storyStepTitle.textContent='Пролог · Смотритель Пепла';
+  g.ui.storyStepObj.textContent=d>15?'Иди по следу к часовне. Стреляй [X] с расстояния.':
+    e.casting||g.telegraphs.some(t=>t.owner===e||t.label===e.name)?'Выйди из красного круга рывком [Shift] или парируй [ПКМ]':
+    g.player.hp<g.player.maxHp*.5?'Восстанови здоровье [6] или выпей зелье [F]':
+    d>5?'Попробуй [2] вблизи врага, затем нажми [3].':'Удерживай [1] для серии. Четвёртый удар ломает защиту.';
+  return e.pos;
+}

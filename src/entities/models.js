@@ -1,22 +1,23 @@
+import {staffClips} from './combatMotion.js';
 import * as THREE from 'three';
 import { cloneModelScene } from '../engine/assetLoader.js';
 
 // Pro CC0 KayKit animated character & creature wrappers + visible 3D weapon switching on Hero
 
-function buildAnimController(meshRoot, gltf) {
+function buildAnimController(meshRoot, gltf, extra=[]) {
   if (!meshRoot || !gltf || !gltf.animations || gltf.animations.length === 0) {
     return { mixer: null, playAnim: () => {} };
   }
   const mixer = new THREE.AnimationMixer(meshRoot);
   const actions = {};
-  gltf.animations.forEach((clip) => {
+  [...gltf.animations,...extra].forEach((clip) => {
     actions[clip.name] = mixer.clipAction(clip);
   });
 
   let current = null;
   const playAnim = (name, fade = 0.14, loopOnce = false) => {
     const act = actions[name] || actions.Idle;
-    if (!act || current === act) return;
+    if (!act || (current===act && !name.startsWith('Staff'))) return;
     if (current) current.fadeOut(fade);
     act.reset();
     act.setLoop(loopOnce ? THREE.LoopOnce : THREE.LoopRepeat, loopOnce ? 1 : Infinity);
@@ -57,7 +58,7 @@ export function createHeroModel(models) {
   let weaponMount = null;
   let currentWeaponMesh = null;
 
-  const { mixer, playAnim } = buildAnimController(meshRoot, gltf);
+  const { mixer, playAnim } = buildAnimController(meshRoot,gltf,staffClips(gltf?.animations || []));
 
   if (meshRoot) {
     meshRoot.scale.setScalar(1.05);
@@ -78,7 +79,7 @@ export function createHeroModel(models) {
 
     // 2. Iconic Curved Glowing Demonic Horn on Head bone
     const headBone = meshRoot.getObjectByName('head');
-    if (headBone) {
+    if (headBone && !models.scribe) {
       const hornMat = new THREE.MeshStandardMaterial({
         color: 0x26080a,
         emissive: 0xc92212,
@@ -95,7 +96,7 @@ export function createHeroModel(models) {
     }
 
     // 3. Burned Right Hand Ember Glow
-    const rightHandBone = meshRoot.getObjectByName('handslot.r') || meshRoot.getObjectByName('hand.r');
+    const rightHandBone = meshRoot.getObjectByName('handslot.r') || meshRoot.getObjectByName('handslotr') || meshRoot.getObjectByName('handr');
     if (rightHandBone) {
       const emberOrb = new THREE.Mesh(
         new THREE.SphereGeometry(0.14, 10, 10),
@@ -109,7 +110,7 @@ export function createHeroModel(models) {
     }
 
     // 4. Visible 3D Weapon Mount on Left Hand bone!
-    weaponMount = meshRoot.getObjectByName('handslot.l') || meshRoot.getObjectByName('hand.l') || root;
+    weaponMount = meshRoot.getObjectByName('handslot.l') || meshRoot.getObjectByName('handslotl') || meshRoot.getObjectByName('handl') || root;
 
     // 5. Luminous Spectral Archangel Wings on Chest bone
     const chestBone = meshRoot.getObjectByName('chest') || root;
@@ -134,8 +135,8 @@ export function createHeroModel(models) {
       for (let i = 0; i < 6; i++) {
         const len = 2.2 - i * 0.2;
         const feather = new THREE.Mesh(new THREE.ConeGeometry(0.17 - i * 0.016, len, 5), mat);
-        feather.rotation.z = side * (1.02 + i * 0.19);
-        feather.position.set(side * (1.0 + i * 0.13), 0.48 - i * 0.22, -0.14 * i);
+        feather.rotation.z = -side * (.84 + i * .24);
+        feather.position.set(side * (.55 + Math.sin(.84+i*.24)*len*.49), .31+Math.cos(.84+i*.24)*len*.49-i*.13, -.09*i);
         w.add(feather);
       }
       return w;
@@ -185,6 +186,7 @@ export function createHeroModel(models) {
   root.add(armorVisualGroup);
 
   const setArmorVisual = (relicId, weaponId) => {
+    if (models.scribe) return;
     const isAbyss = weaponId === 'abyss_blade';
     const isDragon = relicId === 'craft_dragon_armor_enchanted' || relicId === 'craft_dragon_armor' || weaponId === 'dragon_flame_staff' || relicId === 'amber_cloak';
     const isGold = relicId === 'gold_aegis';
@@ -353,7 +355,7 @@ export function createScientistModel(models) {
   return { root, mixer, playAnim, halo, orb };
 }
 
-export function createVillagerModel(models) {
+export function createVillagerModel(models,role='citizen') {
   const root = new THREE.Group();
   const gltf = models.villager;
   const meshRoot = cloneModelScene(gltf, true);
@@ -362,6 +364,9 @@ export function createVillagerModel(models) {
     meshRoot.scale.setScalar(1.0);
     root.add(meshRoot);
   }
+  dressTown(root,models,role==='guard'?'Helm':'Hat',.94);
+  if(role!=='citizen')dressTown(root,models,'Cape',.48);
+  if(role==='guard')dressTown(root,models,'Shield',.5);
   return { root, mixer, playAnim };
 }
 
@@ -780,6 +785,8 @@ export function createEnemyModel(type, models, modelOverrideKey = null) {
     root.add(meshRoot);
   }
 
+  if(type==='imp'||type==='wolf'||type==='wolf_leader')dressTown(root,models,'Horns',.87);
+  if(type==='elite_knight')dressTown(root,models,'Shield',.5);
   if (type === 'boss_serpent') {
     const bossGlow = new THREE.PointLight(0xff4214, 7.5, 26);
     bossGlow.position.set(0, 4.6, 1.2);
@@ -798,4 +805,17 @@ export function createEnemyModel(type, models, modelOverrideKey = null) {
   }
 
   return { root, meshRoot: meshRoot || root, mixer, playAnim, baseScale };
+}
+
+function dressTown(root,models,name,h){
+  const piece=models.towns?.scene.getObjectByName('Town'+name)?.clone();
+  if(!piece||!root.children.length)return;
+  const bounds=new THREE.Box3().setFromObject(root);
+  const height=bounds.max.y-bounds.min.y;
+  if(!Number.isFinite(height))return;
+  piece.scale.setScalar(height*.48);
+  piece.position.set(name==='Shield'?-height*.23:0,bounds.min.y+h*height,name==='Shield'?height*.22:0);
+  root.add(piece);
+  const head=root.getObjectByName('head');
+  if(head&&['Hat','Helm','Horns'].includes(name))head.attach(piece);
 }

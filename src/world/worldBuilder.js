@@ -1,3 +1,4 @@
+import {buildHearths} from './hearths.js';
 import { createWeather } from './weather.js';
 import { createStream } from './stream.js';
 import { TILE_SIZE } from '../data/frontier.js';
@@ -9,6 +10,32 @@ import { buildContinentsAndOcean } from './continentsBuilder.js';
 import { cloneModelScene } from '../engine/assetLoader.js';
 
 // Multi-Continent Stylized Slavic RPG World: Ocean + 4 Continents + Floating Sky Islands!
+const locs = [
+  [WORLD_LOCATIONS.royalCity, 62, 0.3],
+  [CONTINENTS.ice.castle, 60, 0.4],
+  [CONTINENTS.gold.castle, 60, 0.4],
+  [{x:700,z:94},68,.4],
+  [{x:700,z:51},34,.4],
+  [{x:34,z:64},31,.3],
+  [CONTINENTS.devil.castle, 52, 0.5],
+  [CONTINENTS.rus.dock, 16, 0.4],
+  [CONTINENTS.ice.dock, 16, 0.4],
+  [CONTINENTS.gold.dock, 16, 0.4],
+  [CONTINENTS.devil.dock, 16, 0.4],
+  [WORLD_LOCATIONS.hermitHut, 16, 0.2],
+  [WORLD_LOCATIONS.chapel, 15, 0.35],
+  [WORLD_LOCATIONS.westCastle, 22, 0.4],
+  [WORLD_LOCATIONS.pogostCastle, 22, 0.35],
+  [WORLD_LOCATIONS.ancientShrine, 13, 0.45],
+  [WORLD_LOCATIONS.wolfDen, 16, 0.35],
+  [WORLD_LOCATIONS.goldenGrove, 18, 0.45],
+  [WORLD_LOCATIONS.frostPass, 18, 0.65],
+  [WORLD_LOCATIONS.bossCastle, 26, 0.55]
+];
+for (const d of DUNGEONS) {
+  locs.push([d.portal, 16, 0.4]);
+}
+
 export function getTerrainHeight(x, z) {
   // Floating Sky Islands (Kingdom of God, y = +85!)
   const sky = CONTINENTS.sky;
@@ -28,35 +55,14 @@ export function getTerrainHeight(x, z) {
   }
   if (islandMask <= 0.001) return -6.5;
 
-  const locs = [
-    [WORLD_LOCATIONS.royalCity, 62, 0.3],
-    [CONTINENTS.ice.castle, 60, 0.4],
-    [CONTINENTS.gold.castle, 60, 0.4],
-    [CONTINENTS.devil.castle, 52, 0.5],
-    [CONTINENTS.rus.dock, 16, 0.4],
-    [CONTINENTS.ice.dock, 16, 0.4],
-    [CONTINENTS.gold.dock, 16, 0.4],
-    [CONTINENTS.devil.dock, 16, 0.4],
-    [WORLD_LOCATIONS.hermitHut, 16, 0.2],
-    [WORLD_LOCATIONS.chapel, 15, 0.35],
-    [WORLD_LOCATIONS.westCastle, 22, 0.4],
-    [WORLD_LOCATIONS.pogostCastle, 22, 0.35],
-    [WORLD_LOCATIONS.ancientShrine, 13, 0.45],
-    [WORLD_LOCATIONS.wolfDen, 16, 0.35],
-    [WORLD_LOCATIONS.goldenGrove, 18, 0.45],
-    [WORLD_LOCATIONS.frostPass, 18, 0.65],
-    [WORLD_LOCATIONS.bossCastle, 26, 0.55]
-  ];
-  for (const d of DUNGEONS) {
-    locs.push([d.portal, 16, 0.4]);
-  }
-
+  if(Math.abs(x+22)<14&&Math.abs(z-55)<6)return 1.2;
   let h =
     Math.sin(x * 0.042) * Math.cos(z * 0.042) * 2.2 +
     Math.sin(x * 0.095 + z * 0.075) * 0.65 +
     Math.cos(x * 0.022 - z * 0.028) * 1.3;
 
   for (const [loc, radius, targetH] of locs) {
+    if(Math.abs(x-loc.x)>=radius||Math.abs(z-loc.z)>=radius)continue;
     const dist = Math.hypot(x - loc.x, z - loc.z);
     if (dist < radius) {
       const t = Math.max(0, Math.min(1, (dist - radius * 0.52) / (radius * 0.48)));
@@ -91,7 +97,7 @@ function getPathFactor(x, z) {
   return Math.max(0, Math.min(1, 1 - (d - 2.3) / 3.0));
 }
 
-export function buildWorld(scene, textures, models) {
+export async function buildWorld(scene, textures, models,breathe) {
   const animatedProps = [];
 
   // 1. Epic Sunset-Twilight Sky Dome + Volumetric Clouds
@@ -176,7 +182,8 @@ export function buildWorld(scene, textures, models) {
   sunLight.shadow.camera.near = 10;
   sunLight.shadow.camera.far = 280;
   sunLight.shadow.bias = -0.0005;
-  const d = 115;
+  sunLight.shadow.normalBias=.035;
+  const d = 52;
   sunLight.shadow.camera.left = -d;
   sunLight.shadow.camera.right = d;
   sunLight.shadow.camera.top = d;
@@ -206,7 +213,8 @@ export function buildWorld(scene, textures, models) {
         `
         vec2 uvG = vWorldPos.xz * 0.13;
         vec2 uvD = vWorldPos.xz * 0.17;
-        vec3 cG = texture2D(uGrass, uvG).rgb;
+        vec3 cG = mix(texture2D(uGrass, uvG).rgb,texture2D(uGrass, uvG.yx*.37).rgb,.36);
+        cG *= vec3(.8,.96,.89);
         vec3 cD = texture2D(uDirt, uvD).rgb;
         vec3 cS = texture2D(uStone, uvD * 0.85).rgb;
         vec3 cA = texture2D(uAsh, uvD * 0.9).rgb;
@@ -268,7 +276,7 @@ export function buildWorld(scene, textures, models) {
   }
 
   // Helper to place props cleanly + register real 3D physical colliders for walls, houses, castles & trees!
-  const colliders = [];
+  const colliders = [],fragile=[];
   const COLLIDER_BASE_RADIUS = {
     castle_keep: 1.45,
     castle_church: 1.25,
@@ -285,7 +293,18 @@ export function buildWorld(scene, textures, models) {
     tree_birch: 0.8
   };
   const addProp = (modelKey, x, z, rotY = 0, scale = 1.0) => {
-    const m = cloneModelScene(models[modelKey]);
+    const town=models.towns?.scene;
+    const house=town&&/^city_(house|tavern|market)/.test(modelKey);
+    const m = house?new THREE.Group():cloneModelScene(models[modelKey]);
+    if(house){
+      for(const name of ['House',x<-350?'North':x>350?'Sun':'Rus',
+        modelKey==='city_tavern'?'Inn':modelKey==='city_market'?'Shop':null]){
+        if(!name)continue;
+        const part=town.getObjectByName('Town'+name).clone();
+        part.scale.setScalar(1/5.5);
+        m.add(part);
+      }
+    }
     if (!m) return null;
     m.position.set(x, getTerrainHeight(x, z) - 0.06, z);
     m.rotation.y = rotY;
@@ -294,19 +313,30 @@ export function buildWorld(scene, textures, models) {
     if (COLLIDER_BASE_RADIUS[modelKey]) {
       colliders.push({ x, z, r: COLLIDER_BASE_RADIUS[modelKey] * scale });
     }
+    if(['barrel','shrine_pillar','tree_birch','tree_pine'].includes(modelKey)){
+      if(COLLIDER_BASE_RADIUS[modelKey])m.userData.block=colliders.at(-1);
+      fragile.push(m);
+    }
     return m;
   };
 
+  await breathe();
   // 3. WIND-SWAYING CROSSED GRASS TUFTS (InstancedMesh)
   const makeCrossedTuftGeo = () => {
     const positions = [], normals = [], uvs = [], indices = [];
     let vOff = 0;
-    for (const ang of [0, Math.PI / 3, (2 * Math.PI) / 3]) {
-      const ca = Math.cos(ang), sa = Math.sin(ang), w = 0.24, h = 0.92;
-      const pts = [[-w * ca, 0, -w * sa], [w * ca, 0, w * sa], [-w * 0.5 * ca, h * 0.55, -w * 0.5 * sa + 0.06], [w * 0.5 * ca, h * 0.55, w * 0.5 * sa + 0.06], [0, h, 0.16]];
-      pts.forEach((p, idx) => { positions.push(...p); normals.push(0, 1, 0); uvs.push(idx % 2, p[1] / h); });
-      indices.push(vOff, vOff + 1, vOff + 2, vOff + 1, vOff + 3, vOff + 2, vOff + 2, vOff + 3, vOff + 4);
-      vOff += 5;
+    // A fan of curved blades with separate roots and asymmetric tips.
+    for (let i=0;i<7;i++) {
+      const a=i*2.4, x=Math.cos(a), z=Math.sin(a);
+      const h=.34+.32*(.5+.5*Math.sin(i*7));
+      const base=i*.043,w=.043+.014*(i%3);
+      for (const [rise,bend,side] of [[0,0,-1],[0,0,1],[.58,.08,-.62],[.58,.08,.62],[1,.29,0]]) {
+        positions.push(x*(base+bend)-z*w*side,h*rise,z*(base+bend)+x*w*side);
+        normals.push(0,1,0);
+        uvs.push(.5+.5*side,rise);
+      }
+      for (const n of [0,1,2,1,3,2,2,3,4]) indices.push(vOff+n);
+      vOff+=5;
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -315,16 +345,18 @@ export function buildWorld(scene, textures, models) {
     g.setIndex(indices);
     return g;
   };
+  const bend=new THREE.Vector3(0,0,-10);
   const grassUniforms = { uTime: { value: 0 } };
   const grassMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, side: THREE.DoubleSide });
   grassMat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = grassUniforms.uTime;
+    shader.uniforms.bend={value:bend};
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying float vBladeH;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBladeH = clamp(position.y / 0.92, 0.0, 1.0);\nvec4 iw = instanceMatrix * vec4(0.0,0.0,0.0,1.0);\nfloat sway = sin(uTime * 2.1 + iw.x * 0.35 + iw.z * 0.28) * 0.22 * vBladeH * vBladeH;\ntransformed.x += sway; transformed.z += sway * 0.6;');
+      .replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 bend;\nvarying float vBladeH;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBladeH = clamp(position.y / 0.65, 0.0, 1.0);\nvec4 iw = instanceMatrix * vec4(0.0,0.0,0.0,1.0);\nfloat sway = sin(uTime * 2.1 + iw.x * 0.35 + iw.z * 0.28) * 0.22 * vBladeH * vBladeH;\ntransformed.x += sway; transformed.z += sway * 0.6; vec2 delta=iw.xz-bend.xy; float impulse=max(0.,1.-abs(length(delta)-(uTime-bend.z)*10.)/2.)*max(0.,1.-length(delta)/9.); transformed.xz+=delta/(length(delta)+0.01)*impulse*vBladeH;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vBladeH;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(vec3(0.10,0.22,0.09), vec3(0.38,0.56,0.22), vBladeH);');
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(vec3(0.028,0.074,0.034), vec3(0.215,0.334,0.083), vBladeH);');
   };
 
   let seed = 7777;
@@ -339,12 +371,12 @@ export function buildWorld(scene, textures, models) {
     if (getPathFactor(x, z) > 0.22) continue;
     let blocked = false;
     for (const loc of Object.values(WORLD_LOCATIONS)) {
-      if (Math.hypot(x - loc.x, z - loc.z) < 14) { blocked = true; break; }
+      if (Math.hypot(x - loc.x, z - loc.z) < 8) { blocked = true; break; }
     }
     if (blocked) continue;
     dummy.position.set(x, getTerrainHeight(x, z) - 0.05, z);
     dummy.rotation.set(0, rand() * Math.PI * 2, 0);
-    const sc = 0.75 + rand() * 0.85;
+    const sc = 0.68 + rand() * 0.60;
     dummy.scale.set(sc, sc * (0.8 + rand() * 0.45), sc);
     dummy.updateMatrix();
     grassInst.setMatrixAt(placed++, dummy.matrix);
@@ -357,7 +389,36 @@ export function buildWorld(scene, textures, models) {
   // 4. HERMIT'S IZBA + CAMPFIRE
   const hx = WORLD_LOCATIONS.hermitHut.x - 6.8;
   const hz = WORLD_LOCATIONS.hermitHut.z + 4.5;
+  addProp('city_tavern',-11,25,.5,5);
+  addProp('city_market',12,25,-.65,5);
+  addProp('city_house_a',13,45,-1.7,5);
+  addProp('tree_birch',-7,30,1,1.3);
+  addProp('tree_pine',17,39,1,1.4);
+  addProp('rock_mossy',-29,48,1,2);
+  if(models.towns){
+    const bridge=models.towns.scene.getObjectByName('TownBridge').clone();
+    bridge.position.set(-19,1.51,55);scene.add(bridge);
+    const slab=(x,y,z,w,h,d,color)=>{
+      const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color}));
+      mesh.position.set(x,y,z);scene.add(mesh);return mesh;
+    };
+    slab(-22,1.26,55,22,.15,5,0x218b9a);
+    slab(-33,2.52,55,2,3,6,0x494959);
+    slab(-31.92,2.68,55,.24,2.73,4,0x72d8ed);
+    for(let i=0;i<34;i++){
+      const m=slab(-31.7,1.37,53.1+i%8*.53,.32+i%4*.18,.04,.11,0xc0fbff);
+      animatedProps.push(t=>{
+        if(i<10)m.position.y=4-(t*3+i*.72)%2.6;
+        else m.position.x=-31.4+(t*1.6+i*3.79)%20;
+      });
+    }
+  }
   addProp('izba', hx, hz, 0.48, 1.0);
+  const crate=models.ascension?.scene.getObjectByName('AscensionCrate');
+  if(crate)for(const [x,z] of [[-5,6],[9,1],[20,25],[-14,23],[6,91],[10,135]]){
+    const box=crate.clone();box.position.set(x,getTerrainHeight(x,z),z);
+    box.rotation.y=x;scene.add(box);fragile.push(box);
+  }
   addProp('barrel', hx + 4.5, hz + 1.8, 0.4, 1.15);
   addProp('torch_lit', WORLD_LOCATIONS.hermitHut.x - 2.6, WORLD_LOCATIONS.hermitHut.z - 1.2, 0.2, 1.15);
   const fireX = WORLD_LOCATIONS.hermitHut.x + 2.2, fireZ = WORLD_LOCATIONS.hermitHut.z - 0.5;
@@ -510,13 +571,16 @@ export function buildWorld(scene, textures, models) {
     const px = d.portal.x;
     const pz = d.portal.z;
     const py = getTerrainHeight(px, pz);
+    if (d.index!==12) {
     addProp('ruin_arch', px, pz - 3.5, 0, 2.2);
     addProp('shrine_pillar', px - 5.5, pz, 0, 1.7);
     addProp('shrine_pillar', px + 5.5, pz, 0, 1.7);
     addProp('torch_lit', px - 4.2, pz + 2.5, 0, 1.4);
     addProp('torch_lit', px + 4.2, pz + 2.5, 0, 1.4);
 
+    }
     const pGroup = new THREE.Group();
+    pGroup.visible=d.index!==12;
     pGroup.position.set(px, py + 2.8, pz - 1.2);
     const ring = new THREE.Mesh(
       new THREE.TorusGeometry(2.6, 0.28, 12, 32),
@@ -560,6 +624,7 @@ export function buildWorld(scene, textures, models) {
 
   // 7. FOREST TREES, ROCKS, DISTANT MOUNTAINS & LANTERN POSTS
   const isClear = (x, z) => {
+    if(Math.hypot(x-700,z-51)<19||Math.hypot(x-34,z-64)<17||Math.hypot(x-700,z-94)<39||Math.hypot(x-646,z-124)<6)return false;
     const y = getTerrainHeight(x,z);
     if (y < 0 || y === CONTINENTS.sky.baseY || getPathFactor(x, z) > 0.12) return false;
     for (const loc of Object.values(WORLD_LOCATIONS)) {
@@ -567,6 +632,7 @@ export function buildWorld(scene, textures, models) {
     }
     return true;
   };
+  await breathe();
   const stream = createStream(scene, models, ground, getTerrainHeight, isClear);
   // The skyline stays behind playable terrain and cannot block an expedition.
   const skyline = new THREE.Group();
@@ -581,9 +647,9 @@ export function buildWorld(scene, textures, models) {
     skyline.add(peak);
   }
   scene.add(skyline);
-  function follow(pos) {
+  function follow(pos,quality) {
     skyline.position.set(pos.x,0,pos.z);
-    stream.update(pos.x, pos.z);
+    stream.update(pos.x, pos.z,quality);
     sky.position.copy(pos);
     cloudGroup.position.set(pos.x, 0, pos.z);
     sunLight.target.position.copy(pos);
@@ -671,12 +737,13 @@ export function buildWorld(scene, textures, models) {
     new THREE.Vector3(WORLD_LOCATIONS.chapel.x, getTerrainHeight(WORLD_LOCATIONS.chapel.x, WORLD_LOCATIONS.chapel.z + 3), WORLD_LOCATIONS.chapel.z + 3)
   ];
 
+  animatedProps.push(buildHearths(scene,campfires,fireLight));
   // Build Ocean + Continents II/III/IV Castles + Floating Sky Islands + 5 Airship Docks!
   const multiWorld = buildContinentsAndOcean(scene, textures, addProp, getTerrainHeight, animatedProps);
 
   return {
     weather: createWeather(scene, {sun:sunLight, ambient, rim:rimLight, sky:skyMat.uniforms, clouds:cloudGroup}, textures),
-    follow, stream, animatedProps, riftLight, chests, biblePages, campfires,
+    follow, stream, fragile, bend, animatedProps, riftLight, chests, biblePages, campfires,
     skyUniforms: skyMat.uniforms, churchDarkLight, dungeonPortals, colliders,
     ...multiWorld
   };

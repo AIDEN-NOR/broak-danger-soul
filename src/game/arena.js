@@ -237,7 +237,7 @@ function beams(s) {
   const rays=new THREE.Group();
   s.fx.add(rays);
   rays.position.set(0,s.y+.8,s.z);
-  for(let i=0;i<s.b.phase;i++) box(rays,point(0,0,0),61,1,1.45,0xffc525,.8).rotation.y=i*Math.PI/2;
+  for(let i=0;i<s.b.phase;i++) box(rays,point(0,0,0),61,1,1.45,0xffc525,.8).rotation.y=i*Math.PI/s.b.phase;
 }
 function devil(s) {
   const phase=s.b.phase;
@@ -270,7 +270,24 @@ function devil(s) {
     s.g.showBanner('Последний круг · удержитесь внутри кольца и избегайте лучей');
   }
 }
-const attacks=[cage,rush,flood,quake,mirror,ice,flight,vanish,beams,devil];
+const attacks=[cage,rush,flood,quake,mirror,ice,flight,vanish,beams,devil,
+  s=>[flood,mirror,devil][s.b.phase-1](s),
+  s=>[vanish,devil,finalStorm][s.b.phase-1](s)
+];
+
+function finalStorm(s) {
+  beams(s);
+  s.b.casting.name='Последняя печать · лучи и падающий пепел';
+  const sweep=s.action;
+  let next=1;
+  s.action=(t,dt)=>{
+    sweep(t,dt);
+    if(t>=next && next<=4) {
+      next+=1.5;
+      s.g.spawnTelegraph(s.p.x,s.p.z,3,1.3,s.b.damage,'Пепел Отшельника',s.b);
+    }
+  };
+}
 
 export function arenaCamera(g) {
   const s=g.activeDungeon?.arena;

@@ -21,7 +21,7 @@
   <div id="title-screen" class="overlay-screen">
     <div class="title-aurora"></div>
     <div class="title-card">
-      <div class="title-crest">✦ 15 ЧАСОВ RPG · КНЯЖИЙ ФОРТ · 10 ДАНЖЕЙ · ДРЕВНИЙ ДРАКОН ✦</div>
+      <div class="title-crest">✦ RPG · КНЯЖИЙ ФОРТ · 12 ДАНЖЕЙ · ДРЕВНИЙ ДРАКОН ✦</div>
       <h1 class="game-title">BROAK DANGER SOUL</h1>
       <p class="game-subtitle">Пепел и Свет · Эпическая 3D RPG Старинной Руси</p>
 
@@ -33,8 +33,8 @@
       </div>
 
       <div class="title-lore">
-        Дьявол разорвал твою <strong>Библию на 50 листов</strong>: 1-й лист вручит <strong>Отшельник</strong> в начале пути, ещё 1 вручит <strong>Всеволод</strong> за спасение священника. Остальные <strong>48 листов</strong> хранят мини-боссы и боссы 10 подземелий, включая <strong>Огнекрылого Древнего Дракона</strong>!
-        Собери <strong>50 листов</strong>, чтобы пробудить <strong>Тёмную Сущность [8]</strong>!
+        Дьявол разорвал твою <strong>Библию на 50 листов</strong>: 1-й лист вручит <strong>Отшельник</strong> в начале пути, ещё 1 вручит <strong>Всеволод</strong> за спасение священника. Один лист у <strong>Одина</strong> под Иггдрасилем. Ещё <strong>47 листов</strong> хранят мини-боссы и боссы 12 подземелий, включая <strong>Огнекрылого Древнего Дракона</strong>!
+        Собери <strong>50 листов</strong>, чтобы пробудить <strong>силу Света или Пепла [8]</strong>!
       </div>
 
       <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
@@ -44,13 +44,16 @@
       </div>
       <div class="title-controls">
         <span><b>WASD</b> — Ходьба</span>
-        <span><b>ЛКМ / ПКМ / Трекпад / ← →</b> — Поворот камеры 360°</span>
+        <span><b>ЛКМ / Трекпад / ← →</b> — Поворот камеры 360°</span>
+        <span><b>ПКМ или /</b> — Блок · в момент удара — парирование</span>
+        <span><b>1</b> — Серия из 4 ударов · удерживай <b>2</b> для заряда</span>
+        <span><b>Tab</b> — Смена цели · <b>0</b> — Звук · <b>Ё</b> — Автобег</span>
         <span><b>T</b> — Таланты</span>
         <span><b>V</b> — Разворот · <b>K</b> — Тряска камеры</span>
         <span><b>1 / X</b> — Удар / Выстрел · <b>L</b> — Захват цели</span>
         <span><b>Shift</b> — Уклонение · затем 1 для контрудара</span>
         <span><b>R</b> — Камень Стихии</span>
-        <span><b>8</b> — Тёмная Сущность</span>
+        <span><b>8</b> — Свет и Пепел</span>
         <span><b>M</b> — Карта и Телепорт</span>
         <span><b>I</b> — Посох и Камни</span>
         <span><b>H</b> — Скрыть интерфейс</span>
@@ -91,6 +94,7 @@
             <div id="player-curse-bar" class="modern-fill curse-fill" style="width:0%"></div>
             <span id="player-curse-text" class="modern-bar-text">Проклятие 0%</span>
           </div>
+          <div class="modern-bar mana-track"><div id="mana-fill"></div><span class="modern-bar-text" id="mana-label"></span></div>
           <div class="modern-bar xp-bar">
             <div id="player-xp-bar" class="modern-fill xp-fill" style="width:0%"></div>
           </div>
@@ -98,8 +102,9 @@
       </div>
 
       <!-- 50 Bible Pages Progress + Gold + Buttons -->
-      <div class="glass-panel compact-bar">
-        <span class="stat-chip pages-chip" title="Соберите 50 листов, чтобы открыть Тёмную Сущность [8]!">
+      <div class="field-purse"><button id="field-menu" aria-expanded="false" aria-controls="field-tools">☰　Меню героя</button><button id="wallet-open" title="Кошелёк и навыки [Х]">◈ <span id="wallet-sum">30</span> · Кошелёк</button><button class="market-buy" id="town-open" title="Поселения и ремёсла [\]">⌂ Поселение</button></div>
+      <div class="glass-panel compact-bar" id="field-tools">
+        <span class="stat-chip pages-chip" title="Соберите 50 листов, чтобы открыть силу Света или Пепла [8]!">
           Листы <b id="pages-count">0 / 50</b>
         </span>
         <span class="stat-chip">◈ <b id="gold-count">30</b></span>
@@ -151,7 +156,7 @@
         <div id="weather-time"></div>
         <div id="travel-tools">
           <button type="button" id="focus-button" title="Повернуть камеру к цели задания"><kbd>Z</kbd> К цели</button>
-          <button type="button" id="run-button" aria-pressed="false" title="Автобег по направлению камеры"><kbd>B</kbd> <span>Автобег</span></button>
+          <button type="button" id="run-button" aria-pressed="false" title="Автобег по направлению камеры"><kbd>Ё</kbd> <span>Автобег</span></button>
         </div>
         <div id="zone-name" class="zone-pill">Избушка Отшельника</div>
       </div>
@@ -164,6 +169,7 @@
     <div id="banner-toast" class="banner-toast hidden"></div>
 
     <!-- Context Interact Prompt -->
+    <button id="mentor-open" hidden></button>
     <div id="interact-prompt" class="interact-prompt hidden">
       <b>E</b> <span id="interact-label">Поговорить</span>
     </div>
@@ -271,7 +277,7 @@
         </div>
 
         <!-- Dark Entity Ultimate Form [8] (Unlocks at 50 Bible Pages!) -->
-        <div class="skill-slot dark-entity-slot" id="dark-entity-slot" title="Тёмная Сущность [8] — Открывается при сборе 50 листов Библии!">
+        <div class="skill-slot dark-entity-slot" id="dark-entity-slot" title="Свет и Пепел [8] — Открывается при сборе 50 листов Библии!">
           <span class="skill-key">8</span>
           <span class="skill-icon"><svg viewBox="0 0 32 32" aria-hidden="true">
             <defs><linearGradient id="rune8" x2="25%" y2="100%"><stop stop-color="#fffdd5"/><stop offset=".36" stop-color="#ff4999"/><stop offset="1" stop-color="#7821ec"/></linearGradient></defs>
@@ -338,29 +344,21 @@
   <!-- Equipment + Divine Staff Stones Modal [I] -->
   <div id="inventory-modal" class="modal-backdrop hidden">
     <div class="glass-modal wide-box">
-      <div class="modal-top-row">
-        <div>
-          <div class="title-crest" style="margin-bottom:2px">✦ ПОСОХ · БОЖЕСТВЕННЫЕ КАМНИ · ЭКИПИРОВКА ✦</div>
-          <h2 class="modal-title">Снаряжение и Камни Стихий</h2>
-        </div>
-        <button id="btn-close-inv" class="fantasy-btn small-btn">✕ Закрыть [I]</button>
-      </div>
-
-      <!-- 4 Divine Stones Socket Row -->
-      <div class="section-label">Божественные Камни в Посох (нажмите на найденный камень, чтобы вставить → умение [R])</div>
-      <div id="stones-row" class="stones-row"></div>
-
-      <div class="inv-grid" style="margin-top:14px">
-        <div class="inv-col">
-          <div class="section-label">Надето на герое</div>
-          <div id="equipped-slots" class="slot-list"></div>
-          <div class="section-label" style="margin-top:12px">Характеристики</div>
-          <div id="hero-stats-box" class="stats-box"></div>
-        </div>
-        <div class="inv-col">
-          <div class="section-label">Рюкзак (нажмите, чтобы надеть)</div>
-          <div id="backpack-list" class="item-list"></div>
-        </div>
+      <header class="gear-heading"><div><small id="gear-level"></small><h2>Снаряжение Переписчика</h2></div>
+        <button id="jewels-open"></button><button id="btn-close-inv" aria-label="Закрыть инвентарь">×　I</button></header>
+      <div class="gear-body">
+        <section>
+          <div class="gear-stage"><canvas id="gear-hero" title="Потяни, чтобы повернуть героя"></canvas><div id="equipped-slots"></div></div>
+          <div id="hero-stats-box"></div><small id="gear-extra"></small>
+          <div class="gear-sub">Камни стихий　·　Посох [R]</div><div id="stones-row" class="stones-row"></div>
+        </section>
+        <section>
+          <header class="pack-heading"><h3>Рюкзак　<span id="pack-count"></span></h3><button id="pack-reserve" hidden></button></header>
+          <div id="pack-steps"></div><small id="pack-next"></small>
+          <div id="backpack-list"></div>
+          <div id="gear-detail"></div>
+          <small>✓ Надето · Экипировка занимает ячейки. Лишнее уходит в запас. Рюкзак выпадает с шансом 1% у мобов 15-го уровня.</small>
+        </section>
       </div>
     </div>
   </div>
@@ -373,11 +371,12 @@
           <span class="dialogue-avatar">⚒️</span>
           <div>
             <div class="dialogue-speaker">Кузнец Добрыня</div>
-            <div class="dialogue-role">Замок Западного Острога · Ваше золото: <b id="shop-gold">0</b> 🪙</div>
+            <div class="dialogue-role"><b id="shop-gold">0</b></div>
           </div>
         </div>
         <button id="btn-close-shop" class="fantasy-btn small-btn">✕ Уйти</button>
       </div>
+      <div id="market-tabs"></div><div id="market-note" role="status"></div>
       <div id="shop-list" class="item-list shop-grid"></div>
     </div>
   </div>

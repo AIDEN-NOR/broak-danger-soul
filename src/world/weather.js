@@ -160,6 +160,7 @@ export function createWeather(scene, lights, textures) {
       sea.visible = wisps.visible = !inside && Math.hypot(pos.x-home.cx,pos.z-home.cz)<home.radius+85;
       if (inside) {
         if (!underground) {
+          ambient.color.setHex(0x9bb4ff); ambient.groundColor.setHex(0x3b281c);
           ambient.intensity=.85; rim.intensity=.55; scene.environmentIntensity=.58;
           sun.color.setHex(0xffc97d); sun.intensity=1.75;
         }
@@ -181,19 +182,21 @@ export function createWeather(scene, lights, textures) {
       sky.horizonColor.value.lerp(tint,blend);
       if (local) tint.lerp(new THREE.Color(local.fog),.28);
       scene.fog.color.lerp(tint,blend);
-      scene.fog.density += ((local?.fogDensity || climate.density)-scene.fog.density)*blend;
+      scene.fog.density += ((local?.fogDensity || climate.density)*(id==="rus" ? 1-.22*day : 1)-scene.fog.density)*blend;
       sky.topColor.value.lerp(tint.setHex(climate.top).lerp(night,1-day),blend);
       sky.midColor.value.copy(sky.topColor.value).lerp(sky.horizonColor.value,.44);
       sky.sunDir.value.set(Math.cos(phase),height,-.43).normalize();
       sky.daylight.value = day;
       sun.position.copy(pos).addScaledVector(sky.sunDir.value,height>=0?130:-130);
-      sun.color.setHex(0xfff0ce).lerp(sunset,dusk*.67).lerp(moon,1-day);
+      sun.color.setHex(0xffe6bc).lerp(sunset,dusk*.67).lerp(moon,1-day);
       const bright = id==='sky' || id==='ice';
-      this.bloom = bright ? .09 : .52;
+      this.bloom = bright ? .09 : .36-.16*day;
+      ambient.color.setHex(0xa6c8ff).lerp(moon,1-day);
+      ambient.groundColor.setHex(0x675044).lerp(night,1-day);
       sun.intensity = (.48+day*(bright ? .74 : 1.36))*(1-.55*dusk);
-      ambient.intensity = .38+day*.59;
-      rim.intensity = .24+day*.29;
-      scene.environmentIntensity = .22+day*.36;
+      ambient.intensity = .46+day*.45;
+      rim.intensity = .58+day*.14;
+      scene.environmentIntensity = .23+day*.21;
       clouds.position.y = pos.y;
       for (const cloud of clouds.children) cloud.material.opacity = .08+.26*day;
     }

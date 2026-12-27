@@ -69,6 +69,24 @@ export class IntroCutscene {
     );
     floor.position.set(o.x, o.y - 0.5, o.z);
     this.group.add(floor);
+    this.pillars=[];
+    const rock=new THREE.MeshStandardMaterial({color:0x88748b});
+    const gold=new THREE.MeshStandardMaterial({color:0xd9a858});
+    for(let i=0;i<10;i++){
+      const a=i*Math.PI/5, tower=new THREE.Group();
+      tower.position.set(Math.sin(a)*10,o.y,Math.cos(a)*10);
+      tower.rotation.y=a;
+      for(const [r,h,y,mat] of [[.66,9,4.5,rock],[1,.55,.3,gold],[1,.6,9,gold],[.8,.24,7.9,gold]]){
+        const part=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,8),mat);
+        part.position.y=y;tower.add(part);
+      }
+      this.pillars.push(tower);this.group.add(tower);
+    }
+    this.blast=new THREE.Mesh(new THREE.TorusGeometry(1,.05,8,48),new THREE.MeshBasicMaterial({color:0xffe185}));
+    this.blast.rotation.x=Math.PI/2;
+    this.blast.position.set(0,o.y+1,2.6);
+    this.blast.visible=false;
+    this.group.add(this.blast);
 
     const warmLight = new THREE.PointLight(0xffcf70, 6.5, 32);
     warmLight.position.set(o.x, o.y + 6, o.z + 2);
@@ -141,6 +159,7 @@ export class IntroCutscene {
 
   advance() {
     if (!this.active) return;
+    if(this.stage===4 && this.timer<2.6)return;
     this.stage += 1;
     this.timer = 0;
 
@@ -150,7 +169,7 @@ export class IntroCutscene {
       this.devil.root.visible = true;
       sound.playBossRoar();
       this.showStageUI(
-        '😈 ОГРОМНЫЙ ДЕМОН (ТЕЛЕПОРТАЦИЯ)',
+        'Дьявол · Владыка Пепла',
         '«Твой труд длится годами, наивный переписчик… Зачем мучить себя? Я помогу тебе дописать твою Книгу за ОДНО МГНОВЕНИЕ! Просто прими искру моей силы — и перо само закончит Библию!»',
         'Поверить и принять помощь Демона 🔥'
       );
@@ -162,7 +181,7 @@ export class IntroCutscene {
       sound.playArchangelWing();
       this.showStageUI(
         '✨ КНИГА ДОПИСАНА… НО ЭТО ЛОВУШКА!',
-        'Последняя строка вспыхивает ослепительным огнём! Твоя рука обгорает чёрным пламенем, а на лбу проступает рог. Огромный Демон хохочет: «Ха-ха-ха!! Книга готова… и теперь я РАЗОРВУ её и твою душу!»',
+        'Последняя строка вспыхивает ослепительным огнём! Твоя рука обгорает чёрным пламенем, а по камню бегут трещины. Огромный Демон хохочет: «Ха-ха-ха!! Книга готова… и теперь я РАЗОРВУ её и твою душу!»',
         '«Нет! Остановись!!» 😱'
       );
     } else if (this.stage === 3) {
@@ -174,8 +193,16 @@ export class IntroCutscene {
       this.showStageUI(
         '📜 БИБЛИЯ РАЗОРВАНА НА 50 ЧАСТЕЙ!',
         'Демон разрывает Библию в клочья — 50 сияющих листов разлетаются по всем континентам, подземельям и мирам! «Кровь Архангела спасла половину твоей души… Попробуй теперь найти ВСЕ 50 частей во вселенной!»',
-        'Очнуться у Избы Отшельника и начать путь ⚔️'
+        '[7] Высвободить силу Архангела'
       );
+    } else if(this.stage===4){
+      this.blast.visible=true;
+      this.hero.wingsGroup.visible=true;
+      this.hero.playAnim('Spellcast_Raise',.05,true);
+      this.bookLight.intensity=80;
+      sound.playArchangelWing();
+      this.ui.btnNext.disabled=true;
+      this.showStageUI('Крыло Архангела','Золотая волна отбрасывает Дьявола. Свод храма не выдерживает удара.','Храм рушится…');
     } else {
       this.finish();
     }
@@ -208,6 +235,25 @@ export class IntroCutscene {
       }
     }
 
+    if(this.stage===4){
+      const t=this.timer;
+      this.camera.position.set(4,o.y+5,9);
+      this.camera.lookAt(0,o.y+2,0);
+      this.blast.scale.setScalar(.3+t*10);
+      this.blast.visible=t<1.6;
+      this.devil.root.position.z=-4.8-Math.max(0,t-.35)*13;
+      this.portalRing.scale.setScalar(Math.max(.01,1-t*.7));
+      this.pillars.forEach((v,i)=>{
+        const f=Math.max(0,t-.5-(i%3)*.18);
+        v.rotation.x=-Math.min(1.54,f*f*1.6);
+        v.position.y=o.y-Math.min(6,f*f*.55);
+      });
+      if(t>=2.6 && this.ui.btnNext.disabled){
+        this.hero.wingsGroup.visible=false;
+        this.ui.btnNext.disabled=false;
+        this.showStageUI('Последняя искра','Крылья гаснут. Ты слышишь крик послушника под обломками. Вдали уже идут слуги Пепла.','Открыть глаза у избы');
+      }
+    }
     // Smooth cinematic camera choreography per stage
     if (this.stage === 0) {
       this.camera.position.lerp(new THREE.Vector3(o.x + 3.8, o.y + 3.2, o.z + 5.8), Math.min(1, dt * 3));
@@ -227,6 +273,8 @@ export class IntroCutscene {
   finish() {
     if (!this.active) return;
     this.active = false;
+    this.ui.btnNext.disabled=false;
+    this.hero.wingsGroup.visible=false;
     this.scene.remove(this.group);
     this.ui.overlay?.classList.add('hidden');
     if (this.savedHeroPos) {

@@ -1,3 +1,5 @@
+import {regionAt,dungeonLock} from '../game/journey.js';
+import {CONTINENTS} from '../data/continents.js';
 /**
  * MinimapSystem (v0.28)
  * Live circular radar minimap in the top-right corner with:
@@ -122,9 +124,11 @@ export class MinimapSystem {
 
     // 2. Dungeon Portals (purple squares)
     for (const d of this.game.world?.dungeonPortals || []) {
+      if (this.game.activeDungeon || dungeonLock(d,this.game.progress)) continue;
       const pos = d.pos || d.mesh?.position;
       if (!pos) continue;
       const pt = toScreen(pos.x, pos.z);
+      if (pt.clamped) continue;
       ctx.fillStyle = '#c084fc';
       ctx.fillRect(pt.x - 3, pt.y - 3, 6, 6);
     }
@@ -133,7 +137,7 @@ export class MinimapSystem {
     for (const e of this.game.enemies || []) {
       if (!e.alive || !e.pos) continue;
       const pt = toScreen(e.pos.x, e.pos.z);
-      if (pt.clamped && !e.isBoss && !e.isDragon) continue;
+      if (pt.clamped || e.untouchable) continue;
       if (e.isDragon || e.isBoss) {
         ctx.fillStyle = e.isDragon ? '#fb923c' : '#f43f5e';
         ctx.beginPath();
@@ -157,6 +161,7 @@ export class MinimapSystem {
       this.game.askeladd, this.game.scientist, this.game.savvaMerchant
     ].filter(Boolean);
     for (const npc of npcList) {
+      if (this.game.activeDungeon || !npc.root?.visible) continue;
       const pos = npc.root?.position;
       if (!pos) continue;
       const pt = toScreen(pos.x, pos.z);
@@ -167,11 +172,20 @@ export class MinimapSystem {
       ctx.fill();
     }
 
+    const goal=this.game.routeTarget;
+    if (goal && !this.game.activeDungeon) {
+      const pt=toScreen(goal.x,goal.z);
+      ctx.strokeStyle='#6bffed';
+      ctx.lineWidth=2;
+      ctx.beginPath();
+      ctx.arc(pt.x,pt.y,6,0,Math.PI*2);
+      ctx.stroke();
+    }
     // 5. Player directional arrow at center
     const yaw = this.game.player.yaw ?? 0;
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.rotate(-yaw);
+    ctx.rotate(Math.PI-yaw);
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.moveTo(0, -7);
@@ -195,10 +209,8 @@ export class MinimapSystem {
 
     const lbl = document.getElementById('minimap-zone-lbl');
     if (lbl) {
-      if (inHell) lbl.textContent = '🔥 Пекло Ада';
-      else if (inSky) lbl.textContent = '☁️ Небесные Острова';
-      else if (pz > 160) lbl.textContent = '🏰 Княжий Форт';
-      else lbl.textContent = '🌲 Старинная Русь';
+      const region=CONTINENTS[regionAt(px,pz)];
+      lbl.textContent=this.game.activeDungeon?.def.shortName || region?.name.split('·').pop().trim() || 'В пути';
     }
   }
 }

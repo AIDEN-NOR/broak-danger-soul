@@ -2,6 +2,8 @@
 // Gathering Resources, Craftable Equipment & Cooking Food Buffs!
 
 export const RESOURCES = {
+  wood:{id:'wood',name:'Древесина',icon:'🪵'},
+  fish:{id:'fish',name:'Форель',icon:'🐟'},
   iron_ore: { id: 'iron_ore', name: 'Железная руда', icon: '⛏️' },
   frost_crystal: { id: 'frost_crystal', name: 'Ледяной кристалл', icon: '❄️' },
   gold_ingot: { id: 'gold_ingot', name: 'Золотой слиток', icon: '☀️' },

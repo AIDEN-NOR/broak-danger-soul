@@ -12,6 +12,10 @@ export function createStream(scene, models, ground, height, clear) {
     if (!sites.has(id)) sites.set(id, []);
     sites.get(id).push(site);
   }
+  // Far trees share the same placement and silhouette, with a much cheaper crown.
+  const pine=new THREE.ConeGeometry(1.7,6,6).translate(0,3.3,0);
+  const birch=new THREE.IcosahedronGeometry(1.65,0).scale(1,1.5,1).translate(0,3.1,0);
+  const leaves=[0x235340,0x67934c].map(color=>new THREE.MeshLambertMaterial({color}));
   function build(i,j) {
     const group = new THREE.Group();
     const terrain = ground(i*size,j*size);
@@ -40,10 +44,19 @@ export function createStream(scene, models, ground, height, clear) {
     }
     for (const [model, matrices] of batches) {
       const root = models[model].scene;
+      if(model.startsWith('tree_')){
+        const k=Number(model==='tree_birch');
+        const far=new THREE.InstancedMesh(k?birch:pine,leaves[k],matrices.length);
+        matrices.forEach((base,n)=>far.setMatrixAt(n,base));
+        far.userData.distant=true;
+        group.add(far);
+      }
       root.updateMatrixWorld(true);
+      let trunk=true;
       root.traverse(part => {
         if (!part.isMesh) return;
         const mesh = new THREE.InstancedMesh(part.geometry,part.material,matrices.length);
+        if(model.startsWith('tree_')){mesh.userData.farTree=group.children.findLast(m=>m.userData.distant);mesh.userData.tree=true;mesh.userData.trunk=trunk;trunk=false}
         const matrix = new THREE.Matrix4();
         matrices.forEach((base,k) => mesh.setMatrixAt(k,matrix.multiplyMatrices(base,part.matrixWorld)));
         mesh.castShadow = mesh.receiveShadow = true;
@@ -53,23 +66,43 @@ export function createStream(scene, models, ground, height, clear) {
     scene.add(group);
     return {group,terrain,i,j};
   }
-  let cx,cz;
-  function update(x,z) {
+  let cx,cz,queue=[];
+  function update(x,z,quality='medium'){
     const a=cell(x), b=cell(z);
-    if (a===cx && b===cz) return;
-    cx=a; cz=b;
-    for (const [id,t] of tiles) {
-      if (Math.max(Math.abs(t.i-a),Math.abs(t.j-b))<=2) continue;
-      scene.remove(t.group);
-      for (const mesh of t.group.children) if (mesh.isInstancedMesh) mesh.dispose();
-      t.terrain.geometry.dispose();
-      tiles.delete(id);
+    if(a!==cx||b!==cz){
+      cx=a;cz=b;
+      for(const [id,t] of tiles){
+        if(Math.max(Math.abs(t.i-a),Math.abs(t.j-b))<=2)continue;
+        scene.remove(t.group);
+        for(const m of t.group.children)if(m.isInstancedMesh)m.dispose();
+        t.terrain.geometry.dispose();tiles.delete(id);
+      }
+      queue=[];
+      for(let i=a-2;i<=a+2;i++)for(let j=b-2;j<=b+2;j++){
+        const id=key(i,j);
+        if(!tiles.has(id))queue.push({id,i,j,d:(i*size-x)**2+(j*size-z)**2});
+      }
+      queue.sort((u,v)=>u.d-v.d);
     }
-    for (let i=a-2;i<=a+2;i++) for (let j=b-2;j<=b+2;j++) {
-      const id=key(i,j);
-      if (!tiles.has(id)) tiles.set(id,build(i,j));
+    // Always provide ground at arrival. Stream the outer rings over later frames.
+    const start=performance.now();
+    while(queue.length){
+      const {id,i,j}=queue[0];
+      if(tiles.size&&Math.max(Math.abs(x-i*size),Math.abs(z-j*size))>size*.74&&performance.now()-start>3)break;
+      queue.shift();tiles.set(id,build(i,j));
+    }
+    const limit=quality==='high'?155:quality==='medium'?105:78;
+    for(const t of tiles.values()){
+      const distance=Math.hypot(x-t.i*size,z-t.j*size);
+      const near=distance<limit+(t.near?10:0);
+      if(near===t.near)continue;
+      t.near=near;
+      for(const m of t.group.children){
+        if(m.userData.tree)m.visible=near;
+        if(m.userData.distant)m.visible=!near;
+      }
     }
   }
-  update(0,31);
+  update(0,42);
   return {update,tiles};
 }

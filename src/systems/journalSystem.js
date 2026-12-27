@@ -1,3 +1,4 @@
+import {renderBook} from '../game/book.js';
 // Broak Danger Soul — Full 9-Tab Adventure JournalSystem (#5, #6, #7, #9, #10, #11):
 // Main Story | Factions & Ranged | 6 Specializations & Elemental Combos | Armor Sets (4/4) |
 // Bestiary | World Lore | 50 Bible Pages Collection | Achievements & Stats | Endgame (Tower, 11th Boss, Fortress, NG+, 4 Endings)
@@ -58,19 +59,9 @@ export class JournalSystem {
     const g = this.game;
 
     if (this.activeTab === 'story') {
-      const cleared = g.progress.clearedDungeons || [];
-      const iceDone = ['dungeon_cursed_forge', 'dungeon_stargazer_tower', 'dungeon_frost_tomb'].filter((id) => cleared.includes(id)).length;
-      const goldDone = ['dungeon_dragon_nest', 'dungeon_amber_caves', 'dungeon_sun_temple'].filter((id) => cleared.includes(id)).length;
-      const dragonsSlain = (g.progress.defeatedDragons || []).length;
-      const hasEnchanted = g.player.inventory.includes('craft_dragon_armor_enchanted');
-
-      const items = [
-        { reg: 'АКТ I · Торговец Савва и Мир 2 Королевств', name: `Доверие Руси (${g.player.reputation?.rus||0}%) и Северограда (${g.player.reputation?.ice||0}%) → Примирение (${g.progress.peaceStep||0}/5)`, done: (g.progress.peaceStep||0) >= 5, meta: 'Поговори с Торговцем Саввой, пройди стартовую локацию, заработай 100% доверия двух королевств и помири их ради 2 Артефактов Мира!' },
-        { reg: 'АКТ II · Пират Аскелад, Учёный и Летучий Корабль', name: `Конфликт 3-го Королевства с Пиратами и постройка Корабля (${g.progress.shipStep||0}/5)`, done: (g.progress.shipStep||0) >= 5, meta: 'Договорись с Пиратом Аскеладом и Учёным Архипом, чтобы построить Великий Летучий Корабль «Ковчег Небес»!' },
-        { reg: 'АКТ III · Полёт к Богу (Небесные Острова)', name: `Заработать 100% Уважения у Бога (${g.player.reputation?.god||0}% · Квесты ${g.progress.skyQuestStep||0}/5)`, done: (g.player.reputation?.god||0) >= 100, meta: 'Улети на Летучем Корабле на Небесные Острова, выполни 5 квестов Бога и получи Его Благословение перед походом в Ад!' },
-        { reg: 'АКТ IV · Охота на 8 Драконов и Подготовка к Аду', name: `Победить 8 Драконов (${dragonsSlain}/8), Зачаровать Драконью Броню и скрафтить Зелья [P]`, done: hasEnchanted, meta: 'Победи всех 8 Драконов (🐉 на карте [M]) для Кап-Брони + скрафти Зелье Против Горения Ада (-10 HP/с), Хилки и Зелья Маны!' },
-        { reg: 'АКТ V · Ад и 3 Части Дьявола (Тайна Отшельника)', name: `Победить 3 Части Дьявола (${g.progress.devilPartsDefeated||0}/3 · Часть I улетает ко II, III — Отшельник!)`, done: !!g.progress.devilDefeated, meta: 'После Части I сила улетает ко II (она сильнее!), а 3-я часть с Обложкой Библии — сам Отшельник на горящей стартовой локации!' }
-      ];
+      const items=g.sagaSys.getChapters().map(ch=>({
+        reg:ch.title,name:ch.progressText,done:ch.done,meta:ch.desc
+      }));
       items.forEach((q) => {
         const card = document.createElement('div');
         card.className = `item-card ${q.done ? 'rarity-legendary' : 'rarity-rare'}`;
@@ -169,11 +160,12 @@ export class JournalSystem {
       pHead.className = 'section-label';
       pHead.textContent = `Коллекция Священной Библии: ${collected} / 50 листов · Обложка Библии: ${g.player.hasBibleCover ? '📖 ПОЛУЧЕНА (Книга воссоздана!)' : '🔒 У Истинного Дьявола (Отшельника)'}`;
       body.appendChild(pHead);
+      renderBook(g,body,()=>this.render());
       BIBLE_PAGES_LORE.forEach((pg) => {
         const unlocked = pg.num <= collected;
         const card = document.createElement('div');
         card.className = `item-card ${unlocked ? 'rarity-legendary' : ''}`;
-        card.innerHTML = `<div class="item-icon">${unlocked ? pg.glyph : '🔒'}</div><div class="item-info"><div class="item-name">${pg.title}</div><div class="item-meta">${unlocked ? pg.text : 'Не найдено — добывается по сюжету и в 10 подземельях.'}</div></div>`;
+        card.innerHTML = `<div class="item-icon">${unlocked ? pg.glyph : '🔒'}</div><div class="item-info"><div class="item-name">${pg.title}</div><div class="item-meta">${unlocked ? pg.text : 'Не найдено — добывается по сюжету и в 12 подземельях.'}</div></div>`;
         body.appendChild(card);
       });
     } else if (this.activeTab === 'bestiary') {

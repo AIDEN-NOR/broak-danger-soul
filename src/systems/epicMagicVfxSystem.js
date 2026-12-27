@@ -254,7 +254,7 @@ export class EpicMagicVfxSystem {
   /**
    * 5. Glowing Weapon Slash Arc on melee attacks
    */
-  spawnSlashArc(heroPos, heroYaw, colorHex = 0xffe484) {
+  spawnSlashArc(heroPos, heroYaw, colorHex = 0xffe484, strike=1) {
     const scene = this.game.scene;
     if (!scene || !heroPos) return;
     const mat = new THREE.MeshBasicMaterial({
@@ -266,8 +266,8 @@ export class EpicMagicVfxSystem {
       depthWrite: false
     });
     const arc = new THREE.Mesh(new THREE.RingGeometry(1.15, 2.35, 20, 1, -Math.PI * 0.45, Math.PI * 0.9), mat);
-    arc.rotation.x = -Math.PI / 2;
-    arc.rotation.z = -heroYaw - Math.PI / 2;
+    const direction=strike===2 ? -1 : 1;
+    arc.rotation.set(-Math.PI/2+[0,.24,-.34,0,.91,-.14][strike],heroYaw,-Math.PI/2-direction*.66,'YXZ');
     arc.position.set(heroPos.x, (heroPos.y || 0) + 1.25, heroPos.z);
     scene.add(arc);
 
@@ -277,7 +277,7 @@ export class EpicMagicVfxSystem {
       age: 0,
       update: (e, dt) => {
         const t = e.age / e.duration;
-        arc.rotation.z += dt * 7.5;
+        arc.rotation.z += dt * direction * (strike===3 ? 16 : 6);
         arc.scale.setScalar(0.85 + t * 0.55);
         mat.opacity = Math.max(0, 0.92 * (1 - t));
       }

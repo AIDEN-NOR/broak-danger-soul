@@ -3,7 +3,7 @@ export function nextLevel(level) {
   const n = level-1;
   // Late campaign includes dragon hunts and the Empire's +35% XP gift.
   const late = Math.max(0,n-18);
-  return Math.round(100 + 125*n + 1.5*n*n + 40*late*late);
+  return Math.round(100 + 125*n + 1.5*n*n + 16*late*late);
 }
 export function restoreExperience(player,data) {
   player.xpToNext = nextLevel(player.level);

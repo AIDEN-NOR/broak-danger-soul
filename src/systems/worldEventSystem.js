@@ -197,7 +197,7 @@ export class WorldEventSystem {
     const ev = this.activeEvent;
     if (ev.id === 'wandering_merchant') {
       this.completeActiveEvent();
-      g.openShop('Странствующий Торговец Редкостями');
+      g.openShop('wanderer');
       return true;
     }
     if (ev.id === 'wounded_knight') {

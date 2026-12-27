@@ -15,7 +15,9 @@ const plans = [
   plan(2,'eggs', [[2,2]], [2,1], [[3,0],[0,3]], [1,1]),
   plan(0,'amber', [[0,0]], [0,2], [[4,1],[0,3]], [1,2]),
   plan(2,'sun', [[2,1],[1,2],[0,2]], [3,1], [[0,2]], [2,2]),
-  plan(2,'pact', [[3,1],[2,2]], [0,3], [[0,0]], [2,2])
+  plan(2,'pact', [[3,1],[2,2]], [0,3], [[0,0]], [2,2]),
+  plan(0,'steps', [[2,1],[0,2]], [1,2], [[2,2],[0,3]], [2,2]),
+  plan(2,'stars', [[2,2],[3,1]], [0,3], [[0,0]], [1,3])
 ];
 // Short crypts merge the sanctuary fight with the second lieutenant.
 // Longer routes have a separate encounter before the throne.
@@ -27,6 +29,7 @@ for (const index of [1,3,8]) {
 plans[5].waves.splice(4,0,[[2,1]]);
 plans[8].waves.splice(4,0,[[0,2],[2,1]]);
 plans[9].waves.splice(4,0,[[2,2],[1,2]]);
+plans[11].waves.splice(4,0,[[2,2],[0,4]]);
 export const encounter = ad => plans[ad.def.index-1];
 export function roomCount(def) {
   const count = encounter({def}).waves.length;
