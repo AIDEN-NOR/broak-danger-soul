@@ -1,18 +1,15 @@
 import {regionAt,dungeonLock} from '../game/journey.js';
 import {CONTINENTS} from '../data/continents.js';
-/**
- * MinimapSystem (v0.28)
- * Live circular radar minimap in the top-right corner with:
- * - Biome tint, rotating/fixed compass (N/E/S/W)
- * - Player directional arrow
- * - NPCs (! / ?), Dragons (orange diamond), Dungeon portals (purple),
- *   Gatherable nodes (green), Enemies (red dots)
- */
+const TRAIL_MS = 14000;
+const MAX_SAMPLES = 96;
+const JUMP_METRES = 35;
 export class MinimapSystem {
   constructor(game) {
     this.game = game;
     this.radiusPx = 76;
     this.worldRange = 135; // meters visible from center to rim
+    this.trail = [];
+    this.trailDungeon = null;
     this.canvas = null;
     this.ctx = null;
     this.mount();
@@ -54,10 +51,29 @@ export class MinimapSystem {
     this.ctx = this.canvas.getContext('2d');
   }
 
-  update() {
+  sampleTrail(x, z, now) {
+    const trail = this.trail;
+    const dungeon = this.game.activeDungeon;
+    let last = trail[trail.length - 1];
+    if (this.trailDungeon !== dungeon || (last && Math.hypot(x-last.x, z-last.z) > JUMP_METRES)) {
+      trail.length = 0;
+    }
+    this.trailDungeon = dungeon;
+    while (trail.length && now - trail[0].time >= TRAIL_MS) trail.shift();
+    last = trail[trail.length - 1];
+    if (!last || (now-last.time >= 100 && Math.hypot(x-last.x, z-last.z) >= 1)) {
+      if (trail.length === MAX_SAMPLES) trail.shift();
+      trail.push({x, z, time: now});
+    }
+  }
+
+  update(now = performance.now()) {
     const wrap = document.getElementById('minimap-wrap');
     if (wrap) wrap.style.display = this.game.started ? 'flex' : 'none';
-    if (!this.ctx || !this.game.player?.pos || !this.game.started) return;
+    if (!this.ctx || !this.game.player?.pos || !this.game.started) {
+      this.trail.length = 0;
+      return;
+    }
     const ctx = this.ctx;
     const W = this.canvas.width;
     const H = this.canvas.height;
@@ -66,6 +82,7 @@ export class MinimapSystem {
     const R = W / 2 - 4;
     const px = this.game.player.pos.x;
     const pz = this.game.player.pos.z;
+    this.sampleTrail(px, pz, now);
 
     ctx.clearRect(0, 0, W, H);
     ctx.save();
@@ -100,6 +117,19 @@ export class MinimapSystem {
     }
 
     const scale = R / this.worldRange;
+    // Project the world-space trail without rim clamping; the circular clip trims it.
+    ctx.save();
+    ctx.strokeStyle = '#dfc18b';
+    ctx.lineWidth = 1.5;
+    for (let i = 1; i < this.trail.length; i++) {
+      const a = this.trail[i-1], b = this.trail[i];
+      ctx.globalAlpha = 0.65 * (1 - (now-a.time) / TRAIL_MS);
+      ctx.beginPath();
+      ctx.moveTo(cx + (a.x-px)*scale, cy + (a.z-pz)*scale);
+      ctx.lineTo(cx + (b.x-px)*scale, cy + (b.z-pz)*scale);
+      ctx.stroke();
+    }
+    ctx.restore();
     const toScreen = (wx, wz) => {
       const dx = (wx - px) * scale;
       const dz = (wz - pz) * scale;
@@ -177,9 +207,29 @@ export class MinimapSystem {
       const pt=toScreen(goal.x,goal.z);
       ctx.strokeStyle='#6bffed';
       ctx.lineWidth=2;
-      ctx.beginPath();
-      ctx.arc(pt.x,pt.y,6,0,Math.PI*2);
-      ctx.stroke();
+      if (pt.clamped) {
+        const dx = goal.x-px, dz = goal.z-pz;
+        const dist = Math.hypot(dx, dz), ux = dx/dist, uz = dz/dist;
+        ctx.save();
+        ctx.translate(cx + ux*(R-14), cy + uz*(R-14));
+        ctx.rotate(Math.atan2(dz, dx));
+        ctx.fillStyle = '#6bffed';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(-8, -4);
+        ctx.lineTo(-8, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        ctx.font = 'bold 9px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#a4fff3';
+        ctx.fillText(`${Math.round(dist)} м`, cx + ux*(R-38), cy + uz*(R-38)+3);
+      } else {
+        ctx.beginPath();
+        ctx.arc(pt.x,pt.y,6,0,Math.PI*2);
+        ctx.stroke();
+      }
     }
     // 5. Player directional arrow at center
     const yaw = this.game.player.yaw ?? 0;
@@ -198,14 +248,25 @@ export class MinimapSystem {
 
     ctx.restore();
 
-    // Compass letters N/E/S/W
+    // Etched brass graduations, leaving gaps for the cardinal letters.
+    ctx.strokeStyle = 'rgba(207, 169, 99, 0.65)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    for (let i = 0; i < 48; i++) {
+      if (i % 12 === 0) continue;
+      const angle = i * Math.PI / 24, x = Math.cos(angle), y = Math.sin(angle);
+      const inner = R - (i % 3 === 0 ? 5 : 2);
+      ctx.moveTo(cx + x*inner, cy + y*inner);
+      ctx.lineTo(cx + x*R, cy + y*R);
+    }
+    ctx.stroke();
     ctx.fillStyle = 'rgba(255, 228, 148, 0.9)';
     ctx.font = 'bold 9px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('N', cx, 11);
-    ctx.fillText('S', cx, H - 3);
-    ctx.fillText('W', 8, cy + 3);
-    ctx.fillText('E', W - 8, cy + 3);
+    ctx.fillText('С', cx, 11);
+    ctx.fillText('Ю', cx, H - 3);
+    ctx.fillText('З', 8, cy + 3);
+    ctx.fillText('В', W - 8, cy + 3);
 
     const lbl = document.getElementById('minimap-zone-lbl');
     if (lbl) {
