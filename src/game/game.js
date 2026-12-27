@@ -39,6 +39,7 @@ import { WingFlightSystem } from '../systems/wingFlightSystem.js';
 import { AtmosphereSystem } from '../systems/atmosphereSystem.js';
 import { EpicMagicVfxSystem } from '../systems/epicMagicVfxSystem.js';
 import { SagaUnificationSystem } from '../systems/sagaUnificationSystem.js';
+import { QuestChainSystem } from '../systems/questChainSystem.js';
 import { StoryCutsceneSystem } from './storyCutscenes.js';
 import { WORLD_RADIUS, FRONTIER } from '../data/frontier.js';
 import { DUNGEONS } from '../data/dungeons.js';
@@ -571,6 +572,7 @@ class BroakDangerSoulGame {
         progress: this.progress,
         v1Systems: {
           companionBounty: this.companionBountySys?.getSaveState?.() || null,
+          questChains: this.questChainSys?.getSaveState?.() || null,
           godGiftWings: Boolean(this.progress?.godGiftWings),
           guideTarget: this.sagaSys?.guideTarget || null
         }
@@ -633,6 +635,7 @@ class BroakDangerSoulGame {
       this.stats = { ...this.stats, ...(d.stats || {}) };
       if (d.v1Systems) {
         this.companionBountySys?.loadSaveState?.(d.v1Systems.companionBounty);
+        this.questChainSys?.loadSaveState?.(d.v1Systems.questChains);
         if (d.v1Systems.godGiftWings) this.progress.godGiftWings = true;
         const guide=d.v1Systems.guideTarget;
         if (guide?.chapter && Number.isFinite(guide.x) && Number.isFinite(guide.z)) this.sagaSys.setGuideTarget(guide);
@@ -837,6 +840,7 @@ class BroakDangerSoulGame {
     this.atmosphereSys = new AtmosphereSystem(this);
     this.epicVfxSys = new EpicMagicVfxSystem(this);
     this.sagaSys = new SagaUnificationSystem(this);
+    this.questChainSys = new QuestChainSystem(this);
     this.world.dungeonPortals.find(d=>d.index===12).ring.parent.visible=(this.progress.devilPartsDefeated||0)>=2;
 
     // Classic WoW / Aion 3D Floating Quest Markers (! / ?) above major NPCs!
@@ -1840,6 +1844,7 @@ class BroakDangerSoulGame {
     this.player.potionCooldown = 4.0;
     const restored=Math.min(this.player.maxHp-this.player.hp,this.potionPower());
     this.player.hp+=restored;
+    this.questChainSys?.recordEvent('potionsUsed', 1);
     sound.playPotionDrink();
     this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), 0x66ff99, 18);
     this.spawnFloatingText(this.player.pos, '+'+restored+' HP', 'heal');
@@ -1951,6 +1956,7 @@ class BroakDangerSoulGame {
           msg += ` + ${RESOURCES[node.bonus].icon} ${RESOURCES[node.bonus].name}`;
         }
         this.gainCraftingXp(16);
+        this.questChainSys?.recordEvent('gathers', 1);
         sound.playQuestComplete();
         this.spawnBurst(node.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), node.color, 20);
         this.showBanner(msg);
@@ -3447,6 +3453,7 @@ class BroakDangerSoulGame {
   }
 
   gainCraftingXp(xp) {
+    if (xp >= 20) this.questChainSys?.recordEvent('crafts', 1);
     if(trial(this,null,'crafting',this.player.craftingLevel))return;
     this.player.craftingXp = (this.player.craftingXp || 0) + xp;
     while (this.player.craftingXp >= (this.player.craftingXpToNext || 60) && (this.player.craftingLevel || 1) < 20 && !trial(this,null,'crafting',this.player.craftingLevel)) {
@@ -3633,6 +3640,7 @@ class BroakDangerSoulGame {
     if (restored<=0) return this.showBanner('Мана полная');
     this.player.manaPotions -= 1;
     this.player.mana = Math.min(this.player.maxMana || 100, (this.player.mana || 0) + 100);
+    this.questChainSys?.recordEvent('potionsUsed', 1);
     sound.playPotionDrink();
     this.spawnBurst(this.player.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0x56dcff, 22);
     this.spawnFloatingText(this.player.pos.clone().add(new THREE.Vector3(0, 2.2, 0)),  '+'+Math.ceil(restored)+' 💧 Маны', 'heal');
@@ -3651,6 +3659,8 @@ class BroakDangerSoulGame {
       return this.showBanner('🧊 Нет Зелий Против Горения! Скрафти в окне Крафта [P] (или собери Ледяные Кристаллы)!');
     }
     this.eatFood(ab.id);
+    this.questChainSys?.recordEvent('potionsUsed', 1);
+    this.questChainSys?.recordEvent('antiBurnUsed', 1);
     sound.playPotionDrink();
   }
 
@@ -5276,6 +5286,7 @@ class BroakDangerSoulGame {
       this.atmosphereSys?.update(dt, this.elapsed);
       this.epicVfxSys?.update(dt);
       this.sagaSys?.update(dt, this.elapsed);
+      this.questChainSys?.update();
       this.storyCutscenes?.update(dt, this.elapsed);
       this.archangelGod?.animate(this.elapsed);
       // Periodic Boss AoE Ground Telegraph for active bosses/dragons in combat!

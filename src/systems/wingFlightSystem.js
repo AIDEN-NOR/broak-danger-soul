@@ -169,6 +169,7 @@ export class WingFlightSystem {
         r.cooldown = 12;
         this.flightTime = Math.min(this.maxFlightTime, this.flightTime + 12);
         this.turboTimer = 3.5;
+        this.game.questChainSys?.recordEvent('flightRings', 1);
         sound.playQuestComplete?.();
         this.game.spawnBurst?.(r.pos.clone(), 0x67e8f9, 24);
         this.game.showBanner?.('⚡ ВОЗДУШНОЕ КОЛЬЦО! +12с полёта и Турбо-ускорение!');

@@ -173,6 +173,7 @@ export class GatherableSystem {
       }
     }
 
+    this.game.questChainSys?.recordEvent('gathers', 1);
     this.game.spawnBurst?.(new THREE.Vector3(best.x, best.y + 0.8, best.z), best.def.color, 16);
     this.game.showBanner?.(`${best.def.icon} Собрано: ${best.def.name} ×${best.def.amount} (+${best.def.xp} Опыт Крафта)`);
     return true;
