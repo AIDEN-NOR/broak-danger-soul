@@ -40,6 +40,7 @@ import { AtmosphereSystem } from '../systems/atmosphereSystem.js';
 import { EpicMagicVfxSystem } from '../systems/epicMagicVfxSystem.js';
 import { SagaUnificationSystem } from '../systems/sagaUnificationSystem.js';
 import { QuestChainSystem } from '../systems/questChainSystem.js';
+import { SkyrimTwistsSystem } from '../systems/skyrimTwistsSystem.js';
 import { StoryCutsceneSystem } from './storyCutscenes.js';
 import { WORLD_RADIUS, FRONTIER } from '../data/frontier.js';
 import { DUNGEONS } from '../data/dungeons.js';
@@ -573,6 +574,7 @@ class BroakDangerSoulGame {
         v1Systems: {
           companionBounty: this.companionBountySys?.getSaveState?.() || null,
           questChains: this.questChainSys?.getSaveState?.() || null,
+          twists: this.twistsSys?.getSaveState?.() || null,
           godGiftWings: Boolean(this.progress?.godGiftWings),
           guideTarget: this.sagaSys?.guideTarget || null
         }
@@ -636,6 +638,7 @@ class BroakDangerSoulGame {
       if (d.v1Systems) {
         this.companionBountySys?.loadSaveState?.(d.v1Systems.companionBounty);
         this.questChainSys?.loadSaveState?.(d.v1Systems.questChains);
+        this.twistsSys?.loadSaveState?.(d.v1Systems.twists);
         if (d.v1Systems.godGiftWings) this.progress.godGiftWings = true;
         const guide=d.v1Systems.guideTarget;
         if (guide?.chapter && Number.isFinite(guide.x) && Number.isFinite(guide.z)) this.sagaSys.setGuideTarget(guide);
@@ -841,6 +844,7 @@ class BroakDangerSoulGame {
     this.epicVfxSys = new EpicMagicVfxSystem(this);
     this.sagaSys = new SagaUnificationSystem(this);
     this.questChainSys = new QuestChainSystem(this);
+    this.twistsSys = new SkyrimTwistsSystem(this);
     this.world.dungeonPortals.find(d=>d.index===12).ring.parent.visible=(this.progress.devilPartsDefeated||0)>=2;
 
     // Classic WoW / Aion 3D Floating Quest Markers (! / ?) above major NPCs!
@@ -2555,7 +2559,7 @@ class BroakDangerSoulGame {
     const glancing=idx!==0 && Math.random()>=stats.magicAccuracy;
     if(glancing)power*=.75;
     power*=1+.02*(rank(this.player,idx===0?'melee':'magic')-1);
-    const rawDamage = Math.round(power * (counter ? 2 : 1) * (skill.damage + (idx?stats.magicPower:stats.bonusDamage)) * fireBonus * stats.damageMult * (1 + (this.player.level - 1) * 0.14) * (isCrit ? 1.55 : 1.0));
+    const rawDamage = Math.round(power * (counter ? 2 : 1) * (skill.damage + (idx?stats.magicPower:stats.bonusDamage)) * fireBonus * stats.damageMult * (1 + (this.player.level - 1) * 0.075) * (isCrit ? 1.45 : 1.0));
 
     this.player.curse = Math.max(0, Math.min(100, this.player.curse + skill.curseDelta));
     if (skill.opensChain === 'fire' && this.player.level >= 2) this.player.fireChainTimer = skill.chainWindow;
@@ -3164,9 +3168,9 @@ class BroakDangerSoulGame {
       id: cfg.id || cfg.type,
       name: cfg.name,
       level: cfg.level || 3,
-      maxHp: cfg.hp,
-      hp: cfg.hp,
-      damage: cfg.damage,
+      maxHp: Math.round(cfg.hp * 2.55),
+      hp: Math.round(cfg.hp * 2.55),
+      damage: Math.round(cfg.damage * 1.32),
       speed: cfg.speed || 4.6,
       aggroRange: 38,
       attackRange: cfg.isBoss ? 5.2 : cfg.isElite ? 3.2 : 2.6,
@@ -5287,6 +5291,7 @@ class BroakDangerSoulGame {
       this.epicVfxSys?.update(dt);
       this.sagaSys?.update(dt, this.elapsed);
       this.questChainSys?.update();
+      this.twistsSys?.update(dt);
       this.storyCutscenes?.update(dt, this.elapsed);
       this.archangelGod?.animate(this.elapsed);
       // Periodic Boss AoE Ground Telegraph for active bosses/dragons in combat!
