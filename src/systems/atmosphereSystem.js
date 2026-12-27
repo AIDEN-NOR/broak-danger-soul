@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { sound } from '../engine/audio.js';
+import { SkyWildlife } from '../world/skyWildlife.js';
 
 /**
  * AtmosphereSystem (v0.30) — Cinematic Continent Atmospheres:
@@ -19,6 +20,7 @@ export class AtmosphereSystem {
     this.lightningTimer = 18;
     this.lightningFlash = 0;
     this.buildAll();
+    this.skyWildlife = new SkyWildlife(game);
   }
 
   buildAll() {
@@ -139,6 +141,7 @@ export class AtmosphereSystem {
   }
 
   update(dt, time) {
+    this.skyWildlife.update(dt);
     // 1. Undulate Aurora Borealis ribbons
     for (const a of this.auroraMeshes) {
       const pos = a.mesh.geometry.attributes.position;
