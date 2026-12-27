@@ -9,6 +9,9 @@ class SoundEngine {
     this.bgmTheme = null;
     this.bgmTimer = null;
     this.bgmStep = 0;
+    this.bgmAudio = {};
+    this.activeTrack = null;
+    this.mp3Missing = new Set();
   }
 
   init() {
@@ -28,6 +31,31 @@ class SoundEngine {
     if (this.bgmTheme === theme) return;
     this.bgmTheme = theme;
     this.bgmStep = 0;
+    this.switchMp3Track(theme);
+  }
+
+  switchMp3Track(theme) {
+    if (this.activeTrack) {
+      try { this.activeTrack.pause(); } catch {}
+      this.activeTrack = null;
+    }
+    if (!theme || this.muted || this.mp3Missing.has(theme)) return;
+    let el = this.bgmAudio[theme];
+    if (!el) {
+      el = new Audio(`./assets/audio/bgm_${theme}.mp3`);
+      el.loop = true;
+      el.preload = 'auto';
+      el.addEventListener('error', () => {
+        this.mp3Missing.add(theme);
+        if (this.activeTrack === el) this.activeTrack = null;
+      });
+      this.bgmAudio[theme] = el;
+    }
+    el.volume = Math.max(0, Math.min(1, (this.musicVol ?? 0.7) * 0.48));
+    this.activeTrack = el;
+    el.play().catch(() => {
+      if (this.activeTrack === el) this.activeTrack = null;
+    });
   }
 
   startBgmLoop() {
@@ -39,6 +67,10 @@ class SoundEngine {
       sky:       [392.0, 493.9, 587.3, 659.3, 784.0, 659.3, 587.3, 493.9]
     };
     this.bgmTimer = setInterval(() => {
+      if (this.activeTrack && !this.activeTrack.paused) {
+        this.activeTrack.volume = this.muted ? 0 : Math.max(0, Math.min(1, (this.musicVol ?? 0.7) * 0.48));
+        return;
+      }
       if (this.muted || !this.ctx || this.ctx.state !== 'running' || !this.bgmTheme) return;
       const notes = scales[this.bgmTheme] || scales.overworld;
       const freq = notes[this.bgmStep % notes.length];
@@ -60,6 +92,10 @@ class SoundEngine {
 
   toggleMute() {
     this.muted = !this.muted;
+    if (this.activeTrack) {
+      if (this.muted) this.activeTrack.pause();
+      else this.activeTrack.play().catch(() => {});
+    }
     return this.muted;
   }
 
