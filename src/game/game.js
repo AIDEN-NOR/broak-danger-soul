@@ -1063,14 +1063,14 @@ export class BroakDangerSoulGame {
         model,
         pos: new THREE.Vector3(dr.x, y, dr.z),
         home: new THREE.Vector3(dr.x, y, dr.z),
-        alive: !(this.progress.defeatedDragons || []).includes(dr.id),
+        alive: true,
         stunTimer: 0,
         attackTimer: 1.0,
         specialTimer: 4.2,
         casting: null,
         phase: 1,
         hitFlash: 0,
-        respawnTimer: 99999
+        respawnTimer: 90
       });
     });
   }
@@ -2975,6 +2975,7 @@ export class BroakDangerSoulGame {
     }
     if (enemy.worldDragonId) {
       if (!this.progress.defeatedDragons) this.progress.defeatedDragons = [];
+      enemy.respawnTimer = 90;
       if (!this.progress.defeatedDragons.includes(enemy.worldDragonId)) {
         this.progress.defeatedDragons.push(enemy.worldDragonId);
         this.addResource('dragon_heart', 1);
@@ -2983,6 +2984,9 @@ export class BroakDangerSoulGame {
         sound.playQuestComplete();
         this.showBanner(`🐉❤️‍🔥 ${enemy.name} ПОВЕРЖЕН! (${this.progress.defeatedDragons.length}/8 Драконов) · +1 Сердце Дракона, +2 Чешуи, +1 Талант!`);
         this.saveGame();
+      } else {
+        this.addResource('dragon_scale', 1);
+        this.showBanner(`🐉 ${enemy.name} снова повержен! +1 Чешуя Дракона (возрождение через 90 сек)`);
       }
       return;
     }
