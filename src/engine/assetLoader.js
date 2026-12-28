@@ -37,7 +37,7 @@ const MODEL_PATHS = {
   scribe: './assets/models/scribe.glb',
   hermit: './assets/models/hermit.glb',
   boss_serpent: './assets/models/boss_serpent.glb',
-  devil_boss: './assets/models/sketchfab/hell_demon_boss.glb',
+  devil_boss: './assets/models/sketchfab/hell_demon_boss.glb?v=2',
   pirate_askeladd: './assets/models/pirate_askeladd.glb',
   pirate_crew: './assets/models/sketchfab/pirate_crew_sf.glb',
   jarl_ice: './assets/models/sketchfab/jarl_ice_sf.glb?v=2',

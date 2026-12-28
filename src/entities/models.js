@@ -32,10 +32,126 @@ function attachContactShadow(root, radius = 0.95) {
 
 // Pro CC0 KayKit animated character & creature wrappers + visible 3D weapon switching on Hero
 
-function buildAnimController(meshRoot, gltf, extra=[]) {
-  if (!meshRoot || !gltf || !gltf.animations || gltf.animations.length === 0) {
-    return { mixer: null, playAnim: () => {} };
+function buildAnimController(meshRoot, gltf, extra=[], opts={}) {
+  if (!meshRoot) return { mixer: null, playAnim: () => {} };
+
+  // Universal Procedural Combat & Idle Animator for static Sketchfab/custom GLBs without baked clips!
+  if (!gltf || !gltf.animations || gltf.animations.length === 0) {
+    let state = 'Idle';
+    let stateTime = 0;
+    let totalTime = Math.random() * 6.28;
+    const basePos = meshRoot.position.clone();
+    const baseRot = meshRoot.rotation.clone();
+    let baseScaleCaptured = false;
+    const baseScale = new THREE.Vector3(1, 1, 1);
+    const wingL = meshRoot.getObjectByName('Wing_L');
+    const wingR = meshRoot.getObjectByName('Wing_R');
+    const hover = Boolean(opts.hover || wingL || wingR);
+
+    const playAnim = (name = 'Idle') => {
+      const n = String(name || 'Idle').toLowerCase();
+      let next = 'Idle';
+      if (n.includes('death') || n.includes('die')) next = 'Death';
+      else if (n.includes('hit') || n.includes('hurt')) next = 'Hit';
+      else if (n.includes('attack') || n.includes('spell') || n.includes('cast') || n.includes('slash') || n.includes('chop') || n.includes('shoot')) next = 'Attack';
+      else if (n.includes('walk') || n.includes('run') || n.includes('dodge') || n.includes('jump')) next = 'Walk';
+      if (state === 'Death' && next !== 'Idle') return;
+      if (next !== state || next === 'Attack' || next === 'Hit') {
+        state = next;
+        stateTime = 0;
+      }
+    };
+
+    const mixer = {
+      update(dt) {
+        if (!baseScaleCaptured) {
+          baseScale.copy(meshRoot.scale);
+          basePos.copy(meshRoot.position);
+          baseScaleCaptured = true;
+        }
+        const step = Math.min(dt, 0.05);
+        totalTime += step;
+        stateTime += step;
+
+        let ox = 0, oy = 0, oz = 0;
+        let rx = 0, ry = 0, rz = 0;
+        let sx = 1, sy = 1, sz = 1;
+        let wingSpeed = 2.4, wingAmp = 0.22;
+
+        if (state === 'Idle') {
+          const b = Math.sin(totalTime * 2.3);
+          sy = 1 + b * 0.024;
+          sx = 1 - b * 0.012;
+          sz = 1 - b * 0.012;
+          rz = Math.sin(totalTime * 1.15) * 0.028;
+          if (hover) oy = 0.16 + Math.sin(totalTime * 1.9) * 0.14;
+        } else if (state === 'Walk') {
+          const stride = totalTime * 9.2;
+          oy = Math.abs(Math.sin(stride)) * 0.14 + (hover ? 0.22 : 0);
+          rx = 0.13;
+          rz = Math.sin(stride) * 0.085;
+          sy = 1 + Math.sin(stride * 2) * 0.03;
+          wingSpeed = 4.6; wingAmp = 0.34;
+        } else if (state === 'Attack') {
+          const dur = 0.58;
+          const p = Math.min(1, stateTime / dur);
+          wingSpeed = 7.5; wingAmp = 0.45;
+          if (p < 0.40) {
+            // Telegraph wind-up lean back!
+            const k = p / 0.40;
+            rx = -0.34 * k;
+            oz = -0.22 * k;
+            sy = 1 + 0.07 * k;
+            sx = sz = 1 - 0.03 * k;
+          } else if (p < 0.72) {
+            // Explosive forward lunge punch!
+            const k = (p - 0.40) / 0.32;
+            const punch = Math.sin(k * Math.PI);
+            rx = -0.34 + 0.76 * k;
+            oz = -0.22 + 0.68 * k;
+            oy = 0.14 * punch;
+            sy = 1 - 0.06 * punch;
+            sx = sz = 1 + 0.05 * punch;
+          } else {
+            // Smooth recovery to idle
+            const k = (p - 0.72) / 0.28;
+            rx = 0.42 * (1 - k);
+            oz = 0.46 * (1 - k);
+          }
+          if (p >= 1) { state = 'Idle'; stateTime = 0; }
+        } else if (state === 'Hit') {
+          const dur = 0.28;
+          const p = Math.min(1, stateTime / dur);
+          const env = 1 - p;
+          rx = -0.30 * env;
+          ox = Math.sin(stateTime * 68) * 0.11 * env;
+          oz = -0.18 * env;
+          sy = 1 - 0.06 * env;
+          sx = sz = 1 + 0.05 * env;
+          if (p >= 1) { state = 'Idle'; stateTime = 0; }
+        } else if (state === 'Death') {
+          const p = Math.min(1, stateTime / 0.65);
+          const ease = p * p;
+          rx = -1.42 * ease;
+          rz = 0.25 * ease;
+          oy = -0.22 * ease;
+          wingAmp = 0.04 * (1 - ease);
+        }
+
+        meshRoot.position.set(basePos.x + ox, basePos.y + oy, basePos.z + oz);
+        meshRoot.rotation.set(baseRot.x + rx, baseRot.y + ry, baseRot.z + rz);
+        meshRoot.scale.set(baseScale.x * sx, baseScale.y * sy, baseScale.z * sz);
+
+        if (wingL && wingR) {
+          const flap = Math.sin(totalTime * wingSpeed) * wingAmp;
+          wingL.rotation.y = flap;
+          wingR.rotation.y = -flap;
+        }
+      }
+    };
+    return { mixer, playAnim };
   }
+
   const mixer = new THREE.AnimationMixer(meshRoot);
   const actions = {};
   [...gltf.animations,...extra].forEach((clip) => {
@@ -367,6 +483,7 @@ export function createArchangelGodModel(models) {
   const gltf = models.archangel_god || models.hero;
   const meshRoot = cloneModelScene(gltf, false);
   if (meshRoot) { meshRoot.scale.setScalar(1.15); root.add(meshRoot); }
+  const { mixer, playAnim } = buildAnimController(meshRoot, gltf, [], { hover: true });
   const wingL = meshRoot?.getObjectByName('Wing_L');
   const wingR = meshRoot?.getObjectByName('Wing_R');
   const halo = meshRoot?.getObjectByName('GodHalo');
@@ -375,14 +492,14 @@ export function createArchangelGodModel(models) {
   root.add(light);
   return {
     root,
-    mixer: null,
-    playAnim: () => {},
+    mixer,
+    playAnim,
     animate: (t) => {
       const flap = Math.sin(t * 2.1) * 0.14;
       if (wingL) wingL.rotation.y = flap;
       if (wingR) wingR.rotation.y = -flap;
       if (halo) halo.rotation.z = t * 0.65;
-      if (meshRoot) meshRoot.position.y = Math.sin(t * 1.6) * 0.22;
+      if (meshRoot && !mixer) meshRoot.position.y = Math.sin(t * 1.6) * 0.22;
     }
   };
 }
