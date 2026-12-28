@@ -22,9 +22,9 @@ export function rescue(g){
   const u=g.ui;
   u.dialogueModal.classList.remove('hidden');
   u.dialogueAvatar.textContent='✧';
-  u.dialogueSpeaker.textContent='Послушник Фома';
-  u.dialogueRole.textContent='Редкая награда · Печать уцелевшего храма (+24 HP, +4 урона)';
-  u.dialogueText.textContent='«В мешке стража последнее лекарство. Моя сестра обожглась, когда мы бежали из храма. Отдашь его мне?»';
+  u.dialogueSpeaker.textContent='Ученик Фома';
+  u.dialogueRole.textContent='Редкая награда · Печать уцелевшего архива (+24 HP, +4 урона)';
+  u.dialogueText.textContent='«В мешке стража последнее лекарство. Моя сестра обожглась, когда мы бежали из архива. Отдашь его мне?»';
   u.dialogueChoices.replaceChildren();
   for(const [id,title] of [['mercy','Отдать лекарство · +20 к репутации Руси'],['profit','Продать лекарство · +65 золота, −10 к репутации']]){
     const b=document.createElement('button');
@@ -40,7 +40,7 @@ export function rescue(g){
       g.modalOpen=false;
       g.player.invulnTimer=3;
       g.saveGame();
-      g.showBanner(id==='mercy'?'Фома запомнит твою помощь. Путь к часовне открыт.':'Фома уходит без лекарства. Серафим ждёт у часовни.');
+      g.showBanner(id==='mercy'?'Фома запомнит твою помощь. Путь к мастерской открыт.':'Фома уходит без лекарства. Леван ждёт у мастерской.');
     };
     u.dialogueChoices.append(b);
   }
@@ -84,5 +84,5 @@ export function wardenHint(g,e,d){
     const key=(g.settingsSys?.settings.keybinds?.ranged||'KeyX').replace(/^Key/,'');
     return 'Выбери Смотрителя [Tab] и стреляй ['+key+'].';
   }
-  return 'Иди к часовне по следу. Сократи расстояние до Смотрителя.';
+  return 'Иди к мастерской по следу. Сократи расстояние до Смотрителя.';
 }

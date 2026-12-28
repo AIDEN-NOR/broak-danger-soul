@@ -1,3 +1,4 @@
+import {power,gearValue,level} from './economy.js';
 import {slots as names} from './legacy.js';
 import * as T from 'three';
 import {ITEMS} from '../data/gameData.js';
@@ -19,6 +20,8 @@ function sellItem(g,id){
   const idx=p.inventory.indexOf(id);
   if(idx<0)return 0;
   p.inventory.splice(idx,1);
+  if(p.workshop){delete p.workshop.levels[id];delete p.workshop.heritage[id]}
+  if(p.engravings)delete p.engravings[id];
   // Return any socketed gems safely to player's gem stock
   const row=g.gems?.gear?.[id];
   if(Array.isArray(row)){
@@ -100,7 +103,7 @@ function comparison(g,id){
   if(item===old)return 'Сейчас надето';
   const gems=key=>gemStats({player:{equipped:{slot:key}},gems:g.gems});
   const a=gems(id),b=gems(old.id);
-  const diff=(stat,scale=1)=>((item.stats[stat]||0)-(old.stats[stat]||0))*scale;
+  const diff=(stat,scale=1)=>(gearValue(p,id,stat)-gearValue(p,old.id,stat))*scale;
   const rows=[['HP',diff('maxHp')+a.hp-b.hp],['MP',a.mp-b.mp],['Сила магии',diff('damage')+a.magic-b.magic],
     ['Защита',diff('defense',100)+(a.armor-b.armor)*100],['М. крит',diff('crit',100)+(a.crit-b.crit)*100],
     ['Точность',(a.aim-b.aim)*100]];
@@ -113,7 +116,8 @@ export function drawPack(g,s){
   gear.forEach(id=>makeRoom(p,id));
   const owned=p.inventory.filter(id=>ITEMS[id]);
   const tier=sizes.indexOf(n),next=levels[tier+1-(p.packBonus||0)];
-  find('gear-level').textContent='УРОВЕНЬ '+p.level+'   ✦   '+p.gold+' золотых';
+  find('gear-level').textContent='УР. '+p.level+' · '+power(p,s)+' БМ · '+p.gold+' зол.';
+  find('gear-level').title='Боевая мощь · оценка урона и выживаемости с текущими эффектами';
   find('pack-count').textContent=Math.min(owned.length,n)+' / '+n;
   find('pack-steps').innerHTML=sizes.map((v,i)=>'<span class="'+(i<=tier?'lit':'')+'">'+v+'</span>').join('');
   find('pack-next').textContent=n===48?'Максимальная вместимость':sizes[tier+1]+' яч. с '+next+' ур. или за рюкзак';
@@ -141,11 +145,11 @@ export function drawPack(g,s){
     reserveToggle.parentElement.appendChild(bulkBtn);
   }
   if(bulkBtn){
-    const junk=owned.filter(id=>!gear.includes(id)&&['common','rare'].includes(ITEMS[id]?.rarity));
+    const junk=owned.filter(id=>!gear.includes(id)&&!level(p,id)&&!p.engravings?.[id]&&!g.gems.gear[id]?.some(Boolean)&&['common','rare'].includes(ITEMS[id]?.rarity));
     const totalGold=junk.reduce((sum,id)=>sum+sellValue(ITEMS[id]),0);
     bulkBtn.hidden=!junk.length;
     bulkBtn.textContent='🪙 Продать лишнее ('+junk.length+') · +'+totalGold;
-    bulkBtn.title='Продать все ненадетые белые и синие вещи (золотые и рыжие не трогаются)';
+    bulkBtn.title='Только ненадетые белые и синие вещи без заточки, камней и гравировки';
     bulkBtn.onclick=()=>{
       let earned=0,sold=0;
       for(const id of junk){const v=sellItem(g,id);if(v){earned+=v;sold++;}}
@@ -163,7 +167,7 @@ export function drawPack(g,s){
     for(const b of grid.querySelectorAll('button'))b.ariaPressed=String(b.dataset.item===id);
     detail.style.setProperty('--tone',colors[item.rarity]);
     const price=sellValue(item);
-    detail.innerHTML='<small>'+names[item.slot]+' · '+grade[item.rarity]+'　'+socketLine(g,id)+'</small><h3>'+item.name+'</h3><p>'+item.desc+'</p><div>'+comparison(g,id)+'</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button data-act="main"></button>'+(!worn?'<button data-act="sell" style="background:rgba(130,82,20,0.55);border-color:rgba(255,208,102,0.55);color:#ffe49c">🪙 Продать · +'+price+'</button>':'')+'</div>';
+    detail.innerHTML='<small>'+names[item.slot]+' · '+grade[item.rarity]+'　'+socketLine(g,id)+'</small><h3>'+item.name+(level(p,id)?' +'+level(p,id):'')+'</h3><p>'+item.desc+'</p><div>'+comparison(g,id)+'</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button data-act="main"></button>'+(!worn?'<button data-act="sell" style="background:rgba(130,82,20,0.55);border-color:rgba(255,208,102,0.55);color:#ffe49c">🪙 Продать · +'+price+'</button>':'')+'</div>';
     const action=detail.querySelector('[data-act="main"]');
     action.textContent=g.inReserve&&owned.slice(0,n).some(key=>!gear.includes(key))?'Обменять на вещь из рюкзака':worn?'◆ Вставить камни':'Надеть';
     action.onclick=()=>{
@@ -186,6 +190,7 @@ export function drawPack(g,s){
     const sellBtn=detail.querySelector('[data-act="sell"]');
     if(sellBtn){
       sellBtn.onclick=()=>{
+        if((level(p,id)||p.engravings?.[id])&&!confirm('При продаже исчезнут заточка и гравировка. Продать предмет?'))return;
         const earned=sellItem(g,id);
         if(earned){
           sound.playCoinClink?.();
@@ -206,7 +211,7 @@ export function drawPack(g,s){
     }
     const it=ITEMS[id],b=document.createElement('button');
     b.style.setProperty('--tone',colors[it.rarity]);
-    b.innerHTML=icon(it)+'<span>'+names[it.slot]+'<b>'+it.name+'</b><i>'+socketLine(g,id)+'</i></span>';
+    b.innerHTML=icon(it)+'<span>'+names[it.slot]+'<b>'+it.name+(level(p,id)?' +'+level(p,id):'')+'</b><i>'+socketLine(g,id)+'</i></span>';
     b.onclick=()=>jeweler(g,id);b.title=it.desc+' · Изменить камни';
     ui.equippedSlots.append(b);
   }

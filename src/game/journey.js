@@ -11,7 +11,7 @@ export function restriction(id,p) {
   const cleared = (p.clearedDungeons || []).length;
   const dragons = (p.defeatedDragons || []).length;
   if (id === 'ice') {
-    if ((p.peaceStep || 0) < 1) return 'Получите Грамоту перемирия у Всеволода после освобождения священника';
+    if ((p.peaceStep || 0) < 1) return 'Получите Грамоту перемирия у Всеволода после освобождения архивиста';
     if (cleared < 2) return `Сначала пройдите хотя бы 2 подземелья Руси (${cleared}/2), чтобы окрепнуть для Северограда`;
     return '';
   }
@@ -21,12 +21,12 @@ export function restriction(id,p) {
     return '';
   }
   if (id==='sky' || id==='devil') {
-    if ((p.shipStep || 0) < 5 && !p.devilDefeated) return 'Постройте «Ковчег Небес» с Архипом и Аскеладом';
+    if ((p.shipStep || 0) < 5 && !p.devilDefeated) return 'Постройте «Фрегат Небес» с Архипом и Аскеладом';
     if (cleared < 6 && !p.devilDefeated) return `Сначала пройдите 6 подземелий Трёх Королевств (${cleared}/6)`;
     if (id==='devil' && !p.godGiftWings && !p.devilDefeated && !p.devilPartsDefeated)
-      return 'Пройдите испытания у Престола на Небесных Островах и получите Крылья Бога';
+      return 'Пройдите испытания у Престола на Небесных Островах и получите Крылья Хранителя';
     if (id==='devil' && dragons < 4 && !p.devilDefeated)
-      return `Победите минимум 4 Древних Драконов (${dragons}/4), прежде чем спускаться в Пекло Ада`;
+      return `Победите минимум 4 Древних Драконов (${dragons}/4), прежде чем спускаться в Пекло Разлома`;
     return '';
   }
   return 'За пределами суши';
@@ -34,7 +34,7 @@ export function restriction(id,p) {
 
 export function dungeonLock(d,p) {
   return restriction(d.continent,p) ||
-    ((p.devilPartsDefeated||0)<(d.requiresDevilPart||0) ? 'Сначала победите часть '+d.requiresDevilPart+' Души Дьявола' : '');
+    ((p.devilPartsDefeated||0)<(d.requiresDevilPart||0) ? 'Сначала победите часть '+d.requiresDevilPart+' Души Морвэна' : '');
 }
 
 // Three story pages, eleven four-page dungeons and the three-page Sun Temple.

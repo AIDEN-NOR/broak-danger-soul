@@ -4,15 +4,15 @@ import {createEnemyModel} from '../entities/models.js';
 import {getTerrainHeight as height} from '../world/worldBuilder.js';
 import {drop,sets} from './legacy.js';
 
-const targets=[null,{x:700,z:51,label:'Асгард · круг судеб'},{x:34,z:64,label:'Орден Переписчиков'}];
+const targets=[null,{x:700,z:51,label:'Аэтергард · круг судеб'},{x:34,z:64,label:'Орден Переписчиков'}];
 const nodes=['Искра · +6 урона','Прицел · +4% крита','Гром · +12% против боссов','Кора · +40 HP','Щит · +3% защиты','Корни · +3,5% вампиризма'];
 const houses=['Скрипторий','Рудник','Дозорная башня'];
 const story=[
-  'Один велел стереть имя Эйры. На полях проступил другой почерк. Твой. Локи улыбается. «Скажи ему, кто первым написал слово Рагнарёк».',
-  'Маска Локи раскололась. Под ней — твоя подпись. Хель держит список тех, кого ты вычеркнул в обмен на лишний год для Асгарда. Разбей печать холода.',
-  'Хель раскрывает книгу. «Мёртвые требуют права на собственную историю. Кому доверишь последнее слово?»',
-  'Эйра читает вслух имена погибших. На ступенях трона Один впервые склоняет голову. Память Эйры даёт +60 HP.',
-  'Один отдаёт ворона и сжигает пророчество. Теперь никто не знает дня Рагнарёка. Свободное перо даёт +12 урона.'
+  'Эйдран велел стереть имя Эйры. На полях проступил другой почерк. Твой. Кайр улыбается. «Скажи ему, кто первым написал слово Раскол».',
+  'Маска Кайр раскололась. Под ней — твоя подпись. Нэя держит список тех, кого ты вычеркнул в обмен на лишний год для Аэтергарда. Разбей печать холода.',
+  'Нэя раскрывает книгу. «Мёртвые требуют права на собственную историю. Кому доверишь последнее слово?»',
+  'Эйра читает вслух имена погибших. На ступенях трона Эйдран впервые склоняет голову. Память Эйры даёт +60 HP.',
+  'Эйдран отдаёт ворона и сжигает пророчество. Теперь никто не знает дня Раскола. Свободное перо даёт +12 урона.'
 ];
 function shape(root,geo,color,x,y,z,glow=false){
   const mesh=new T.Mesh(geo,glow?new T.MeshBasicMaterial({color}):new T.MeshStandardMaterial({color,roughness:.48,metalness:.28}));
@@ -106,7 +106,7 @@ export class Order{
     };
     button('× Закрыть',()=>d.close(),false,false).style.float='right';
     line('small','ЛЕТОПИСЬ   /   '+p.gold+' золота   ·   '+p.resources.iron_ore+' руды');
-    ['Путь мастера','Рагнарёк','Орден','Приёмы','Перековка'].forEach((name,i)=>button(name,()=>this.open(i),false,false).ariaPressed=String(i===tab));
+    ['Путь мастера','Раскол','Орден','Приёмы','Перековка'].forEach((name,i)=>button(name,()=>this.open(i),false,false).ariaPressed=String(i===tab));
     if(tab===3)return stylesPanel(g,button,line);
     if(tab===4)return forge(g,button,line);
     if(!tab){
@@ -128,13 +128,13 @@ export class Order{
     }
     const here=this.near(tab);
     line('h2',targets[tab].label);
-    if(tab===1&&!q.odinGift){line('p','Получи дар Одина в пантеоне у бухты Аскелада.');return}
+    if(tab===1&&!q.odinGift){line('p','Получи дар Эйдрана в зале совета у бухты Аскелада.');return}
     if(!here)button('Проложить путь · на месте нажми Ж',()=>{g.sagaSys.setGuideTarget({...targets[tab]});d.close()},!!g.activeDungeon,false);
     if(tab===1){
       const stage=q.ragnarok||0;
       line('p',story[stage]);
-      if(stage<2)button(stage?'Хель · покинь ледяной круг':'Локи · следи за спиной',()=>{d.close();this.start(tab)},!here,false);
-      if(stage===2)for(const i of [3,4])button(i===3?'Отдать книгу Эйре · +60 HP':'Довериться Одину · +12 урона',()=>q.ragnarok=i,!here);
+      if(stage<2)button(stage?'Нэя · покинь ледяной круг':'Кайр · следи за спиной',()=>{d.close();this.start(tab)},!here,false);
+      if(stage===2)for(const i of [3,4])button(i===3?'Отдать книгу Эйре · +60 HP':'Довериться Эйдрану · +12 урона',()=>q.ragnarok=i,!here);
       return;
     }
     line('p','Каждую минуту игры скрипторий печатает свиток стоимостью 25 золотых. Рудник добавляет 2 руды. Склад вмещает 8 партий.');
@@ -167,22 +167,22 @@ export class Order{
       model.root.position.copy(pos);g.scene.add(model.root);
       const hp=boss?(hel?6200:4600):55+level*14;
       g.registerEnemy({id:boss?(hel?'hel':'loki'):'siege_'+wave+'_'+i,order:true,
-        name:boss?(hel?'Хель · Госпожа мёртвых':'Локи · Ложное перо'):'Похититель свитков',level,
+        name:boss?(hel?'Нэя · Госпожа мёртвых':'Кайр · Ложное перо'):'Похититель свитков',level,
         maxHp:hp,hp,damage:boss?(hel?85:66):8+level*2,speed:boss?5:3.6,aggroRange:55,attackRange:3,
         attackCooldown:1.9,xp:0,goldMin:0,goldMax:0,isBoss:boss,model,pos,home:pos.clone(),alive:true,
         stunTimer:0,attackTimer:1,specialTimer:2,casting:null,phase:1,hitFlash:0,respawnTimer:9999});
     }
-    g.showBanner(boss?(hel?'Хель · беги из кольца холода!':'Локи · не поворачивайся спиной!'):'Осада · волна '+wave+' / 2');
+    g.showBanner(boss?(hel?'Нэя · беги из кольца холода!':'Кайр · не поворачивайся спиной!'):'Осада · волна '+wave+' / 2');
   }
   cast(e){
     const g=this.g,p=g.player.pos;
     if(e.id==='loki'){
       const x=p.x-4*Math.sin(g.player.yaw),z=p.z-4*Math.cos(g.player.yaw);
       g.spawnBurst(e.pos,0x71ffbf,20);e.pos.set(x,height(x,z),z);e.model.root.position.copy(e.pos);
-      g.spawnTelegraph(x,z,5,1.25,e.damage,'Удар Локи',e);
+      g.spawnTelegraph(x,z,5,1.25,e.damage,'Удар Кайр',e);
     }else{
       g.spawnTelegraph(p.x,p.z,6,2,e.damage,'Могильный лёд',e);
-      for(let i=0;i<6;i++)g.spawnTelegraph(p.x+8*Math.sin(i*Math.PI/3),p.z+8*Math.cos(i*Math.PI/3),2.6,1.5,e.damage,'Оковы Хель',e);
+      for(let i=0;i<6;i++)g.spawnTelegraph(p.x+8*Math.sin(i*Math.PI/3),p.z+8*Math.cos(i*Math.PI/3),2.6,1.5,e.damage,'Оковы Нэя',e);
     }
     e.specialTimer=e.phase===2?3:5;
   }
@@ -203,7 +203,7 @@ export class Order{
     this.stop();
     if(f.tab===1){
       g.progress.ragnarok=(g.progress.ragnarok||0)+1;
-      drop(g,e);g.gainXp(800);g.showBanner('Печать снята · открой Рагнарёк [Ж]');
+      drop(g,e);g.gainXp(800);g.showBanner('Печать снята · открой Раскол [Ж]');
     }else{
       g.legacy.wins++;g.gems.bags++;g.showBanner('Орден выстоял · +1 мешочек камней');
     }

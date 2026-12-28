@@ -22,6 +22,8 @@ export const DEFAULT_SETTINGS = {
   }
 };
 
+import {difficulty} from '../game/economy.js';
+import {readSlot,importSlot} from '../game/saveSlots.js';
 export class SettingsAndPerfSystem {
   constructor(game) {
     this.game = game;
@@ -51,9 +53,7 @@ export class SettingsAndPerfSystem {
   }
 
   getDifficultyMultipliers() {
-    if (this.settings.difficulty === 'easy') return { enemyDmg: 0.65, enemyHp: 0.75, reward: 1.0 };
-    if (this.settings.difficulty === 'nightmare') return { enemyDmg: 1.45, enemyHp: 1.45, reward: 1.5 };
-    return { enemyDmg: 1.0, enemyHp: 1.0, reward: 1.0 };
+    return difficulty(this.game.activeDungeon?.mode??this.settings.difficulty);
   }
 
   applyAll() {
@@ -105,16 +105,17 @@ export class SettingsAndPerfSystem {
           <select id="set-quality" style="width:100%;margin-top:6px;padding:6px;background:#161424;color:#fff;border:1px solid #554868;border-radius:6px">
             <option value="low" ${s.quality==='low'?'selected':''}>Низкое (для слабых ПК)</option>
             <option value="medium" ${s.quality==='medium'?'selected':''}>Среднее</option>
-            <option value="high" ${s.quality==='high'?'selected':''}>Высокое (Bloom + Тени)</option>
+            <option value="high" ${s.quality==='high'?'selected':''}>Высокое · отражения, свечение и лучи с тенями</option>
           </select>
         </div></div>
 
         <div class="item-card"><div class="item-info">
           <div class="item-name">⚔️ Сложность игры</div>
-          <select id="set-diff" style="width:100%;margin-top:6px;padding:6px;background:#161424;color:#fff;border:1px solid #554868;border-radius:6px">
+          <small style="display:block">В подземельях смена сложности действует со следующего входа.</small><select id="set-diff" style="width:100%;margin-top:6px;padding:6px;background:#161424;color:#fff;border:1px solid #554868;border-radius:6px">
             <option value="easy" ${s.difficulty==='easy'?'selected':''}>Лёгкая (сюжет)</option>
             <option value="normal" ${s.difficulty==='normal'?'selected':''}>Нормальная</option>
-            <option value="nightmare" ${s.difficulty==='nightmare'?'selected':''}>Кошмар (+50% наград)</option>
+            <option value="heroic" ${s.difficulty==='heroic'?'selected':''}>Героическая · атака при 50% HP босса · +25% опыта и золота в данжах</option>
+            <option value="nightmare" ${s.difficulty==='nightmare'?'selected':''}>Кошмар · смена атак босса · +50% опыта и золота в данжах</option>
           </select>
         </div></div>
 
@@ -184,8 +185,8 @@ export class SettingsAndPerfSystem {
       else document.exitFullscreen?.();
     });
     document.getElementById('btn-export-save')?.addEventListener('click', () => {
-      this.game.saveGame?.();
-      const raw = localStorage.getItem('broak_danger_soul_save_v1') || localStorage.getItem('bds_save') || '{}';
+      if(!this.game.saveGame())return this.game.showBanner('Сохранение недоступно');
+      const raw=JSON.stringify(readSlot(this.game.saves.slot).data);
       const blob = new Blob([raw], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -203,8 +204,10 @@ export class SettingsAndPerfSystem {
       const reader = new FileReader();
       reader.onload = () => {
         try {
-          JSON.parse(String(reader.result));
-          localStorage.setItem('broak_danger_soul_save_v1', String(reader.result));
+          const slot=this.game.saves.slot;
+          if(!confirm('Заменить прогресс в слоте '+slot+' данными из файла?'))return;
+          importSlot(slot,String(reader.result));
+          this.game.started=false;
           this.game.showBanner?.('📂 Сохранение загружено! Перезагрузка мира…');
           setTimeout(() => location.reload(), 900);
         } catch {

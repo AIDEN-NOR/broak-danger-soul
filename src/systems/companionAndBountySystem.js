@@ -7,20 +7,20 @@ import { sound } from '../engine/audio.js';
  *    periodically heals hero (+20 HP) & drops short atmospheric quips!
  * 2. Tavern Bounty Board ("Доска Заказов"): 6 contracts across the 3 Kingdoms awarding Gold,
  *    Faction Authority (+15%) & rare crafting reagents!
- * 3. Sky-Ship Deck Defense ("Бой на палубе Ковчега Небес"): 3-wave aerial raid encounter!
+ * 3. Sky-Ship Deck Defense ("Бой на палубе Фрегата Небес"): 3-wave aerial raid encounter!
  */
 const BOUNTY_CONTRACTS = [
   { id: 'b_rus_wolves', faction: 'rus', title: '🐺 Охота на Вожака Волков', desc: 'Убей 5 врагов в лесах Руси', need: 5, gold: 180, rep: 15, res: 'herbs', resQty: 4 },
-  { id: 'b_rus_imps', faction: 'rus', title: '🔥 Зачистка Разлома Бесов', desc: 'Убей 8 врагов у Княжьего Форта', need: 8, gold: 260, rep: 15, res: 'iron_ore', resQty: 4 },
+  { id: 'b_rus_imps', faction: 'rus', title: '🔥 Зачистка Разлома Шипунов', desc: 'Убей 8 врагов у Княжьего Форта', need: 8, gold: 260, rep: 15, res: 'iron_ore', resQty: 4 },
   { id: 'b_ice_stalker', faction: 'ice', title: '❄️ Ледяной Охотник Северограда', desc: 'Убей 6 врагов на землях II Королевства', need: 6, gold: 340, rep: 15, res: 'frost_crystal', resQty: 4 },
   { id: 'b_gold_pirates', faction: 'gold', title: '🏴‍☠️ Отпор Пиратам Солнцеграда', desc: 'Убей 7 врагов на землях III Королевства', need: 7, gold: 420, rep: 15, res: 'honey', resQty: 4 },
   { id: 'b_dragon_hunt', faction: 'pirates', title: '🐉 Контракт на Чешую Дракона', desc: 'Победи любого Древнего Дракона или Босса', need: 1, bossOnly: true, gold: 650, rep: 20, res: 'dragon_scale', resQty: 2 },
-  { id: 'b_hell_purge', faction: 'god', title: '☁️ Испытание Небес: Очищение Ада', desc: 'Убей 10 демонов или боссов', need: 10, gold: 800, rep: 20, res: 'frost_crystal', resQty: 5 }
+  { id: 'b_hell_purge', faction: 'god', title: '☁️ Испытание Небес: Очищение Разлома', desc: 'Убей 10 разорителей или боссов', need: 10, gold: 800, rep: 20, res: 'frost_crystal', resQty: 5 }
 ];
 
 const COMPANION_QUIPS = [
   '✨ Дух Света: «Тьма сгущается впереди — держи посох наготове!»',
-  '✨ Дух Света: «Я прикрою твою спину, потомок Архангела.»',
+  '✨ Дух Света: «Я прикрою твою спину, потомок Первого Писца.»',
   '✨ Дух Света: «Чувствую силу Древних Драконов неподалёку…»',
   '✨ Дух Света: «Не забудь про Зелье Против Горения перед Адом!»'
 ];
@@ -109,7 +109,7 @@ export class CompanionAndBountySystem {
     bar.innerHTML = `
       <button class="v029-pill" id="btn-toggle-companion">✨ Спутник: ВКЛ</button>
       <button class="v029-pill" id="btn-open-bounty">📜 Доска Заказов</button>
-      <button class="v029-pill" id="btn-sky-deck-battle">⛵ Бой на Ковчеге</button>
+      <button class="v029-pill" id="btn-sky-deck-battle">⛵ Бой на Фрегате</button>
     `;
     document.body.appendChild(bar);
 
@@ -189,7 +189,7 @@ export class CompanionAndBountySystem {
           this.game.player.shards = (this.game.player.shards || 0) + 2;
           this.game.awardReputation?.('pirates', 15);
           sound.playQuestComplete();
-          this.game.showBanner?.('⛵🏆 ПАЛУБА «КОВЧЕГА НЕБЕС» ЗАЩИЩЕНА! +250 🪙 · +2 Осколка 💎 · +15% Авторитета Пиратов!');
+          this.game.showBanner?.('⛵🏆 ПАЛУБА «ФРЕГАТА НЕБЕС» ЗАЩИЩЕНА! +250 🪙 · +2 Осколка 💎 · +15% Авторитета Пиратов!');
           this.game.saveGame?.();
         }
       }
@@ -243,11 +243,11 @@ export class CompanionAndBountySystem {
   startSkyDeckBattle() {
     if (this.game.activeDungeon || !(this.game.progress.shipStep>=5)) return this.game.showBanner('Бой доступен после постройки корабля вне подземелий');
     if (this.skyBattleActive) {
-      return this.game.showBanner?.('⛵ Бой на палубе «Ковчега Небес» уже идёт! Отбей налётчиков!');
+      return this.game.showBanner?.('⛵ Бой на палубе «Фрегата Небес» уже идёт! Отбей налётчиков!');
     }
     this.skyBattleActive = true;
     this.skyWave = 1;
-    this.game.showBanner?.('⛵⚔️ НАЛЁТ НА «КОВЧЕГ НЕБЕС»! Волна 1/3 — Крылатые Бесы атакуют палубу!');
+    this.game.showBanner?.('⛵⚔️ НАЛЁТ НА «ФРЕГАТ НЕБЕС»! Волна 1/3 — Крылатые Шипуны атакуют палубу!');
     this.spawnSkyWave(1);
   }
 
@@ -266,7 +266,7 @@ export class CompanionAndBountySystem {
       this.game.scene.add(model.root);
       this.game.registerEnemy({
         id: `sky_raider_${wave}_${i}_${Date.now()}`,
-        name: wave === 3 && i === 0 ? '🔥 Капитан Крылатых Бесов' : '🦇 Небесный Налётчик',
+        name: wave === 3 && i === 0 ? '🔥 Капитан Крылатых Шипунов' : '🦇 Небесный Налётчик',
         level: 10 + wave * 3,
         maxHp: 190 + wave * 95,
         hp: 190 + wave * 95,

@@ -1,19 +1,27 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MinimapSystem } from '../src/systems/minimapSystem.js';
+import {registerHooks} from 'node:module';
+registerHooks({resolve(id,ctx,next){
+  if(id==='three')return next(new URL('../vendor/three/build/three.module.min.js',import.meta.url).href,ctx);
+  if(id.startsWith('three/addons/'))return next(new URL('../vendor/three/examples/jsm/'+id.slice(13),import.meta.url).href,ctx);
+  return next(id,ctx);
+}});
+const {MinimapSystem}=await import('../src/systems/minimapSystem.js');
 
 // Exercise the real update loop with a recording canvas and a deterministic clock.
 function fixture() {
   const calls = [];
   const ctx = { createRadialGradient: () => ({ addColorStop() {} }) };
-  for (const op of 'clearRect save beginPath arc clip fillRect stroke moveTo lineTo restore translate rotate closePath fill fillText'.split(' ')) {
+  for (const op of 'drawImage clearRect save beginPath arc clip fillRect stroke moveTo lineTo restore translate rotate closePath fill fillText'.split(' ')) {
     ctx[op] = (...args) => calls.push([op, ...args]);
   }
   Object.defineProperty(ctx, 'globalAlpha', {set: alpha => calls.push(['alpha', alpha])});
   const canvas = { width: 148, height: 148, getContext: () => ctx };
   const elements = new Map([['v028-minimap-canvas', canvas]]);
   globalThis.document = {
-    getElementById: id => elements.get(id), createElement: () => ({style: {}}),
+    getElementById: id => elements.get(id), createElement: tag => tag==='canvas' ? {getContext:()=>({
+      createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}
+    })} : {style:{}},
     head: {appendChild() {}}, body: {appendChild: el => elements.set(el.id, el)}
   };
   const game = {started: true, player: {pos: {x: 100, z: 50}}};

@@ -97,7 +97,7 @@ export const SEVEN_DRAGONS = [
   {
     id: 'dragon_7_abyss',
     index: 7,
-    continent: 'Континент IV · Остров Дьявола',
+    continent: 'Континент IV · Остров Морвэна',
     name: 'Дракон VII · Чёрный Дракон Пепла Бездны',
     level: 28,
     hp: 6500,
@@ -112,7 +112,7 @@ export const SEVEN_DRAGONS = [
   {
     id: 'dragon_8_leviathan',
     index: 8,
-    continent: 'Континент IV · Западный Берег Ада',
+    continent: 'Континент IV · Западный Берег Разлома',
     name: 'Дракон VIII · Левиафан Забытого Океана',
     level: 31,
     hp: 7400,

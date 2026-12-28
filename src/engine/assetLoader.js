@@ -4,10 +4,6 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 // Auto-normalized target height (in metres) for Quaternius CC0 medieval & nature GLBs
 const NORMALIZE_HEIGHT = {
-  q_house_1: 6.2,
-  q_house_3: 5.5,
-  q_inn: 7.5,
-  q_market: 3.6,
   q_blacksmith: 6.4,
   q_mill: 11.8,
   q_well: 2.8,
@@ -78,10 +74,6 @@ const MODEL_PATHS = {
   city_tavern: './assets/models/city_tavern.glb',
   city_market: './assets/models/city_market.glb',
   city_tower: './assets/models/city_tower.glb',
-  q_house_1: './assets/models/quaternius/q_house_1.glb',
-  q_house_3: './assets/models/quaternius/q_house_3.glb',
-  q_inn: './assets/models/quaternius/q_inn.glb',
-  q_market: './assets/models/quaternius/q_market.glb',
   q_blacksmith: './assets/models/quaternius/q_blacksmith.glb',
   q_mill: './assets/models/quaternius/q_mill.glb',
   q_well: './assets/models/quaternius/q_well.glb',

@@ -5,12 +5,12 @@
  */
 const PORTRAIT_MAP = [
   { match: /отшельник/i, file: 'portrait_hermit.png', emoji: '🧙‍♂️', bg: 'linear-gradient(135deg,#2a2138,#4a2c1c)' },
-  { match: /дьявол|малгор|демон/i, file: 'portrait_devil.png', emoji: '😈', bg: 'linear-gradient(135deg,#3d0c14,#1a0509)' },
+  { match: /морвэн|малгор|разоритель/i, file: 'portrait_devil.png', emoji: '🌋', bg: 'linear-gradient(135deg,#3d0c14,#1a0509)' },
   { match: /аскелад|пират|торвальд/i, file: 'portrait_askeladd.png', emoji: '🏴‍☠️', bg: 'linear-gradient(135deg,#1d2638,#4d1522)' },
-  { match: /бог|всевышн|архангел|серафим/i, file: 'portrait_god.png', emoji: '🕊️', bg: 'linear-gradient(135deg,#2d456b,#7a5c1f)' },
+  { match: /хранител|первый писец|леван/i, file: 'portrait_god.png', emoji: '🕊️', bg: 'linear-gradient(135deg,#2d456b,#7a5c1f)' },
   { match: /всеволод|король|ярл|рагнар|святослав|император/i, file: null, emoji: '👑', bg: 'linear-gradient(135deg,#332915,#1b2436)' },
   { match: /савва|торговец|кузнец|добрыня|архип/i, file: null, emoji: '⚒️', bg: 'linear-gradient(135deg,#243430,#3b2b1d)' },
-  { match: /один|тор|фрейя/i, file: null, emoji: '⚡', bg: 'linear-gradient(135deg,#152a3d,#2b2042)' }
+  { match: /эйдран|бран|лира/i, file: null, emoji: '⚡', bg: 'linear-gradient(135deg,#152a3d,#2b2042)' }
 ];
 
 export class DialoguePortraitSystem {

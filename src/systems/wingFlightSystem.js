@@ -65,7 +65,7 @@ export class WingFlightSystem {
         <div class="wg-bar"><div class="wg-fill" id="wg-fill" style="width:100%"></div></div>
         <div class="wg-hint">Space ↑ · Shift ↓ · WASD</div>
       </div>
-      <button id="btn-wing-flight" title="Дар Бога: Полёт на Крыльях Архангела [Space×2]">🪽 Крылья Бога [🔒]</button>
+      <button id="btn-wing-flight" title="Дар Хранителя: Полёт на Крыльях Первого Писца [Space×2]">🪽 Крылья Хранителя [🔒]</button>
     `;
     document.body.appendChild(wrap);
     document.getElementById('btn-wing-flight')?.addEventListener('click', () => this.toggleFlight());
@@ -120,7 +120,7 @@ export class WingFlightSystem {
     }
 
     if (!this.isUnlocked()) {
-      this.game.showBanner?.('🔒 Крылья Архангела — Дар Бога! Заслужи 100% уважения на Небесных Островах, чтобы открыть полёт!');
+      this.game.showBanner?.('🔒 Крылья Первого Писца — Дар Хранителя! Заслужи 100% уважения на Небесных Островах, чтобы открыть полёт!');
       return;
     }
     if (this.game.activeDungeon) {
@@ -138,7 +138,7 @@ export class WingFlightSystem {
     if (this.game.hero?.wingsGroup) this.game.hero.wingsGroup.visible = true;
     sound.playArchangelWing?.();
     this.game.spawnBurst?.(this.game.player.pos.clone(), 0xffe484, 26);
-    this.game.showBanner?.('🪽 ДАР БОГА: КРЫЛЬЯ АРХАНГЕЛА РАСКРЫТЫ! Space ↑ · Shift ↓ · Лети через золотые кольца!');
+    this.game.showBanner?.('🪽 ДАР ХРАНИТЕЛЯ: КРЫЛЬЯ ПЕРВОГО ПИСЦА РАСКРЫТЫ! Space ↑ · Shift ↓ · Лети через золотые кольца!');
   }
 
   update(dt, time) {
@@ -153,7 +153,7 @@ export class WingFlightSystem {
       btn.classList.toggle('locked', !unlocked);
       btn.classList.toggle('active', this.flying);
       btn.textContent = !unlocked
-        ? '🪽 Дар Бога [🔒 100% Небес]'
+        ? '🪽 Дар Хранителя [🔒 100% Небес]'
         : (this.flying ? '🪽 Приземлиться [Space×2]' : '🪽 Взлёт [Space×2]');
     }
     if (gauge) {

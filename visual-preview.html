@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Broak Danger Soul · Visual Preview & Store Bench</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.min.js",
+        "three/addons/": "./vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; height: 100%; overflow: hidden;
+      background: #080e20; color: #e8eef8;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    }
+    .vp-layout {
+      display: grid;
+      grid-template-columns: 330px 1fr;
+      height: 100vh;
+    }
+    .vp-sidebar {
+      background: linear-gradient(180deg, #0d1630 0%, #090f22 100%);
+      border-right: 1px solid rgba(236, 192, 96, 0.35);
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .vp-h1 {
+      margin: 0;
+      font-size: 16px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #f5ce6b;
+    }
+    .vp-card {
+      background: rgba(18, 29, 58, 0.72);
+      border: 1px solid rgba(236, 192, 96, 0.25);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .vp-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #9bb1d6;
+      font-weight: 700;
+    }
+    select, button {
+      width: 100%;
+      padding: 7px 9px;
+      border-radius: 8px;
+      border: 1px solid rgba(236, 192, 96, 0.38);
+      background: #101b3a;
+      color: #f2f6ff;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    button:hover { background: rgba(236, 192, 96, 0.2); }
+    .vp-btn-store {
+      background: linear-gradient(135deg, #ebb94b, #b07418);
+      color: #091022;
+      font-weight: 800;
+      border-color: #ffe59c;
+      padding: 10px;
+    }
+    .vp-row { display: flex; gap: 6px; }
+    .vp-stage { position: relative; overflow: hidden; }
+    .vp-hud {
+      position: absolute; top: 12px; right: 14px;
+      background: rgba(8, 13, 28, 0.84);
+      border: 1px solid rgba(236, 192, 96, 0.42);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 12px;
+      display: flex; gap: 14px;
+      color: #ffe7a3;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="vp-layout">
+    <aside class="vp-sidebar">
+      <h1 class="vp-h1">✦ Visual Preview Bench</h1>
+      <button class="vp-btn-store" id="btn-open-store">👑 Открыть «Лавку Вечности» (3D)</button>
+
+      <div class="vp-card">
+        <span class="vp-label">1. Переписчик v2 (Blender GLB)</span>
+        <div class="vp-row">
+          <button id="btn-anim-idle">Дыхание (Idle)</button>
+          <button id="btn-anim-walk">Ходьба (Walk)</button>
+        </div>
+      </div>
+
+      <div class="vp-card">
+        <span class="vp-label">2. Модульная Броня (10 комплектов)</span>
+        <select id="sel-armor"></select>
+        <select id="sel-rarity">
+          <option value="">Редкость по умолчанию</option>
+          <option value="common">Белая (Обычная)</option>
+          <option value="rare">Синяя (Редкая)</option>
+          <option value="epic">Золотая (Эпическая)</option>
+          <option value="legendary">Рыжая (Легендарная)</option>
+        </select>
+      </div>
+
+      <div class="vp-card">
+        <span class="vp-label">3. Оружие (34) + Заточка (<b id="enh-lbl">+15</b>)</span>
+        <select id="sel-weapon"></select>
+        <input id="rng-enh" type="range" min="0" max="15" value="15" style="accent-color:#f0c869" />
+      </div>
+
+      <div class="vp-card">
+        <span class="vp-label">4. Крылья (8) + Состояние</span>
+        <select id="sel-wings"></select>
+        <select id="sel-wing-state">
+          <option value="glide">Парение (Glide)</option>
+          <option value="flight">Полёт (Flight)</option>
+          <option value="unfurl">Раскрытие (Unfurl)</option>
+          <option value="folded">Сложены (Folded)</option>
+          <option value="landing">Приземление (Landing)</option>
+        </select>
+      </div>
+
+      <div class="vp-card">
+        <span class="vp-label">5. Питомцы (10) & Ездовые (6)</span>
+        <select id="sel-pet"></select>
+        <select id="sel-mount"></select>
+        <div class="vp-row">
+          <button id="btn-mount-idle">Стоит</button>
+          <button id="btn-mount-gallop">Галоп</button>
+        </div>
+      </div>
+
+      <div class="vp-card">
+        <span class="vp-label">6. Декор Подземелий (12 стилей)</span>
+        <select id="sel-dungeon"></select>
+      </div>
+    </aside>
+
+    <main class="vp-stage" id="stage">
+      <div class="vp-hud">
+        <span id="hud-fps">FPS: --</span>
+        <span id="hud-tris">Tris: --</span>
+        <span id="hud-calls">DrawCalls: --</span>
+      </div>
+    </main>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import {
+      loadScribeHeroV2,
+      ARMOR_SETS, applyModularArmorSet, updateModularArmorEffects,
+      WEAPON_CATALOG, createWeaponMesh,
+      setWeaponEnhancement, removeWeaponEnhancement, updateWeaponEffects,
+      WINGS_CATALOG, createCosmeticWings,
+      PETS_CATALOG, createCosmeticPet,
+      MOUNTS_CATALOG, createCosmeticMount,
+      DUNGEON_DECOR_THEMES, buildDungeonDecorLayer,
+      openCosmeticStore, DEMO_STORE_PRODUCTS,
+      disposeObject3D, countTriangles
+    } from './src/visuals/visualIntegration.js';
+
+    const stage = document.getElementById('stage');
+    const scene = new THREE.Scene();
+    // Matches Broak Danger Soul's atmospheric Slavic twilight-day palette
+    scene.background = new THREE.Color(0x20273b);
+    scene.fog = new THREE.FogExp2(0x20273b, 0.024);
+
+    const camera = new THREE.PerspectiveCamera(46, stage.clientWidth / stage.clientHeight, 0.1, 140);
+    camera.position.set(0, 2.2, 5.4);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(stage.clientWidth, stage.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.04;
+    stage.appendChild(renderer.domElement);
+
+    // Zero-dependency smooth orbit & wheel zoom controller
+    let dragging = false, lastX = 0, lastY = 0;
+    let orbitYaw = 0.25, orbitPitch = 0.22, orbitDist = 5.2;
+    const target = new THREE.Vector3(0, 1.2, 0);
+    renderer.domElement.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+    window.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      orbitYaw -= (e.clientX - lastX) * 0.01;
+      orbitPitch = Math.max(-0.2, Math.min(1.1, orbitPitch + (e.clientY - lastY) * 0.008));
+      lastX = e.clientX; lastY = e.clientY;
+    });
+    window.addEventListener('pointerup', () => { dragging = false; });
+    renderer.domElement.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      orbitDist = Math.max(2.4, Math.min(14, orbitDist + e.deltaY * 0.004));
+    }, { passive: false });
+    const controls = {
+      update() {
+        camera.position.set(
+          Math.sin(orbitYaw) * Math.cos(orbitPitch) * orbitDist,
+          target.y + Math.sin(orbitPitch) * orbitDist,
+          Math.cos(orbitYaw) * Math.cos(orbitPitch) * orbitDist
+        );
+        camera.lookAt(target);
+      }
+    };
+
+    // Exact single-sun + sky hemisphere + loam ground bounce matching weather.js
+    const sun = new THREE.DirectionalLight(0xffe4b5, 1.92);
+    sun.position.set(6, 10, 7);
+    sun.castShadow = true;
+    const rim = new THREE.DirectionalLight(0x7c9aff, 0.42);
+    rim.position.set(-6, 4, -5);
+    scene.add(sun, rim, new THREE.HemisphereLight(0x9ec4ff, 0x4d4034, 0.62));
+
+    const floor = new THREE.Mesh(
+      new THREE.CylinderGeometry(8.5, 9.0, 0.3, 48),
+      new THREE.MeshStandardMaterial({ color: 0x3b3d3a, roughness: 0.84, metalness: 0.08 })
+    );
+    floor.position.y = -0.15;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const heroRoot = new THREE.Group();
+    scene.add(heroRoot);
+
+    let mixer = null, actions = {};
+    let curWeapon = null, curWings = null, curPet = null, curMount = null, curDungeon = null;
+
+    // Load Sculpted Animated Hero GLB (Quaternius CC0 KnightCharacter)
+    const gltf = await loadScribeHeroV2();
+    if (gltf.scene) heroRoot.add(gltf.scene);
+    mixer = gltf.mixer;
+    actions = gltf.actions || {};
+    const idleAct = Object.entries(actions).find(([k]) => /idle/i.test(k))?.[1] || Object.values(actions)[0];
+    idleAct?.play();
+
+    function playHeroAnim(mode) {
+      const re = mode === 'Running_A' ? /run|walk/i : /idle/i;
+      const chosen = Object.entries(actions).find(([k]) => re.test(k))?.[1] || Object.values(actions)[0];
+      for (const act of Object.values(actions)) {
+        if (act === chosen) act.reset().fadeIn(0.2).play();
+        else act.fadeOut(0.2);
+      }
+    }
+    document.getElementById('btn-anim-idle').onclick = () => playHeroAnim('Idle');
+    document.getElementById('btn-anim-walk').onclick = () => playHeroAnim('Running_A');
+
+    // Populate dropdowns
+    const fillSelect = (id, items, includeNone = true) => {
+      const sel = document.getElementById(id);
+      if (includeNone) sel.add(new Option('— Без предмета —', ''));
+      for (const it of items) sel.add(new Option(it.name, it.id));
+      return sel;
+    };
+    const selArmor = fillSelect('sel-armor', ARMOR_SETS);
+    const selRarity = document.getElementById('sel-rarity');
+    const selWeapon = fillSelect('sel-weapon', WEAPON_CATALOG);
+    const rngEnh = document.getElementById('rng-enh');
+    const enhLbl = document.getElementById('enh-lbl');
+    const selWings = fillSelect('sel-wings', WINGS_CATALOG);
+    const selWingState = document.getElementById('sel-wing-state');
+    const selPet = fillSelect('sel-pet', PETS_CATALOG);
+    const selMount = fillSelect('sel-mount', MOUNTS_CATALOG);
+    const selDungeon = fillSelect('sel-dungeon', Object.entries(DUNGEON_DECOR_THEMES).map(([id, t]) => ({ id, name: t.name })));
+
+    const refreshArmor = () => applyModularArmorSet(heroRoot, selArmor.value || null, selRarity.value || null);
+    selArmor.onchange = refreshArmor;
+    selRarity.onchange = refreshArmor;
+
+    const refreshWeapon = () => {
+      if (curWeapon) {
+        removeWeaponEnhancement(curWeapon);
+        heroRoot.remove(curWeapon);
+        disposeObject3D(curWeapon);
+        curWeapon = null;
+      }
+      if (!selWeapon.value) return;
+      curWeapon = createWeaponMesh(selWeapon.value);
+      curWeapon.position.set(0.66, 1.05, 0.25);
+      curWeapon.rotation.z = -0.22;
+      heroRoot.add(curWeapon);
+      setWeaponEnhancement(curWeapon, Number(rngEnh.value));
+    };
+    selWeapon.onchange = refreshWeapon;
+    rngEnh.oninput = () => {
+      enhLbl.textContent = `+${rngEnh.value}`;
+      if (curWeapon) setWeaponEnhancement(curWeapon, Number(rngEnh.value));
+    };
+
+    selWings.onchange = () => {
+      if (curWings) { heroRoot.remove(curWings.root); disposeObject3D(curWings.root); curWings = null; }
+      if (!selWings.value) return;
+      curWings = createCosmeticWings(selWings.value);
+      curWings.setState(selWingState.value);
+      heroRoot.add(curWings.root);
+    };
+    selWingState.onchange = () => curWings?.setState(selWingState.value);
+
+    selPet.onchange = () => {
+      if (curPet) { scene.remove(curPet.root); disposeObject3D(curPet.root); curPet = null; }
+      if (!selPet.value) return;
+      curPet = createCosmeticPet(selPet.value);
+      curPet.root.position.set(-1.45, curPet.def.hover, 0.4);
+      scene.add(curPet.root);
+    };
+
+    selMount.onchange = () => {
+      if (curMount) { scene.remove(curMount.root); disposeObject3D(curMount.root); curMount = null; heroRoot.position.set(0, 0, 0); }
+      if (!selMount.value) return;
+      curMount = createCosmeticMount(selMount.value);
+      scene.add(curMount.root);
+      heroRoot.position.set(0, curMount.riderSocket.position.y - 0.55, curMount.riderSocket.position.z);
+    };
+    document.getElementById('btn-mount-idle').onclick = () => curMount?.setMode('idle');
+    document.getElementById('btn-mount-gallop').onclick = () => curMount?.setMode('gallop');
+
+    selDungeon.onchange = () => {
+      if (curDungeon) { scene.remove(curDungeon.group); disposeObject3D(curDungeon.group); curDungeon = null; }
+      if (!selDungeon.value) return;
+      curDungeon = buildDungeonDecorLayer(selDungeon.value, [{ z: 0, w: 16, l: 16 }], 0);
+      scene.add(curDungeon.group);
+    };
+
+    // Default showcase preset: Last Scribe Armor + Forgotten Quill +15 + Stardust Wings + Star Whale
+    selArmor.value = 'set_last_scribe'; refreshArmor();
+    selWeapon.value = 'wpn_staff_forgotten_quill'; refreshWeapon();
+    selWings.value = 'wings_stardust'; selWings.onchange();
+    selPet.value = 'pet_star_whale'; selPet.onchange();
+
+    document.getElementById('btn-open-store').onclick = () => {
+      openCosmeticStore({
+        products: DEMO_STORE_PRODUCTS,
+        ownedItems: ['set_apprentice_scribe', 'wpn_staff_novice'],
+        equippedItems: { skins: 'set_apprentice_scribe' },
+        onPurchase: (item) => alert(`[Demo] Покупка передана Codex: ${item.name}`),
+        onEquip: (item) => alert(`[Demo] Экипировка передана Codex: ${item.name}`),
+        onClose: () => {}
+      });
+    };
+
+    window.addEventListener('resize', () => {
+      camera.aspect = stage.clientWidth / stage.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(stage.clientWidth, stage.clientHeight);
+    });
+
+    // Live FPS & Telemetry
+    let lastT = performance.now(), elapsed = 0, frames = 0, fpsTimer = 0;
+    const hudFps = document.getElementById('hud-fps');
+    const hudTris = document.getElementById('hud-tris');
+    const hudCalls = document.getElementById('hud-calls');
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastT) / 1000);
+      lastT = now;
+      elapsed += dt;
+      frames++;
+      fpsTimer += dt;
+
+      if (mixer) mixer.update(dt);
+      updateModularArmorEffects(heroRoot, elapsed);
+      updateWeaponEffects(dt);
+      curWings?.update(dt, elapsed);
+      curPet?.update(dt, elapsed, null, 0);
+      curMount?.update(dt, elapsed);
+      curDungeon?.update(dt, elapsed);
+      controls.update();
+      renderer.render(scene, camera);
+
+      if (fpsTimer >= 0.5) {
+        hudFps.textContent = `FPS: ${Math.round(frames / fpsTimer)}`;
+        hudTris.textContent = `Tris: ${countTriangles(scene).toLocaleString()}`;
+        hudCalls.textContent = `DrawCalls: ${renderer.info.render.calls}`;
+        frames = 0;
+        fpsTimer = 0;
+      }
+    }
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

@@ -11,7 +11,7 @@ const EVENT_SECONDS=140;
 
 export const WORLD_EVENTS = [
   { id: 'caravan_ambush', icon: '🛒', title: 'Нападение разбойников на караван!', type: 'combat', count: 3, enemy: 'wolf', rewardGold: 140, rewardXp: 160 },
-  { id: 'demon_siege', icon: '🔥', title: 'Осада деревни демонами!', type: 'combat', count: 3, enemy: 'imp', rewardGold: 160, rewardXp: 190 },
+  { id: 'demon_siege', icon: '🔥', title: 'Осада деревни разорителями!', type: 'combat', count: 3, enemy: 'imp', rewardGold: 160, rewardXp: 190 },
   { id: 'wandering_merchant', icon: '🎒', title: 'Странствующий Торговец Редкостями!', type: 'interact', rewardGold: 0, rewardXp: 80 },
   { id: 'wounded_knight', icon: '🛡️', title: 'Раненый Рыцарь просит о помощи!', type: 'interact', rewardGold: 120, rewardXp: 150 },
   { id: 'werewolf_hunt', icon: '🌕', title: 'Ночная охота оборотней!', type: 'combat', count: 3, enemy: 'wolf_leader', rewardGold: 220, rewardXp: 260 },
@@ -260,7 +260,7 @@ export class WorldEventSystem {
     const g = this.game;
     if (g.progress.devilDefeated) return 'Слава Искоренителю Зла! Города расцветают, а тьма навеки отступила от наших стен!';
     if ((g.progress.peaceStep || 0) >= 5) return 'Спасибо, миротворец! Война остановлена — теперь купцы из Руси и Северограда снова торгуют вместе!';
-    if (g.progress.priestDefeated) return 'После освобождения Церкви в Форте снова слышен колокольный звон. Народ почитает тебя!';
+    if (g.progress.priestDefeated) return 'После освобождения Башни в Форте снова слышен колокольный звон. Народ почитает тебя!';
     return 'Путник, осторожнее за стенами! Ночью на дорогах рыщут оборотни и разбойники, а в замке ждут помощи!';
   }
 }

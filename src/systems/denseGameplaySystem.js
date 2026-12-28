@@ -13,7 +13,7 @@ const DUNGEON_BOONS = [
   { id: 'storm_dash', icon: '⚡', title: 'Грозовой Рывок', desc: 'Уклонение [Shift] бьёт молнией по врагам в радиусе 7м (110 урона).' },
   { id: 'blood_thirst', icon: '🩸', title: 'Жажда Битвы', desc: 'Убийство каждого врага лечит +18% HP и +25 Маны.' },
   { id: 'pyro_combo', icon: '🔥', title: 'Взрывная Серия', desc: 'Каждый 3-й удар вызывает огненный взрыв (+95 урона по площади).' },
-  { id: 'aegis_shield', icon: '🛡️', title: 'Эгида Архангела', desc: 'Снижает входящий урон на 25% до конца подземелья и лечит +120 HP.' },
+  { id: 'aegis_shield', icon: '🛡️', title: 'Эгида Первого Писца', desc: 'Снижает входящий урон на 25% до конца подземелья и лечит +120 HP.' },
   { id: 'ash_berserk', icon: '⚔️', title: 'Ярость Пепла', desc: '+30% ко всему урону героя до конца подземелья.' },
   { id: 'mana_surge', icon: '💧', title: 'Поток Маны', desc: 'Мгновенно восстанавливает 100% Маны и ускоряет перезарядку на 30%.' }
 ];
@@ -69,7 +69,7 @@ export class DenseGameplaySystem {
     m.id = 'boon-modal';
     m.innerHTML = `
       <div class="boon-wrap">
-        <h2 class="boon-h">✨ БЛАГОСЛОВЕНИЕ ПОДЗЕМЕЛЬЯ</h2>
+        <h2 class="boon-h">✨ ПОКРОВИТЕЛЬСТВО ПОДЗЕМЕЛЬЯ</h2>
         <div class="boon-sub">Комната зачищена! Выбери 1 из 3 усилений на этот поход:</div>
         <div class="boon-grid" id="boon-grid"></div>
       </div>
@@ -94,7 +94,7 @@ export class DenseGameplaySystem {
       { id: 'cc_fort', x: 46, z: 196, tier: 2, name: 'Проклятый Сундук Форта' },
       { id: 'cc_ice1', x: -580, z: 25, tier: 3, name: 'Ледяной Проклятый Сундук' },
       { id: 'cc_gold1', x: 585, z: 32, tier: 4, name: 'Золотой Проклятый Сундук' },
-      { id: 'cc_hell1', x: 25, z: -610, tier: 5, name: 'Адский Сундук Пепла' }
+      { id: 'cc_hell1', x: 25, z: -610, tier: 5, name: 'Пепельный Сундук Пепла' }
     ];
 
     for (const s of spots) {
@@ -348,7 +348,7 @@ export class DenseGameplaySystem {
           this.game.player.mana = this.game.player.maxMana || 100;
         }
         sound.playQuestComplete?.();
-        this.game.showBanner?.(`✨ Выбрано благословение: ${boon.icon} ${boon.title}!`);
+        this.game.showBanner?.(`✨ Выбрано покровительство: ${boon.icon} ${boon.title}!`);
         modal.classList.remove('open');
         this.game.modalOpen = false;
         this.game.saveGame();
@@ -394,7 +394,7 @@ export class DenseGameplaySystem {
       pr.mesh.position.addScaledVector(pr.dir, pr.speed * dt);
       if (p && pr.mesh.position.distanceTo(p) < 1.55) {
         if ((this.game.player.dashTimer || 0) <= 0) {
-          this.game.damagePlayer?.(pr.damage, 'Огненный шар Беса');
+          this.game.damagePlayer?.(pr.damage, 'Огненный шар Шипуна');
         }
         this.game.spawnBurst?.(pr.mesh.position.clone(), 0xff5a1f, 12);
         this.game.scene.remove(pr.mesh);

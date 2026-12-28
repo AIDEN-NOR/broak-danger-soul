@@ -1,3 +1,6 @@
+import {fitting} from './wardrobe.js';
+import {buy,offers,stones,workshop,attune,redeem,difficulty,power} from './economy.js';
+import {DUNGEONS} from '../data/dungeons.js';
 import {mentors,nearbyMentor,trial,direct} from './mentors.js';
 import {traders,discount,stock} from './traders.js';
 import {restriction} from './journey.js';
@@ -54,7 +57,7 @@ function el(parent,tag,cls,label) {
 export function market(g,key,tab='goods',notice='',weaponName='') {
   const p=g.player, wallet=!key, panel=g.ui.shopModal,list=g.ui.shopList;
   const shop=traders[key],teacher=mentors[key];
-  const options=wallet?{goods:'Запасы',learn:'Навыки',guide:'Наставники'}:{};
+  const options=wallet?{goods:'Запасы',store:'Лавка Вечности',bosses:'Камни боссов',learn:'Навыки',guide:'Наставники'}:{};
   if(shop)Object.assign(options,{goods:'Купить',sell:'Продать',gear:'Снаряжение'});
   if(shop?.forge)options.seal='Гравировка';
   if(teacher)options.learn='Обучение';
@@ -64,11 +67,13 @@ export function market(g,key,tab='goods',notice='',weaponName='') {
   panel.classList.remove('hidden');
   panel.querySelector('.dialogue-speaker').textContent=shop?.name || teacher?.name || 'Кошелёк и мастерство';
   panel.querySelector('.dialogue-avatar').textContent=wallet?'◈':tab==='learn'?'✦':'⚒';
-  g.ui.shopGold.textContent=p.gold+' золота · '+p.shards+' осколков';
+  g.ui.shopGold.textContent=p.gold+' золота · '+p.shards+' осколков'+(shop?.forge?' · '+p.resources.iron_ore+' руды · '+p.resources.gold_ingot+' слитков':'');
   const used=p.lessonLevel===p.level?p.lessons:0;
   const remaining=Math.max(0,5-used);
   const off=shop?discount(p,shop):0;
   const info={
+    store:'Покупки за золото. Выбери нужный камень или открой случайный мешочек у ювелира [I].',
+    bosses:'5 знаков одного босса → его камень. Одновременно действует один. Лишние знаки можно обменять на мешочки.',
     guide:'Выберите наставника для маршрута. Рядом нажмите «Обучение» или Ъ (клавиша ]).',
     seal:'На оружии действует одна печать. Новая заменяет прежнюю. Смена оружия сохраняет гравировку на старом.',
     learn:'До следующего уровня героя осталось уроков — '+remaining+' из 5. С 16-го ранга требуется испытание.',
@@ -106,6 +111,34 @@ export function market(g,key,tab='goods',notice='',weaponName='') {
       b.onclick=()=>{if(b.isConnected && !b.disabled)fn();};
     }
     return row;
+  }
+  if(tab==='store'||tab==='bosses'){
+    const w=workshop(p),m=difficulty(g.activeDungeon?.mode??g.settingsSys.settings.difficulty);
+    const change=(title,fn)=>{
+      const top=list.scrollTop,ok=fn();
+      if(ok)g.getHeroStats();
+      g.openShop(null,tab,ok?title:'Операция отменена · проверь сохранение и баланс');
+      list.scrollTop=top;
+    };
+    panel.querySelector('.dialogue-speaker').textContent='Лавка Вечности · '+power(p,g.getHeroStats())+' БМ'+(w.active?' · '+stones[w.active-1][0]:'');
+    if(tab==='store'){
+      card('✦ 3D-примерочная','Крылья и питомцы за золото. Можно примерить бесплатно.','Открыть',false,()=>fitting(g));
+      for(const [id,title,desc,cost] of offers)
+        card(title,desc,'Купить · '+cost+' ◈',p.gold<cost,()=>change('Куплено · '+title,()=>buy(g,id)));
+    }else{
+      card(m.label+' · '+m.marks+' зн. за победу','Шанс получить камень сразу '+Math.round(100*m.drop)+'%. Сложность выбирается до входа в настройках.');
+      for(const d of DUNGEONS){
+        const i=d.index,[title,text]=stones[i-1],qty=w.marks[i]||0,owned=w.owned.includes(i);
+        const row=card(title+' · '+qty+' зн.',d.shortName+' · '+text,
+          w.active===i?'Снять':owned?'Активировать':'Получить и надеть · 5 зн.',!owned&&qty<5,
+          ()=>change(title,()=>attune(g,i)));
+        if(owned&&qty>=2){
+          const b=el(row,'button','market-buy','Мешочек · 2 зн.');
+          b.onclick=()=>{if(b.isConnected)change('Получен мешочек',()=>redeem(g,i))};
+        }
+      }
+    }
+    return false;
   }
   if(tab==='seal'){
     const weapon=p.equipped.weapon;

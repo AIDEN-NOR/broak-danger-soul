@@ -5,7 +5,7 @@ const gems={
   mp:['Сапфир','MP +15','#58acf9'],
   crit:['Аметист','М. крит +3 п.п.','#c797ff'],
   magic:['Янтарь','Сила магии +6','#ffb54c'],
-  aim:['Топаз','Точность +4 п.п.','#fbe684'],
+  aim:['Топаз','Точность +4 п.п. · урон магии +3%','#fbe684'],
   armor:['Малахит','Защита +2 п.п.','#49d9a8']
 };
 const kinds=Object.keys(gems);
@@ -32,7 +32,7 @@ export function gemStats(g){
     for(const k of g.gems?.gear[id]||[])if(k)n[base(k)]+=rank(k);
   }
   return {hp:n.hp*35,mp:n.mp*15,crit:n.crit*.03,magic:n.magic*6,
-    aim:Math.min(1,.88+n.aim*.04),armor:n.armor*.02};
+    aim:Math.min(1,.88+n.aim*.04),precision:Math.min(.18,n.aim*.03),armor:n.armor*.02};
 }
 export function questGear(g,id){
   if(!g.player.inventory.includes(id))g.player.inventory.push(id);
@@ -42,7 +42,7 @@ export function questGear(g,id){
 const pct=n=>Math.round(n*100)+'%';
 export function statLine(g,s){
   return 'HP '+s.maxHp+'　 MP '+g.player.maxMana+'　 Защита '+pct(s.defense)+
-    '<br>М. крит '+pct(s.magicCrit)+'　 Сила магии '+s.magicPower+'　 Точность '+pct(s.magicAccuracy);
+    '<br>М. крит '+pct(s.magicCrit)+'　 Сила магии '+s.magicPower+'　 Точность '+pct(s.magicAccuracy)+'　 Усиление топазов +'+pct(s.precision);
 }
 export function socketLine(g,id){
   const row=g.gems.gear[id]||[];
@@ -156,11 +156,11 @@ export function jeweler(g,id=g.player.equipped.relic){
         commit('Вставлен камень · '+name);
       },!state.stock[k]||row.filter(Boolean).length>=n);
     }
-    add('small','Синтез · три одинаковых камня дают один следующего ранга, до V.');
+    add('small','Синтез освобождает гнёзда. Три одинаковых камня расходуются на один следующего ранга. Бонусы не суммируются.');
     const forge=add('nav','');
     for(const k of kinds)if(rank(k)<5&&state.stock[k]>=3){
       const next=base(k)+(rank(k)+1);
-      button(forge,'3 × '+gems[k][0]+' → '+gems[next][0],()=>{
+      button(forge,'3 × '+gems[k][0]+' → '+gems[next][0]+' · '+gems[next][1],()=>{
         state.stock[k]-=3;state.stock[next]++;commit('Создан камень · '+gems[next][0]);
       });
     }
@@ -173,7 +173,7 @@ export function jeweler(g,id=g.player.equipped.relic){
       const ok=await rewardBag(g,()=>g.showRewardedAd());
       busy=false;g.renderInventoryUI();draw(ok?'Получен 1 мешочек':'Награда не получена');
     },pending);
-    add('small','Мешочки дают за задания и первое прохождение подземелий. Точность определяет шанс полного урона заклинания. Скользящий удар наносит 75%. Пределы — крит 85%, защита 75%, точность 100%.');
+    add('small','Мешочки дают за задания и первое прохождение подземелий. Точность определяет шанс полного урона заклинания. Скользящий удар наносит 75%. Топазы усиливают магию до +18%. Пределы — крит 85%, защита 75%, вампиризм 45%.');
   }
   draw();dialog.showModal();
 }

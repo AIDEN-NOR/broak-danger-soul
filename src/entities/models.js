@@ -1,3 +1,5 @@
+import {wildFolk} from './wildFolk.js';
+import {townfolk} from './townfolk.js';
 import {staffClips} from './combatMotion.js';
 import * as THREE from 'three';
 import { cloneModelScene } from '../engine/assetLoader.js';
@@ -184,7 +186,7 @@ export function createHeroModel(models) {
     currentWeaponMesh = createWeaponVisual(currentStyle, currentStoneColor);
     weaponMount.add(currentWeaponMesh);
   };
-  setWeaponVisual('staff', 0xffe484);
+  if(!models.scribe?.scene)setWeaponVisual('staff', 0xffe484);
 
   // Dark Entity Form Aura Light (50 Bible Pages Transformation!)
   const darkEntityLight = new THREE.PointLight(0xff1e4d, 0, 18);
@@ -258,17 +260,9 @@ export function createHeroModel(models) {
   };
 }
 
-export function createHermitModel(models) {
-  const root = new THREE.Group();
-  const gltf = models.hermit;
-  const meshRoot = cloneModelScene(gltf, true);
-  const { mixer, playAnim } = buildAnimController(meshRoot, gltf);
-  if (meshRoot) {
-    meshRoot.scale.setScalar(1.05);
-    root.add(meshRoot);
-    attachContactShadow(root, 1.05);
-  }
-
+export function createHermitModel(models,role='hermit') {
+  const {root,mixer,playAnim}=townfolk(role);
+  attachContactShadow(root,.9);
   const lanternLight = new THREE.PointLight(0xffcb66, 3.8, 12);
   lanternLight.position.set(0.6, 2.0, 0.5);
   root.add(lanternLight);
@@ -285,16 +279,9 @@ export function createHermitModel(models) {
   return { root, mixer, playAnim, questMarker };
 }
 
-export function createBlacksmithModel(models) {
-  const root = new THREE.Group();
-  const gltf = models.blacksmith;
-  const meshRoot = cloneModelScene(gltf, true);
-  const { mixer, playAnim } = buildAnimController(meshRoot, gltf);
-  if (meshRoot) {
-    meshRoot.scale.setScalar(1.18);
-    root.add(meshRoot);
-  }
-
+export function createBlacksmithModel(models,role='smith') {
+  const {root,mixer,playAnim}=townfolk(role);
+  attachContactShadow(root,.9);
   const forgeMarker = new THREE.Mesh(
     new THREE.OctahedronGeometry(0.28, 0),
     new THREE.MeshBasicMaterial({ color: 0xffaa33 })
@@ -418,18 +405,9 @@ export function createScientistModel(models) {
 }
 
 export function createVillagerModel(models,role='citizen') {
-  const root = new THREE.Group();
-  const gltf = models.villager;
-  const meshRoot = cloneModelScene(gltf, true);
-  const { mixer, playAnim } = buildAnimController(meshRoot, gltf);
-  if (meshRoot) {
-    meshRoot.scale.setScalar(1.0);
-    root.add(meshRoot);
-  }
-  dressTown(root,models,role==='guard'?'Helm':'Hat',.94);
-  if(role!=='citizen')dressTown(root,models,'Cape',.48);
-  if(role==='guard')dressTown(root,models,'Shield',.5);
-  return { root, mixer, playAnim };
+  const model=townfolk(role);
+  attachContactShadow(model.root,.83);
+  return model;
 }
 
 export function createSpiritModel() {
@@ -762,6 +740,11 @@ export function createHermitTrueDevilModel(models = null) {
 
 export function createEnemyModel(type, models, modelOverrideKey = null) {
   const key = modelOverrideKey || type;
+  if((type==='imp'||type==='wolf') && key===type){
+    const enemy=wildFolk(type);
+    if(globalThis.document)attachContactShadow(enemy.root,.82);
+    return enemy;
+  }
   if (key === 'dragon_boss') return createDragonBossModel(models);
   if (key === 'ice_giant_boss') return createIceGiantBossModel();
   if (key === 'fire_golem_boss') return createFireGolemBossModel();

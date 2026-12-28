@@ -146,19 +146,19 @@ export class SagaUnificationSystem {
       id,title,desc,done:!!done,target:target && {...target,chapter:id},progressText
     });
     return [
-      chapter('ch1','I · Пробуждение','Получите лист у Отшельника, спасите священника и заберите награду короля.',
+      chapter('ch1','I · Пробуждение','Получите лист у Отшельника, спасите архивиста и заберите награду короля.',
         p.hermitPageClaimed && p.priestDefeated && p.kingRewardClaimed,
         !p.hermitPageClaimed ? at(g.hermit,'Отшельник') : !p.priestDefeated ?
-        at(g.enemies.find(e=>e.isPriestBoss) || CONTINENTS.rus.castle,'Церковь Форта') : king,
-        p.priestDefeated?'Священник спасён':'Церковь на востоке Форта'),
+        at(g.enemies.find(e=>e.isPriestBoss) || CONTINENTS.rus.castle,'Башня Форта') : king,
+        p.priestDefeated?'Архивист спасён':'Башня на востоке Форта'),
       chapter('ch2','II · Перемирие','Возьмите грамоту у Всеволода. Разоблачите Малгора и верните договор.',peace>=5,diplomat,'Переговоры · '+peace+'/5'),
-      chapter('ch3','III · Ковчег Небес','Договоритесь с пиратами и постройте корабль у Архипа. Защита палубы доступна отдельно.',ship>=5,builder,'Постройка · '+ship+'/5'),
+      chapter('ch3','III · Фрегат Небес','Договоритесь с пиратами и постройте корабль у Архипа. Защита палубы доступна отдельно.',ship>=5,builder,'Постройка · '+ship+'/5'),
       norseChapter(p),
-      chapter('ch4','IV · Крылья','От Престола пройдите три алтаря по порядку, победите стража и вернитесь за крыльями.',p.godGiftWings,
-        altar ? at(altar,altar.title) : at(g.world.godThronePos,'Престол'), 'Алтари · '+p.altars.length+'/3'),
+      chapter('ch4','IV · Крылья','От Престола пройдите три маяка по порядку, победите стража и вернитесь за крыльями.',p.godGiftWings,
+        altar ? at(altar,altar.title) : at(g.world.godThronePos,'Престол'), 'Маяки · '+p.altars.length+'/3'),
       chapter('ch5','V · Драконья броня','Победите восемь драконов. Выкуйте и зачаруйте броню [P], затем наденьте её [I].',!dragon && armor,
         dragon ? at(dragon,dragon.name) : null,'Драконы · '+p.defeatedDragons.length+'/8'),
-      chapter('ch6','VI · Пекло','Пройдите три выбора и победите две части Дьявола в залах X и XI.',parts>=2,
+      chapter('ch6','VI · Пекло','Пройдите три выбора и победите две части Морвэна в залах X и XI.',parts>=2,
         at(DUNGEONS[parts?10:9].portal,parts?'Затонувшая Бездна':'Чертоги Гнева'),'Печати · '+Math.min(parts,2)+'/2'),
       chapter('ch7','VII · Горящая изба','Вернитесь на Русь. Войдите в портал XII у избы и верните обложку.',p.devilDefeated && pl.hasBibleCover,
         at(DUNGEONS[11].portal,'Портал у избы'),'Листы · '+pl.pagesCount+'/50'),
@@ -187,7 +187,7 @@ export class SagaUnificationSystem {
     const firstActive = chapters.find((c) => !c.done);
     const pl = this.game.player || {};
     if (sum) {
-      sum.textContent = `Пройдено глав: ${doneCnt}/${chapters.length} · Листы Библии: ${pl.pagesCount || 0}/50 📜 · Крылья Бога: ${this.game.wingFlightSys?.isUnlocked() ? 'Открыты 🪽' : 'Закрыты 🔒'}`;
+      sum.textContent = `Пройдено глав: ${doneCnt}/${chapters.length} · Листы Кодекса: ${pl.pagesCount || 0}/50 📜 · Крылья Хранителя: ${this.game.wingFlightSys?.isUnlocked() ? 'Открыты 🪽' : 'Закрыты 🔒'}`;
     }
 
     list.innerHTML = chapters.map((ch) => {

@@ -40,7 +40,7 @@ export function buildDungeonInstance(dungeonDef, textures, models) {
   const rooms = [
     { index: 0, name: 'Зал I · Входной Авангард', z: 0, w: 28, l: 28, type: 'vanguard' },
     { index: 1, name: 'Зал II · Зал Испытаний (Мини-Босс I)', z: -48, w: 32, l: 30, type: 'miniboss1' },
-    { index: 2, name: 'Зал III · Алтарь Передышки и Тени', z: -96, w: 30, l: 30, type: 'sanctuary' },
+    { index: 2, name: 'Зал III · Маяк Передышки и Тени', z: -96, w: 30, l: 30, type: 'sanctuary' },
     { index: 3, name: 'Зал IV · Зал Стражей (Мини-Босс II)', z: -144, w: 32, l: 30, type: 'miniboss2' },
     { index: 4, name: `Зал V · Тронный Зал (${dungeonDef.boss.name})`, z: -206, w: 46, l: 46, type: 'boss' }
   ];

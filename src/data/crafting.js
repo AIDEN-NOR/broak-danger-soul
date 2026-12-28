@@ -70,7 +70,7 @@ export const CRAFTED_ITEMS = {
   },
   craft_sun_staff: {
     id: 'craft_sun_staff',
-    name: 'Солнечный Посох Сварога',
+    name: 'Солнечный Посох Горна',
     slot: 'weapon',
     rarity: 'legendary',
     icon: '☀️',
@@ -91,7 +91,7 @@ export const CRAFTED_ITEMS = {
   },
   craft_archangel_blade: {
     id: 'craft_archangel_blade',
-    name: 'Архангельский Меч Зари (Шедевр)',
+    name: 'Звёздный Меч Зари (Шедевр)',
     slot: 'weapon',
     rarity: 'legendary',
     icon: '🕊️',
@@ -108,7 +108,7 @@ export const CRAFTED_ITEMS = {
     icon: '🐉',
     price: 0,
     stats: { defense: 0.36, maxHp: 300, damage: 22, crit: 0.10, speed: 1.6 },
-    desc: 'Выкована из 4 Сердец Дракона (+36% защиты, +300 HP). Зачаруйте её всеми 7 Сердцами Дракона, чтобы получить Кап-Броню против Дьявола!'
+    desc: 'Выкована из 4 Сердец Дракона (+36% защиты, +300 HP). Зачаруйте её всеми 7 Сердцами Дракона, чтобы получить Кап-Броню против Морвэна!'
   },
   craft_dragon_armor_enchanted: {
     id: 'craft_dragon_armor_enchanted',
@@ -119,7 +119,7 @@ export const CRAFTED_ITEMS = {
     price: 0,
     isDragonCapArmor: true,
     stats: { defense: 0.54, maxHp: 560, damage: 52, crit: 0.22, lifesteal: 0.10, speed: 2.3 },
-    desc: 'АБСОЛЮТНЫЙ КАП БРОНИ (Сила всех 8 Драконов!). ТОЛЬКО в ней можно пробить Щит Ада, победить 3 части Дьявола и искоренить зло!'
+    desc: 'АБСОЛЮТНЫЙ КАП БРОНИ (Сила всех 8 Драконов!). ТОЛЬКО в ней можно пробить Щит Разлома, победить 3 части Морвэна и искоренить зло!'
   }
 };
 
@@ -188,7 +188,7 @@ export const FOOD_RECIPES = [
   },
   {
     id: 'food_archangel_feast',
-    name: 'Царский Пир Архангела',
+    name: 'Царский Пир Первого Писца',
     icon: '🍗',
     reqLevel: 6,
     xp: 120,
@@ -201,7 +201,7 @@ export const FOOD_RECIPES = [
   // Essential Hell Survival & Combat Potions (Anti-Burn, Crafted Heal, Mana!)
   {
     id: 'potion_antiburn',
-    name: 'Зелье Против Горения Ада (3 мин)',
+    name: 'Зелье Против Горения Разлома (3 мин)',
     icon: '🧊',
     reqLevel: 1,
     xp: 35,
@@ -210,7 +210,7 @@ export const FOOD_RECIPES = [
     heal: 60,
     duration: 180,
     buff: { fireImmune: true },
-    desc: 'Полностью ЗАЩИЩАЕТ от урона горением Ада (-10 HP/сек → 0) на 3 минуты!'
+    desc: 'Полностью ЗАЩИЩАЕТ от урона горением Разлома (-10 HP/сек → 0) на 3 минуты!'
   },
   {
     id: 'potion_craft_heal',

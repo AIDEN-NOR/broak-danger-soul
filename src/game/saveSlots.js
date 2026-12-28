@@ -1,7 +1,27 @@
 import {validGuilds} from './guilds.js';
 import { encounter } from './trials.js';
 import { DUNGEONS } from '../data/dungeons.js';
-const key = n => n===1 ? 'bds_save_v8' : 'bds_save_v8_'+n;
+import {queue,flush,revision,synchronize} from './cloud.js';
+let prefix='';
+const key = n => prefix+(n===1 ? 'bds_save_v8' : 'bds_save_v8_'+n);
+export async function restoreSlots(player){
+  if(player){
+    try{
+      const id=player.getUniqueID();
+      if(!id)throw Error('Нет идентификатора игрока');
+      prefix='yg.'+id+'.';
+    }catch{player=null}
+  }
+  await synchronize(player,{key,readSlot,decode,writeSlot,clearSlot});
+}
+export const metricsKey=n=>key(n)+'.metrics';
+function clearSlot(n,id){
+  localStorage.removeItem(metricsKey(n));
+  const k=key(n);
+  localStorage.setItem(k+'.removed',id);
+  localStorage.removeItem(k);
+  localStorage.removeItem(k+'.backup');
+}
 const slotKey = 'bds_selected_slot';
 const vector = v => Array.isArray(v) && v.length===3 && v.every(Number.isFinite);
 function decode(raw) {
@@ -21,6 +41,10 @@ function decode(raw) {
     const letters=d.progress.letters;
     if(letters!=null&&(!Array.isArray(letters)||letters.length>3||letters.some(n=>n!==0&&n!==1)))return null;
     if(d.progress.mastered!=null&&!Array.isArray(d.progress.mastered))return null;
+    const book=d.stats?.almanac;
+    if(book!=null&&(!Number.isSafeInteger(book.days)||book.days<0||!Number.isSafeInteger(book.last)||
+       !Array.isArray(book.seals)||!Array.isArray(book.sets)||!book.orders||typeof book.orders!=='object'||
+       !book.won||typeof book.won!=='object'))return null;
     const a = d.run;
     if(a?.feats&&(!Array.isArray(a.feats.moves)||!['guard','clean','chain'].every(k=>Number.isSafeInteger(a.feats[k])&&a.feats[k]>=0)))return null;
     if(a?.chosen!=null&&!Array.isArray(a.chosen))return null;
@@ -38,6 +62,13 @@ function decode(raw) {
   } catch { return null; }
 }
 
+export function importSlot(n,raw){
+  const data=decode(raw);
+  if(data?.version!==9||!data.inventory.every(id=>typeof id==='string')||
+     !Array.isArray(data.progress.clearedDungeons)||!Array.isArray(data.progress.dungeonMinibosses))throw Error('Формат сохранения');
+  writeSlot(n,data);
+}
+
 export function readSlot(n) {
   const name = key(n);
   const primary = localStorage.getItem(name);
@@ -48,7 +79,8 @@ export function readSlot(n) {
   return {data:copy,recovered:!!copy,broken:!copy && !!(primary || backup)};
 }
 
-export function writeSlot(n,data) {
+export function writeSlot(n,data,restoring=false) {
+  if(!restoring&&prefix)data={...data,cloudId:revision(),savedAt:Date.now()};
   const name = key(n);
   const old = localStorage.getItem(name);
   const raw = JSON.stringify(data);
@@ -57,6 +89,8 @@ export function writeSlot(n,data) {
   if (decode(old)) localStorage.setItem(name+'.backup',old);
   else if (!decode(localStorage.getItem(name+'.backup'))) localStorage.setItem(name+'.backup',raw);
   localStorage.setItem(name,raw);
+  if(prefix)localStorage.removeItem(name+".removed");
+  if(!restoring&&prefix)queue(n,JSON.parse(raw));
 }
 
 export function setupSlots() {
@@ -81,10 +115,12 @@ export function setupSlots() {
   };
   const entry = readSlot(n);
   reset.classList.toggle('hidden',!entry.data && !entry.broken);
-  reset.onclick = () => {
+  reset.onclick = async () => {
     if (!confirm('Удалить слот '+n+' и его резервную копию? Остальные слоты сохранятся.')) return;
-    localStorage.removeItem(key(n));
-    localStorage.removeItem(key(n)+'.backup');
+    reset.disabled=true;
+    document.getElementById('btn-start').disabled=true;
+    clearSlot(n,revision());
+    if(prefix){queue(n,null);await flush()}
     location.reload();
   };
   const caption = entry.broken ? 'Выберите другой слот' : entry.recovered ? 'Продолжить из резерва' :

@@ -1323,3 +1323,28 @@ body.in-pantheon :is(#hud,#minimap-wrap,#v029-extra-bar,#btn-saga-roadmap,#saga-
 #jeweler .gem-reveal div {text-align:center;background:radial-gradient(ellipse at top,#293454,#0a0d19);border:1px solid #ffffff24;border-radius:10px;padding:0 2px 9px;font-size:clamp(11px,3vw,14px)}
 #jeweler .gem-reveal i {display:block;width:64px;height:76px;margin:0 auto -6px;background:url("./assets/pixelfx/crystal-shard.png") no-repeat;image-rendering:pixelated}
 #jeweler .gem-reveal small {margin:2px 0 0}
+
+[data-sync]{color:#e8c987;font:12px/1.35 system-ui;display:block;margin:4px 0}
+[data-sync]:empty{display:none}
+.archive-choice{background:#102231;color:#ffe7bd;padding:24px;border:1px solid #deb572;border-radius:12px;max-width:min(440px,90vw);font:16px/1.4 system-ui}
+.archive-choice::backdrop{background:#09111cca}
+.archive-choice button{display:block;width:100%;margin-top:14px;font-size:15px}
+
+/* Переплёт журнала */
+.almanac{color:#efe4cc;background:linear-gradient(125deg,#152f36,#101722 65%);padding:14px;border:1px solid #876d42;border-radius:9px;line-height:1.4;font-size:14px}
+.almanac header,.almanac article{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.almanac header strong,.almanac h3,.almanac summary{color:#ffdc91;font-size:17px}
+.almanac h3{margin:16px 0 3px}
+.almanac p{margin:5px 0 10px}
+.almanac article,.almanac details{border-top:1px solid #92774877;padding:10px 0}
+.almanac article button,.almanac header button{flex-shrink:0}
+.almanac small{display:block;color:#a6c8cf;font-size:13px;margin:3px 0}
+.almanac .gifts,.almanac .seals{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:9px 0}
+.almanac .seals{grid-template-columns:repeat(3,1fr) 90px}
+.almanac .gifts div,.almanac .seals div{border:1px solid #42505a;border-radius:6px;padding:8px 3px;text-align:center;color:#b9c9d4;font-size:13px}
+.almanac b{display:block}
+.almanac .gifts .done{color:#85d6bc}
+.almanac .gifts .today,.almanac .seals .today{background:linear-gradient(120deg,#563e21,#2f2418);border-color:#e8bc66;color:#ffe1a3}
+.almanac summary{cursor:pointer}
+#btn-open-quests.has-gift:before{content:'✦ ';color:#ffda77}
+@media(max-width:750px){.almanac .gifts{grid-template-columns:repeat(4,1fr)}.almanac .seals{grid-template-columns:repeat(2,1fr)}.almanac article,.almanac header{flex-wrap:wrap}}

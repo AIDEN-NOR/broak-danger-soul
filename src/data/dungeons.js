@@ -8,16 +8,16 @@ export const DUNGEONS = [
     id: 'dungeon_catacombs',
     index: 1,
     continent: 'rus',
-    name: 'Катакомбы Пепельного Монастыря',
+    name: 'Катакомбы Пепельного Скриптория',
     shortName: 'Данж I · Катакомбы',
     recLevel: 3,
     portal: { x: -118, z: 92 },
     theme: { wall: 0x3b3545, floor: 0x26222e, accent: 0xd96f35, fog: 0x181322, light: 0xd98a54 },
     mobTemplate: 'imp',
     eliteTemplate: 'wolf',
-    miniBoss1: { name: 'Страж Склепа · Костяной Монах', hp: 340, damage: 22, modelKey: 'elite_knight', scale: 1.25 },
+    miniBoss1: { name: 'Страж Склепа · Костяной Писец', hp: 340, damage: 22, modelKey: 'elite_knight', scale: 1.25 },
     miniBoss2: { name: 'Хранитель Реликвий · Чёрный Дьякон', hp: 430, damage: 26, modelKey: 'elite_knight', scale: 1.35 },
-    boss: { id: 'boss_inquisitor', name: 'Архи-Инквизитор Костей', hp: 920, damage: 34, speed: 4.5, modelKey: 'boss_serpent', scale: 1.45, xp: 380, gold: 260, isDragon: false }
+    boss: { id: 'boss_inquisitor', name: 'Архи-Дознаватель Костей', hp: 920, damage: 34, speed: 4.5, modelKey: 'boss_serpent', scale: 1.45, xp: 380, gold: 260, isDragon: false }
   },
   {
     id: 'dungeon_wolf_lair',
@@ -32,7 +32,7 @@ export const DUNGEONS = [
     eliteTemplate: 'wolf_leader',
     miniBoss1: { name: 'Кровавый Клык · Альфа-Охотник', hp: 520, damage: 28, modelKey: 'wolf', scale: 1.35 },
     miniBoss2: { name: 'Лютый Волкодлак Чащи', hp: 640, damage: 33, modelKey: 'wolf', scale: 1.45 },
-    boss: { id: 'boss_fenrir', name: 'Древний Вожак Фенрир', hp: 1350, damage: 42, speed: 5.4, modelKey: 'wolf', scale: 1.85, xp: 520, gold: 340, isDragon: false }
+    boss: { id: 'boss_fenrir', name: 'Древний Вожак Скалозуб', hp: 1350, damage: 42, speed: 5.4, modelKey: 'wolf', scale: 1.85, xp: 520, gold: 340, isDragon: false }
   },
   {
     id: 'dungeon_sunken_crypt',
@@ -46,8 +46,8 @@ export const DUNGEONS = [
     mobTemplate: 'imp',
     eliteTemplate: 'elite_knight',
     miniBoss1: { name: 'Утопленный Сотник', hp: 720, damage: 36, modelKey: 'elite_knight', scale: 1.3 },
-    miniBoss2: { name: 'Ведьмак Болотных Вод', hp: 860, damage: 41, modelKey: 'boss_serpent', scale: 1.2 },
-    boss: { id: 'boss_depths', name: 'Воевода Глубин Нави', hp: 1820, damage: 50, speed: 4.6, modelKey: 'elite_knight', scale: 1.8, xp: 680, gold: 440, isDragon: false }
+    miniBoss2: { name: 'Страж Болотных Вод', hp: 860, damage: 41, modelKey: 'boss_serpent', scale: 1.2 },
+    boss: { id: 'boss_depths', name: 'Воевода Глубин', hp: 1820, damage: 50, speed: 4.6, modelKey: 'elite_knight', scale: 1.8, xp: 680, gold: 440, isDragon: false }
   },
 
   // ===== CONTINENT II: ЛЕДЯНОЕ КОРОЛЕВСТВО СЕВЕРОГРАДА (3 Dungeons) =====
@@ -93,7 +93,7 @@ export const DUNGEONS = [
     mobTemplate: 'wolf',
     eliteTemplate: 'elite_knight',
     miniBoss1: { name: 'Морозный Берсерк', hp: 1450, damage: 58, modelKey: 'elite_knight', scale: 1.45 },
-    miniBoss2: { name: 'Ведьма Вечной Вьюги', hp: 1680, damage: 64, modelKey: 'boss_serpent', scale: 1.4 },
+    miniBoss2: { name: 'Хозяйка Вечной Вьюги', hp: 1680, damage: 64, modelKey: 'boss_serpent', scale: 1.4 },
     boss: { id: 'boss_frost_jarl', name: 'Ледяной Ярл Снежной Бури', hp: 3450, damage: 72, speed: 4.9, modelKey: 'ice_giant_boss', scale: 1.35, xp: 1220, gold: 780, isDragon: false, dropItem: 'jarl_ice_blade' }
   },
 
@@ -109,7 +109,7 @@ export const DUNGEONS = [
     theme: { wall: 0x3d1c16, floor: 0x24100c, accent: 0xd93a12, fog: 0x240a05, light: 0xd94e14 },
     mobTemplate: 'imp',
     eliteTemplate: 'elite_knight',
-    miniBoss1: { name: 'Драконий Жрец Пламени', hp: 1850, damage: 66, modelKey: 'boss_serpent', scale: 1.4 },
+    miniBoss1: { name: 'Драконий Магистр Пламени', hp: 1850, damage: 66, modelKey: 'boss_serpent', scale: 1.4 },
     miniBoss2: { name: 'Рыцарь Драконьей Крови', hp: 2150, damage: 72, modelKey: 'elite_knight', scale: 1.6 },
     boss: { id: 'boss_ancient_dragon', name: 'Огнекрылый Древний Дракон · Змей-Горыныч', hp: 5000, damage: 85, speed: 5.0, modelKey: 'dragon_boss', scale: 1.45, xp: 1800, gold: 1200, isDragon: true, dropItem: 'dragon_flame_staff' }
   },
@@ -125,26 +125,26 @@ export const DUNGEONS = [
     mobTemplate: 'wolf',
     eliteTemplate: 'elite_knight',
     miniBoss1: { name: 'Янтарный Палач', hp: 2150, damage: 74, modelKey: 'elite_knight', scale: 1.5 },
-    miniBoss2: { name: 'Тёмная Княжна Нави', hp: 2450, damage: 80, modelKey: 'boss_serpent', scale: 1.5 },
+    miniBoss2: { name: 'Тёмная Княжна Глубин', hp: 2450, damage: 80, modelKey: 'boss_serpent', scale: 1.5 },
     boss: { id: 'boss_shadow_queen', name: 'Королева Кровавых Теней', hp: 5400, damage: 90, speed: 5.3, modelKey: 'boss_serpent', scale: 1.9, xp: 2000, gold: 1350, isDragon: false, dropItem: 'amber_cloak' }
   },
   {
     id: 'dungeon_sun_temple',
     index: 9,
     continent: 'gold',
-    name: 'Храм Забытого Солнца',
-    shortName: 'Данж IX · Храм (Золото)',
+    name: 'Архив Забытого Солнца',
+    shortName: 'Данж IX · Архив (Золото)',
     recLevel: 27,
     portal: { x: 645, z: -185 },
     theme: { wall: 0x4a3818, floor: 0x2b200d, accent: 0xd9b04a, fog: 0x241908, light: 0xd9bd64 },
     mobTemplate: 'imp',
     eliteTemplate: 'elite_knight',
-    miniBoss1: { name: 'Золотой Страж Сварога', hp: 2400, damage: 80, modelKey: 'elite_knight', scale: 1.6 },
-    miniBoss2: { name: 'Пророк Солнечного Затмения', hp: 2750, damage: 86, modelKey: 'boss_serpent', scale: 1.6 },
+    miniBoss1: { name: 'Золотой Страж Горна', hp: 2400, damage: 80, modelKey: 'elite_knight', scale: 1.6 },
+    miniBoss2: { name: 'Вестник Солнечного Затмения', hp: 2750, damage: 86, modelKey: 'boss_serpent', scale: 1.6 },
     boss: { id: 'boss_sun_titan', name: 'Падший Титан Затмения', hp: 6000, damage: 96, speed: 5.0, modelKey: 'fire_golem_boss', scale: 1.5, xp: 2300, gold: 1550, isDragon: false, dropItem: 'eclipse_crown' }
   },
 
-  // ===== CONTINENT IV: ОСТРОВ ДЬЯВОЛА — ЧАСТЬ I, II и III ДУШИ ДЬЯВОЛА! =====
+  // ===== CONTINENT IV: ОСТРОВ МОРВЭНА — ЧАСТЬ I, II и III ДУШИ МОРВЭНА! =====
   {
     id: 'dungeon_devil_sanctum',
     index: 10,
@@ -152,18 +152,18 @@ export const DUNGEONS = [
     requiresDevilTrials: true,
     isDevilDungeon: true,
     devilShardPart: 1,
-    name: 'Чертоги Гнева · Часть I Души Дьявола',
-    shortName: 'Данж X · Дьявол I/III 😈',
+    name: 'Чертоги Гнева · Часть I Души Морвэна',
+    shortName: 'Данж X · Морвэн I/III 🌋',
     recLevel: 30,
     portal: { x: 0, z: -835 },
     theme: { wall: 0x240b18, floor: 0x14050d, accent: 0xd01830, fog: 0x1a030a, light: 0xd02440 },
     mobTemplate: 'imp',
     eliteTemplate: 'elite_knight',
-    miniBoss1: { name: 'Архидемон Искушения', hp: 2800, damage: 88, modelKey: 'boss_serpent', scale: 1.65 },
+    miniBoss1: { name: 'Похититель Имён', hp: 2800, damage: 88, modelKey: 'boss_serpent', scale: 1.65 },
     miniBoss2: { name: 'Палач Расколотых Душ', hp: 3200, damage: 95, modelKey: 'elite_knight', scale: 1.8 },
     boss: {
       id: 'boss_the_devil',
-      name: 'ДЬЯВОЛ (Часть I/III) · Осколок Гнева',
+      name: 'МОРВЭН (Часть I/III) · Осколок Гнева',
       hp: 7800,
       damage: 108,
       speed: 5.4,
@@ -184,8 +184,8 @@ export const DUNGEONS = [
     requiresDevilPart: 1,
     isDevilDungeon: true,
     devilShardPart: 2,
-    name: 'Затонувшая Бездна · Часть II Души Дьявола',
-    shortName: 'Данж XI · Дьявол II/III 🌑',
+    name: 'Затонувшая Бездна · Часть II Души Морвэна',
+    shortName: 'Данж XI · Морвэн II/III 🌑',
     recLevel: 33,
     portal: { x: -125, z: -815 },
     theme: { wall: 0x16122e, floor: 0x0b081a, accent: 0x7a3dc4, fog: 0x0d061f, light: 0x8450c4 },
@@ -195,7 +195,7 @@ export const DUNGEONS = [
     miniBoss2: { name: 'Пожиратель Иллюзий', hp: 3900, damage: 104, modelKey: 'ice_giant_boss', scale: 1.45 },
     boss: {
       id: 'boss_devil_part2',
-      name: 'ДЬЯВОЛ (Часть II/III) · Повелитель Тьмы и Иллюзий',
+      name: 'МОРВЭН (Часть II/III) · Повелитель Тьмы и Иллюзий',
       hp: 9400,
       damage: 118,
       speed: 5.6,
@@ -215,18 +215,18 @@ export const DUNGEONS = [
     requiresDevilPart: 2,
     isDevilDungeon: true,
     devilShardPart: 3,
-    name: 'Чёрный Престол Затмения · Часть III (Истинный Дьявол)',
-    shortName: 'Данж XII · ИСТИННЫЙ ДЬЯВОЛ III/III 🔥',
+    name: 'Чёрный Престол Затмения · Часть III (Истинный Морвэн)',
+    shortName: 'Данж XII · ИСТИННЫЙ МОРВЭН III/III 🔥',
     recLevel: 36,
     portal: { x: 12, z: 36 },
     theme: { wall: 0x30080c, floor: 0x1c0406, accent: 0xd93a12, fog: 0x240406, light: 0xd94e14 },
     mobTemplate: 'imp',
     eliteTemplate: 'elite_knight',
-    miniBoss1: { name: 'Генерал Адского Легиона', hp: 4200, damage: 108, modelKey: 'fire_golem_boss', scale: 1.55 },
-    miniBoss2: { name: 'Падший Серафим Затмения', hp: 4800, damage: 116, modelKey: 'devil_boss', scale: 1.35 },
+    miniBoss1: { name: 'Генерал Пепельного Легиона', hp: 4200, damage: 108, modelKey: 'fire_golem_boss', scale: 1.55 },
+    miniBoss2: { name: 'Падший Леван Затмения', hp: 4800, damage: 116, modelKey: 'devil_boss', scale: 1.35 },
     boss: {
       id: 'boss_devil_true',
-      name: 'ИСТИННЫЙ ДЬЯВОЛ (Часть III/III) · Сердце Сделки',
+      name: 'ИСТИННЫЙ МОРВЭН (Часть III/III) · Сердце Сделки',
       hp: 12000,
       damage: 132,
       speed: 5.8,

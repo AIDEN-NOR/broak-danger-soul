@@ -1,0 +1,290 @@
+/* Лавка Вечности — Premium Dark-Blue & Gold Fantasy Cosmetic Store */
+.lv-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  background: radial-gradient(circle at 50% 35%, rgba(18, 30, 62, 0.94), rgba(6, 10, 24, 0.97));
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  color: #e8eef8;
+}
+.lv-overlay.lv-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.lv-shell {
+  width: min(1320px, 97vw);
+  height: min(820px, 94vh);
+  background: linear-gradient(160deg, #0d1630 0%, #091022 65%, #111936 100%);
+  border: 2px solid rgba(236, 192, 96, 0.72);
+  border-radius: 16px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.75), inset 0 0 36px rgba(236, 192, 96, 0.08);
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  overflow: hidden;
+  transform: scale(0.97);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.lv-overlay.lv-open .lv-shell {
+  transform: scale(1);
+}
+.lv-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 22px;
+  background: linear-gradient(90deg, rgba(24, 38, 78, 0.85), rgba(14, 22, 48, 0.95));
+  border-bottom: 1px solid rgba(236, 192, 96, 0.38);
+}
+.lv-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.lv-emblem {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #f5ce6b, #a36a16);
+  display: grid;
+  place-items: center;
+  color: #0b1224;
+  font-weight: 900;
+  box-shadow: 0 0 16px rgba(245, 206, 107, 0.45);
+}
+.lv-title {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #fff5cf 0%, #ecc060 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.lv-subtitle {
+  font-size: 11.5px;
+  color: #93a7cc;
+}
+.lv-close {
+  width: auto !important;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(236, 192, 96, 0.48);
+  color: #ffe8a8;
+  border-radius: 10px;
+  padding: 7px 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.18s, transform 0.18s;
+}
+.lv-close:hover {
+  background: rgba(236, 192, 96, 0.22);
+  transform: translateY(-1px);
+}
+.lv-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 10px 18px;
+  overflow-x: auto;
+  background: rgba(8, 13, 28, 0.78);
+  border-bottom: 1px solid rgba(236, 192, 96, 0.24);
+}
+.lv-tab {
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(147, 167, 204, 0.25);
+  background: rgba(22, 34, 68, 0.55);
+  color: #bdd0f0;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.18s;
+}
+.lv-tab:hover {
+  border-color: rgba(236, 192, 96, 0.65);
+  color: #fff3cc;
+}
+.lv-tab.active {
+  background: linear-gradient(135deg, rgba(236, 192, 96, 0.28), rgba(168, 108, 22, 0.35));
+  border-color: #f0c869;
+  color: #fff6d6;
+  box-shadow: 0 0 14px rgba(240, 200, 105, 0.25);
+}
+.lv-body {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  min-height: 0;
+  overflow: hidden;
+}
+@media (max-width: 920px) {
+  .lv-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: 340px 1fr;
+  }
+}
+/* 3D Fitting Room Centerpiece */
+.lv-stage-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid rgba(236, 192, 96, 0.24);
+  background: radial-gradient(circle at 50% 45%, #192954 0%, #091126 75%);
+  min-height: 0;
+}
+.lv-canvas-wrap {
+  flex: 1;
+  position: relative;
+  min-height: 0;
+  cursor: grab;
+}
+.lv-canvas-wrap:active {
+  cursor: grabbing;
+}
+.lv-canvas-wrap canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
+.lv-stage-hud {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  pointer-events: none;
+}
+.lv-badge {
+  background: rgba(8, 13, 28, 0.78);
+  border: 1px solid rgba(236, 192, 96, 0.42);
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-size: 11.5px;
+  color: #ffe8a8;
+}
+.lv-stage-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: rgba(7, 12, 26, 0.88);
+  border-top: 1px solid rgba(236, 192, 96, 0.25);
+}
+.lv-ctrl-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #c2d4f2;
+}
+.lv-btn {
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(236, 192, 96, 0.45);
+  background: rgba(24, 38, 76, 0.75);
+  color: #ffefc2;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s;
+}
+.lv-btn:hover {
+  background: rgba(236, 192, 96, 0.26);
+  transform: translateY(-1px);
+}
+.lv-btn-gold {
+  background: linear-gradient(135deg, #e8b84b, #b5781c);
+  color: #0b1122;
+  border-color: #ffe59c;
+  font-weight: 800;
+}
+/* Product Grid */
+.lv-catalog-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 14px 16px;
+  gap: 12px;
+}
+.lv-grid {
+  flex: 1;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+  padding-right: 4px;
+}
+.lv-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 11px;
+  border-radius: 12px;
+  background: linear-gradient(160deg, rgba(22, 34, 68, 0.85), rgba(11, 18, 38, 0.94));
+  border: 1.5px solid var(--rarity-color, rgba(147, 167, 204, 0.35));
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.lv-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), 0 0 16px color-mix(in srgb, var(--rarity-color) 35%, transparent);
+}
+.lv-card.selected {
+  box-shadow: 0 0 0 2px #fff2b8, 0 0 22px color-mix(in srgb, var(--rarity-color) 55%, transparent);
+}
+.lv-card-icon {
+  height: 52px;
+  border-radius: 8px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.08), rgba(6, 10, 24, 0.55));
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+}
+.lv-card-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f4f7ff;
+  line-height: 1.25;
+}
+.lv-card-meta {
+  font-size: 11px;
+  color: #9cb2d8;
+}
+.lv-card-foot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.lv-rarity-pill {
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  color: #0b1122;
+  background: var(--rarity-color, #d8e0ec);
+  font-weight: 800;
+}
+.lv-detail-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(10, 17, 36, 0.92);
+  border: 1px solid rgba(236, 192, 96, 0.35);
+}

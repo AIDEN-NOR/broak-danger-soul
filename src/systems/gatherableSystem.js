@@ -31,7 +31,7 @@ const RESOURCE_DEFS = {
     respawn: 55
   },
   hell_ore: {
-    name: 'Адская Руда',
+    name: 'Пепельная Руда',
     icon: '🔥',
     color: 0xd96a24,
     emissive: 0xb5480a,

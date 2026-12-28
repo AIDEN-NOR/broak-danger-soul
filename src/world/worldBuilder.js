@@ -1,3 +1,7 @@
+import {mirrorUniforms,reflectionGLSL} from '../engine/planar.js';
+import {surfaceDetail,bankReeds} from '../engine/surfaceDetail.js';
+import {cottage} from './cottages.js';
+import {springFair,marketStall} from './springFair.js';
 import {buildHearths} from './hearths.js';
 import { createWeather } from './weather.js';
 import { createStream } from './stream.js';
@@ -8,7 +12,7 @@ import { DUNGEONS } from '../data/dungeons.js';
 import { CONTINENTS } from '../data/continents.js';
 import { buildContinentsAndOcean } from './continentsBuilder.js';
 import { buildFlyffCanopyTrees } from './flyffTrees.js';
-import { createFlyffHouse, buildFlyffTownPlaza } from './flyffTownArt.js';
+import { buildFlyffTownPlaza } from './flyffTownArt.js';
 import { cloneModelScene } from '../engine/assetLoader.js';
 
 // Multi-Continent Stylized Slavic RPG World: Ocean + 4 Continents + Floating Sky Islands!
@@ -24,7 +28,7 @@ const locs = [
   [CONTINENTS.ice.dock, 16, 0.4],
   [CONTINENTS.gold.dock, 16, 0.4],
   [CONTINENTS.devil.dock, 16, 0.4],
-  [WORLD_LOCATIONS.hermitHut, 16, 0.2],
+  [WORLD_LOCATIONS.hermitHut, 40, 0.2],
   [WORLD_LOCATIONS.chapel, 15, 0.35],
   [WORLD_LOCATIONS.westCastle, 22, 0.4],
   [WORLD_LOCATIONS.pogostCastle, 22, 0.35],
@@ -88,6 +92,12 @@ export function getTerrainHeight(x, z) {
       const smooth = t * t * (3 - 2 * t);
       h = targetH * (1 - smooth) + h * smooth;
     }
+  }
+  // The shrine pond needs a basin with a continuous rim on the hillside.
+  const bank=Math.hypot(x-33,z+14);
+  if(bank<17){
+    const t=THREE.MathUtils.smoothstep(bank,8,17);
+    h=THREE.MathUtils.lerp(.18+.34*THREE.MathUtils.smoothstep(bank,6.6,8.3),h,t);
   }
   const landY = lakeSmooth > 0.35 ? Math.max(-4.3, h + 1.1) : Math.max(0.15, h + 1.2);
   return -6.5 * (1 - islandMask) + landY * islandMask;
@@ -218,7 +228,7 @@ export async function buildWorld(scene, textures, models,breathe) {
 
         // Subtle Milky Way dust ribbon + crisp twinkling stars at night
         if (nightW > 0.02 && h > 0.02) {
-          float mwBand = exp(-pow(dot(ray, normalize(vec3(0.45, 0.62, -0.64))) * 3.8, 2.0));
+          float mwBand = exp(-pow(abs(dot(ray, normalize(vec3(0.45, 0.62, -0.64)))) * 3.8, 2.0));
           float mwDetail = fbmClouds(ray.xz * 3.5 + ray.y * 2.2);
           col += vec3(0.11, 0.15, 0.26) * mwBand * mwDetail * nightW * smoothstep(0.04, 0.35, h);
 
@@ -231,22 +241,33 @@ export async function buildWorld(scene, textures, models,breathe) {
           col += starCol * spark * twinkle * nightW * smoothstep(0.03, 0.25, h);
         }
 
-        // High-altitude backlit procedural cloud layer (subtle, never obscures sky veil)
-        if (ray.y > 0.03) {
-          vec2 cloudUv = ray.xz / (ray.y + 0.22) * 0.55 + vec2(uTime * 0.0065, uTime * 0.0028);
-          float cRaw = fbmClouds(cloudUv);
-          float cDensity = smoothstep(0.46, 0.80, cRaw) * smoothstep(0.03, 0.26, ray.y) * (1.0 - smoothstep(0.78, 0.98, ray.y) * 0.35);
-          vec3 cloudDark = mix(topColor * 0.75, midColor * 0.95, daylight);
-          vec3 cloudLit = mix(vec3(0.32, 0.38, 0.52), mix(vec3(0.96, 0.94, 0.90), vec3(1.0, 0.72, 0.45), duskBand), daylight);
-          float silverLining = pow(sunAmt, 7.0) * daylight * (1.0 - cDensity * 0.45);
-          vec3 cloudCol = mix(cloudDark, cloudLit, clamp(0.42 + cRaw * 0.55, 0.0, 1.0)) + mieTint * silverLining * 0.55;
-          col = mix(col, cloudCol, cDensity * 0.52);
+        // Layered banks of sunlit cumulus. Use a single world-space direction so
+        // cloud silhouettes stay continuous as the camera passes north.
+        if (ray.y > 0.015) {
+          vec2 uv=ray.xz/(ray.y+.19)*1.46+vec2(uTime*.011,uTime*.004);
+          float billow=fbmClouds(uv);
+          float mask=smoothstep(.444,.515,billow)*smoothstep(.015,.16,h);
+          float lightBand=smoothstep(.48,.62,billow+.085*skyNoise(uv*2.7+sunDir.xz*.19));
+          vec3 shade=mix(vec3(.39,.60,.83),vec3(.87,.41,.42),duskBand);
+          vec3 cloud=mix(shade,mix(vec3(1.,.992,.94),vec3(1.,.83,.56),duskBand),lightBand);
+          float rim=(1.-smoothstep(.46,.51,billow))*smoothstep(.43,.465,billow);
+          cloud+=rim*.26+mieTint*pow(sunAmt,12.)*.33;
+          col=mix(col,mix(topColor*.86,cloud,daylight),mask*.95);
         }
-
-        // Seamless horizon aerial-perspective blend matching scene.fog.color
-        float horizonBlend = 1.0 - smoothstep(-0.02, 0.095, ray.y);
-        col = mix(col, fogColor, horizonBlend * 0.88);
-
+        // Distant ridges are painted behind actual terrain, never in the play area.
+        float mist=1.-smoothstep(-.06,.15,ray.y);
+        col=mix(col,fogColor,mist*.73);
+        for(int i=0;i<2;i++){
+          float fi=float(i);
+          vec2 arc=normalize(ray.xz+vec2(.00001))*vec2(4.5,5.1)+fi*17.;
+          float folds=skyNoise(arc)*.68+skyNoise(arc*3.1)*.25+skyNoise(arc*8.)*.07;
+          float ridge=.013+folds*(.226-.082*fi);
+          float cover=1.-smoothstep(ridge-.002,ridge+.002,ray.y);
+          vec3 blue=mix(vec3(.235,.338,.58),vec3(.118,.23,.39),fi);
+          vec3 mountain=mix(topColor*.56,blue,daylight);
+          mountain=mix(mountain,horizonColor,.21+.23*(1.-fi)+.27*(1.-smoothstep(.0,.13,h)));
+          col=mix(col,mountain,cover*(1.-smoothstep(20.,80.,cameraPosition.y)));
+        }
         gl_FragColor = vec4(col, 1.0);
       }
     `
@@ -305,7 +326,7 @@ export async function buildWorld(scene, textures, models,breathe) {
 
   const terrainTimeUniform = { value: 0 };
   animatedProps.push((t) => { terrainTimeUniform.value = t; });
-  const terrainMat = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0.04, vertexColors: true });
+  const terrainMat = new THREE.MeshStandardMaterial({ ...surfaceDetail(), roughness: 1, metalness: 0, vertexColors: true });
   terrainMat.onBeforeCompile = (shader) => {
     const zone = c => ({value:new THREE.Vector3(c.cx,c.cz,c.radius)});
     shader.uniforms.iceZone = zone(CONTINENTS.ice);
@@ -340,7 +361,7 @@ export async function buildWorld(scene, textures, models,breathe) {
         float rockMask = 1.0 - smoothstep(0.72, 0.92, flatSlope);
 
         // Rus base: Flyff-inspired mossy-olive valley meadows + stratified brown-ochre cliff slopes
-        vec3 valleyGrass = mix(cG * vec3(0.84, 0.90, 0.74), cD * vec3(0.82, 0.74, 0.58), 0.24);
+        vec3 valleyGrass = mix(cG * vec3(0.98, 1.26, 0.91), cD * vec3(0.82, 0.74, 0.58), 0.13);
         diffuseColor.rgb = (valleyGrass * wG + cD * wD + cS * wS + cA * wA) * macro;
         float strata = 0.84 + 0.16 * sin(vWorldPos.y * 1.55 + cS.r * 3.8 + sin(vWorldPos.x * 0.08) * 1.4);
         vec3 earthenCliff = mix(vec3(0.36, 0.28, 0.20), vec3(0.49, 0.40, 0.29), cS.r) * strata * macro;
@@ -453,29 +474,17 @@ export async function buildWorld(scene, textures, models,breathe) {
     tree_pine: 1.05,
     tree_birch: 0.95
   };
-  const QUATERNIUS_HOUSE_MAP = {
-    city_house_a: 'q_house_1',
-    city_house_b: 'q_house_3',
-    city_tavern: 'q_inn',
-    city_market: 'q_market'
-  };
   const addProp = (modelKey, x, z, rotY = 0, scale = 1.0) => {
-    const qKey = QUATERNIUS_HOUSE_MAP[modelKey];
-    let m = null;
-    if (qKey && models[qKey]) {
-      m = cloneModelScene(models[qKey]);
-    } else if (/^city_(house|tavern|market)/.test(modelKey)) {
-      m = createFlyffHouse(modelKey, x);
-    } else {
-      m = cloneModelScene(models[modelKey]);
-    }
+    const house=['izba','city_house_a','city_house_b','city_tavern'].includes(modelKey);
+    const m=house ? cottage(modelKey,x < -350 ? 'ice' : x>350 ? 'gold' : 'rus')
+      : modelKey==='city_market' ? marketStall() : cloneModelScene(models[modelKey]);
     if (!m) return null;
     m.position.set(x, getTerrainHeight(x, z) - 0.06, z);
     m.rotation.y = rotY;
-    m.scale.setScalar(qKey && models[qKey] ? scale / 3.8 : scale);
+    m.scale.setScalar(modelKey==='city_market'||house&&modelKey!=='izba' ? scale/5 : scale);
     scene.add(m);
     if (COLLIDER_BASE_RADIUS[modelKey]) {
-      colliders.push({ x, z, r: COLLIDER_BASE_RADIUS[modelKey] * scale });
+      colliders.push({ x, z, r: modelKey==='city_market' ? scale*.38 : house ? (modelKey==='city_tavern'?4.46:3.74)*m.scale.x : COLLIDER_BASE_RADIUS[modelKey]*scale });
     }
     if(['barrel','shrine_pillar','tree_birch','tree_pine'].includes(modelKey)){
       if(COLLIDER_BASE_RADIUS[modelKey])m.userData.block=colliders.at(-1);
@@ -770,19 +779,42 @@ export async function buildWorld(scene, textures, models,breathe) {
 
   // Shimmering Spirit Pond near Ancient Shrine
   const pondX = WORLD_LOCATIONS.ancientShrine.x - 11, pondZ = WORLD_LOCATIONS.ancientShrine.z + 10;
-  const waterUniforms = { uTime: { value: 0 } };
+  const waterUniforms = { ...mirrorUniforms(), uTime:{value:0}, day:skyMat.uniforms.daylight };
   const pond = new THREE.Mesh(
     new THREE.CircleGeometry(7.8, 32),
     new THREE.ShaderMaterial({
       transparent: true,
       uniforms: waterUniforms,
-      vertexShader: `uniform float uTime; varying vec2 vUv; void main(){ vUv=uv; vec3 p=position; p.z+=sin(p.x*1.4+uTime*2.2)*0.06; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0); }`,
-      fragmentShader: `uniform float uTime; varying vec2 vUv; void main(){ float d=length(vUv-0.5)*2.0; float r=sin(d*14.0-uTime*3.0)*0.5+0.5; vec3 col=mix(vec3(0.08,0.28,0.42),vec3(0.42,0.85,0.95),r*0.35+(1.0-d)*0.25); gl_FragColor=vec4(col, smoothstep(1.0,0.7,d)*0.84); }`
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vWorld;
+        void main(){
+          vUv=uv;
+          vec4 w=modelMatrix*vec4(position,1.);
+          vWorld=w.xyz;
+          gl_Position=projectionMatrix*viewMatrix*w;
+        }`,
+      fragmentShader: `
+        ${reflectionGLSL}
+        uniform float uTime,day;
+        varying vec2 vUv;
+        varying vec3 vWorld;
+        void main(){
+          float d=length(vUv-.5)*2.;
+          vec2 ripple=sin(vWorld.xz*4.2+uTime*1.6)+cos(vWorld.zx*2.7-uTime);
+          vec3 col=mix(vec3(.016,.18,.27),vec3(.11,.57,.54),d*d)*(.24+.76*day);
+          float angle=1.-abs(normalize(cameraPosition-vWorld).y);
+          col=reflected(col,vWorld,.003*ripple,.27+.57*angle*angle);
+          gl_FragColor=vec4(col,(1.-smoothstep(.88,1.,d))*.91);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`
     })
   );
   pond.rotation.x = -Math.PI / 2;
   pond.position.set(pondX, getTerrainHeight(pondX, pondZ) + 0.15, pondZ);
   scene.add(pond);
+  bankReeds(scene,pond,getTerrainHeight);
   animatedProps.push((t) => { waterUniforms.uTime.value = t; });
 
   // 7. FOREST TREES, ROCKS, DISTANT MOUNTAINS & LANTERN POSTS
@@ -797,21 +829,7 @@ export async function buildWorld(scene, textures, models,breathe) {
   };
   await breathe();
   const stream = createStream(scene, models, ground, getTerrainHeight, isClear);
-  // The skyline stays behind playable terrain and cannot block an expedition.
-  const skyline = new THREE.Group();
-  const rock = new THREE.MeshStandardMaterial({color: 0x332940, roughness: 1});
-  const cone = new THREE.ConeGeometry(1,1,7);
-  for (let i=0; i<36; i++) {
-    const peak = new THREE.Mesh(cone,rock);
-    const angle = i * Math.PI / 18;
-    const h = 52 + (i*23)%47;
-    peak.scale.set(44, h, 44);
-    peak.position.set(260*Math.cos(angle),h*0.35-8,260*Math.sin(angle));
-    skyline.add(peak);
-  }
-  scene.add(skyline);
   function follow(pos,quality) {
-    skyline.position.set(pos.x,0,pos.z);
     stream.update(pos.x, pos.z,quality);
     sky.position.copy(pos);
     cloudGroup.position.set(pos.x, 0, pos.z);
@@ -828,7 +846,7 @@ export async function buildWorld(scene, textures, models,breathe) {
   // 9. Interactive Treasure Chests (Gold, Potions & Gear — NO free Bible Pages!)
   const chestConfigs = [
     { id: 'c_west', x: wc.x + 7, z: wc.z + 6, gold: 85, potions: 2, pages: 0, item: null, label: 'Сундук Западного Острога' },
-    { id: 'c_shrine', x: WORLD_LOCATIONS.ancientShrine.x + 4, z: WORLD_LOCATIONS.ancientShrine.z + 4, gold: 85, potions: 2, pages: 0, item: 'perun_seal', label: 'Сундук Капища' },
+    { id: 'c_shrine', x: WORLD_LOCATIONS.ancientShrine.x + 4, z: WORLD_LOCATIONS.ancientShrine.z + 4, gold: 85, potions: 2, pages: 0, item: 'perun_seal', label: 'Сундук Городища' },
     { id: 'c_pogost', x: pc.x - 5, z: pc.z - 5, gold: 120, potions: 3, pages: 0, item: 'guard_mantle', label: 'Сундук Крепости Погоста' },
     { id: 'c_wolf', x: WORLD_LOCATIONS.wolfDen.x + 5, z: WORLD_LOCATIONS.wolfDen.z - 5, gold: 110, potions: 3, pages: 0, item: 'dawn_blade', label: 'Сундук Волчьей Чащи' },
     { id: 'c_grove', x: gg.x + 4, z: gg.z - 5, gold: 130, potions: 3, pages: 0, item: 'vityaz_axe', label: 'Сундук Золотой Рощи' },
@@ -900,6 +918,7 @@ export async function buildWorld(scene, textures, models,breathe) {
 
   animatedProps.push(buildHearths(scene,campfires,fireLight));
   // Build Ocean + Continents II/III/IV Castles + Floating Sky Islands + 5 Airship Docks!
+  springFair(scene,getTerrainHeight,colliders,animatedProps,WORLD_LOCATIONS.royalCity);
   const multiWorld = buildContinentsAndOcean(scene, textures, addProp, getTerrainHeight, animatedProps, models);
   buildFlyffCanopyTrees(scene, getTerrainHeight, getPathFactor, colliders, textures);
   // Flyff-inspired Fairytale Town Plazas, Central Fountains, Twin Streetlamps & Village Props
@@ -933,7 +952,7 @@ export async function buildWorld(scene, textures, models,breathe) {
 
   return {
     weather: createWeather(scene, {sun:sunLight, ambient, rim:rimLight, sky:skyMat.uniforms, clouds:cloudGroup, ocean:multiWorld.oceanUniforms}, textures),
-    pond, river, grassInst, follow, stream, fragile, bend, animatedProps, riftLight, chests, biblePages, campfires,
+    sunLight, pond, river, grassInst, follow, stream, fragile, bend, animatedProps, riftLight, chests, biblePages, campfires,
     skyUniforms: skyMat.uniforms, churchDarkLight, dungeonPortals, colliders,
     ...multiWorld
   };

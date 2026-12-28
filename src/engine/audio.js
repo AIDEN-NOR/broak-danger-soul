@@ -12,9 +12,21 @@ class SoundEngine {
     this.bgmAudio = {};
     this.activeTrack = null;
     this.mp3Missing = new Set();
+    this.bundledThemes = new Set();
+  }
+
+  setPaused(on) {
+    this.paused=on;
+    if(this.ctx && this.ctx.state!=='closed')
+      (on?this.ctx.suspend():this.ctx.resume()).catch(()=>{});
+    if(this.activeTrack){
+      if(on)this.activeTrack.pause();
+      else if(!this.muted)this.activeTrack.play().catch(()=>{});
+    }
   }
 
   init() {
+    if(this.paused)return;
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (AudioCtx) {
@@ -39,7 +51,8 @@ class SoundEngine {
       try { this.activeTrack.pause(); } catch {}
       this.activeTrack = null;
     }
-    if (!theme || this.muted || this.mp3Missing.has(theme)) return;
+    // No bundled MP3s yet. Use the existing procedural score without network probes.
+    if (!this.bundledThemes.has(theme) || this.paused || this.muted || this.mp3Missing.has(theme)) return;
     let el = this.bgmAudio[theme];
     if (!el) {
       el = new Audio(`./assets/audio/bgm_${theme}.mp3`);
@@ -94,7 +107,7 @@ class SoundEngine {
     this.muted = !this.muted;
     if (this.activeTrack) {
       if (this.muted) this.activeTrack.pause();
-      else this.activeTrack.play().catch(() => {});
+      else if(!this.paused)this.activeTrack.play().catch(() => {});
     }
     return this.muted;
   }

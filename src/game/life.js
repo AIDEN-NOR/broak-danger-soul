@@ -10,7 +10,7 @@ const sites=[
   ['fish','Рыбалка у моста',-19,55],['wood','Рубка леса',-7,30],['iron_ore','Добыча руды',-29,48]
 ];
 const distance=(p,x,z)=>Math.hypot(p.x-x,p.z-z);
-const labels=['Площадь','Промыслы','Мастерская','Дом','Таверна','Лавка','Закон','Храм'];
+const labels=['Площадь','Промыслы','Мастерская','Дом','Таверна','Лавка','Закон','Архив'];
 const clamp=n=>Math.max(-100,Math.min(100,n));
 const fresh=()=>({cities:{},skills:{},crew:[],scrolls:0,temple:0,day:1});
 const citizen=()=>({rep:0,fine:0,stash:{},goods:0});
@@ -341,18 +341,18 @@ export class Life{
         },0,{},a.theft===d.day);
       }
       line('Краденое серебро · '+a.goods+'   /   Гильдия охотников');
-      if(!d.job)act('Взять заказ · 3 беса, волка или рыцаря',()=>{d.job={id:t.id,name:t.name,count:0}},0,{},!!a.fine);
+      if(!d.job)act('Взять заказ · 3 шипуна, волка или рыцаря',()=>{d.job={id:t.id,name:t.name,count:0}},0,{},!!a.fine);
       else act('Сдать заказ · '+d.job.name+' · '+d.job.count+'/3 · +85 зол. и +12 реп.',()=>{
         delete d.job;p.gold+=85;a.rep=clamp(a.rep+12);
       },0,{},d.job.id!==t.id||d.job.count<3||!!a.fine);
     }
     if(this.tab===7){
       line('За мостом в Слободе · '+d.temple+'/3 · каждый этап даёт +2 урона');
-      if(distance(p.pos,-19,67)>9)guide('Развалины храма',-19,67);
+      if(distance(p.pos,-19,67)>9)guide('Развалины архива',-19,67);
       else if(d.temple<3)act(['Поднять колонны','Возвести стены','Позолотить купол'][d.temple],()=>{
         d.temple++;this.restore();
       },0,[{wood:2,iron_ore:2},{wood:5,iron_ore:3},{gold_ingot:2,wood:3}][d.temple]);
-      else line('Храм восстановлен');
+      else line('Архив восстановлен');
     }
   }
 }

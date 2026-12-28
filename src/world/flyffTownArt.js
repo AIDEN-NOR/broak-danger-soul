@@ -1,3 +1,4 @@
+import {surfaceDetail} from '../engine/surfaceDetail.js';
 import * as THREE from 'three';
 
 /**
@@ -23,17 +24,17 @@ function createPlazaTileTexture() {
   const ctx = c.getContext('2d');
 
   // Warm sunlit stone slab base (inspired by Flyff grand plaza)
-  ctx.fillStyle = '#5a5850';
+  ctx.fillStyle = '#988274';
   ctx.fillRect(0, 0, s, s);
 
   const cell = s / 4;
   for (let y = 0; y < 4; y++) {
     for (let x = 0; x < 4; x++) {
       const checker = (x + y) % 2 === 0;
-      ctx.fillStyle = checker ? '#7f7b6d' : '#6c695e';
+      ctx.fillStyle = checker ? '#d5bda0' : '#c5a68e';
       ctx.fillRect(x * cell + 3, y * cell + 3, cell - 6, cell - 6);
       // Inner recessed trim
-      ctx.strokeStyle = 'rgba(42, 40, 34, 0.55)';
+      ctx.strokeStyle = 'rgba(92, 54, 45, 0.18)';
       ctx.lineWidth = 2;
       ctx.strokeRect(x * cell + 7, y * cell + 7, cell - 14, cell - 14);
       // Subtle highlight edge
@@ -57,7 +58,7 @@ function createPlazaTileTexture() {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(14, 14);
+  tex.repeat.set(11, 11);
   _plazaTex = tex;
   return tex;
 }
@@ -246,6 +247,7 @@ export function buildFlyffTownPlaza(scene, cx, cz, radius, getTerrainHeight, col
   // 1. Ornate checkered stone-and-brass plaza surface (grounded smoothly at cy + 0.12)
   const plazaMat = new THREE.MeshStandardMaterial({
     map: createPlazaTileTexture(),
+    ...surfaceDetail(true),
     color: 0xe6dfd0,
     roughness: 0.78,
     metalness: 0.08

@@ -103,7 +103,7 @@ export function createAirshipMesh(accentColor = 0xffd24d, models = null) {
 
 export function buildContinentsAndOcean(scene, textures, addProp, getTerrainHeight, animatedProps, models = null) {
   // 1. ANALYTIC MULTI-WAVE 3D OCEAN OPTICS (Fresnel, Beer-Lambert depth, shoreline foam & glints)
-  const { oceanUniforms } = createOceanOptics(scene, animatedProps);
+  const { ocean,oceanUniforms } = createOceanOptics(scene, animatedProps);
 
   // Helper to build a grand walled Kingdom Castle City on Continent II / III
   const buildKingdomCastle = (cx, cz, bannerKey, lightColor, plazaColor) => {
@@ -257,7 +257,7 @@ export function buildContinentsAndOcean(scene, textures, addProp, getTerrainHeig
   addBridge(42, 715, 28, 6.5);   // Main -> East Altar
   addBridge(0, 760, 6.5, 28);    // Main -> North Spring
 
-  // Throne of God (Престол Всевышнего) at center of Sky Islands!
+  // Throne of God (Престол Хранителя) at center of Sky Islands!
   const godThronePos = new THREE.Vector3(skyC.cx, skyY, skyC.cz);
   const throneBase = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 8.2, 1.8, 16), goldMat);
   throneBase.position.set(skyC.cx, skyY + 0.9, skyC.cz);
@@ -389,7 +389,7 @@ export function buildContinentsAndOcean(scene, textures, addProp, getTerrainHeig
   });
 
   return {
-    oceanUniforms,
+    ocean,oceanUniforms,
     airshipDocks,
     flyingAirship,
     devilAltarPos,

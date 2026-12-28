@@ -1,3 +1,4 @@
+import {almanac,calendar,book} from '../game/almanac.js';
 import {guildBook} from '../game/guilds.js';
 import {DUNGEONS} from '../data/dungeons.js';
 import {renderBook} from '../game/book.js';
@@ -22,6 +23,7 @@ import { sound } from '../engine/audio.js';
 const TAB_STORAGE_KEY = 'broak.journal.tab.v1';
 const TABS = [
   { id: 'story', label: '📜 Сюжет' },
+  { id: 'calendar', label:'✦ Дары и охота' },
   { id: 'guilds', label: '⚜ Гильдии' },
   { id: 'factions', label: '👑 Фракции' },
   { id: 'specs', label: '🔥 Спец. и Комбо' },
@@ -54,7 +56,7 @@ export class JournalSystem {
     TABS.forEach((t) => {
       const btn = document.createElement('button');
       btn.className = `fantasy-btn small-btn ${this.activeTab === t.id ? 'primary' : ''}`;
-      btn.textContent = t.label;
+      btn.textContent = t.label+(t.id==='calendar'&&book(this.game).last<calendar().day?' •':'');
       btn.onclick = () => {
         this.activeTab = t.id;
         try {
@@ -72,6 +74,7 @@ export class JournalSystem {
 
     const g = this.game;
 
+    if(this.activeTab==='calendar')return almanac(this,body);
     if(this.activeTab==='guilds')return guildBook(this,body);
     if (this.activeTab === 'story') {
       const items=g.sagaSys.getChapters().map(ch=>({
@@ -173,7 +176,7 @@ export class JournalSystem {
       const collected = g.player.pagesCount || 0;
       const pHead = document.createElement('div');
       pHead.className = 'section-label';
-      pHead.textContent = `Коллекция Священной Библии: ${collected} / 50 листов · Обложка Библии: ${g.player.hasBibleCover ? '📖 ПОЛУЧЕНА (Книга воссоздана!)' : '🔒 У Истинного Дьявола (Отшельника)'}`;
+      pHead.textContent = `Листы Кодекса Вечности: ${collected} / 50 листов · Обложка Кодекса: ${g.player.hasBibleCover ? '📖 ПОЛУЧЕНА (Книга воссоздана!)' : '🔒 У Истинного Морвэна (Отшельника)'}`;
       body.appendChild(pHead);
       renderBook(g,body,()=>this.render());
       BIBLE_PAGES_LORE.forEach((pg) => {
@@ -228,7 +231,7 @@ export class JournalSystem {
       const lock=g.endgameSys.challengeLock();
       const actions = [
         { lock, icon: '🗼', title: `Бесконечная Башня Испытаний (Рекорд: Этаж ${g.progress.towerBestFloor || 0})`, desc: 'Сразитесь со стражем следующего этажа за золото, опыт и Осколки!', fn: () => { g.toggleQuestLog(false); g.endgameSys.startTowerFloor(); } },
-        { lock, icon: '🌌', title: `Секретный 11-й Босс · Первородная Тень Архангела ${g.progress.secretBossDefeated ? '✓' : ''}`, desc: 'Призовите легендарного 11-го босса прямо на Арену!', fn: () => { g.toggleQuestLog(false); g.endgameSys.summonSecret11thBoss(); } },
+        { lock, icon: '🌌', title: `Секретный 11-й Босс · Первородная Тень Первого Писца ${g.progress.secretBossDefeated ? '✓' : ''}`, desc: 'Призовите легендарного 11-го босса прямо на Арену!', fn: () => { g.toggleQuestLog(false); g.endgameSys.summonSecret11thBoss(); } },
         { icon: '🏰', title: `Собственная Крепость Героя (Уровень ${g.progress.fortressLevel || 0}/5)`, desc: 'Отстройте крепость ради постоянной ауры силы (+урона/HP) и Осколков!', fn: () => { g.endgameSys.upgradeFortress(); this.render(); } },
         { icon: '🔥', title: `Новая Игра+ (Текущий ранг: NG+${g.progress.ngPlusLevel || 0})`, desc: 'Сбросьте сюжет с сохранением уровня, вещей, 50 листов и +5 Талантами!', fn: () => { if (!g.progress.devilDefeated || confirm('Начать НГ+ в этом слоте? Сюжет, подземелья и открытия мира сбросятся. Уровень, вещи и собранные листы сохранятся. После перезагрузки нажмите «Продолжить».')) g.endgameSys.startNewGamePlus(); } }
       ];

@@ -108,7 +108,7 @@ export class EndgameSystem {
     g.showBanner(`🗼 БАШНЯ ИСПЫТАНИЙ · ЭТАЖ ${nextFloor} НАЧАТ! Срази Стража Этажа!`);
   }
 
-  // Summon Secret 11th Boss (Первородная Тень Архангела) on Boss Arena!
+  // Summon Secret 11th Boss (Первородная Тень Первого Писца) on Boss Arena!
   summonSecret11thBoss() {
     const g = this.game;
     const lock=this.challengeLock();
@@ -123,7 +123,7 @@ export class EndgameSystem {
 
     g.registerEnemy({
       id: 'secret_archangel_shadow',
-      name: '🌌 СЕКРЕТНЫЙ 11-Й БОСС · Первородная Тень Архангела',
+      name: '🌌 СЕКРЕТНЫЙ 11-Й БОСС · Первородная Тень Первого Писца',
       level: 35,
       maxHp: 9800,
       hp: 9800,
@@ -151,14 +151,14 @@ export class EndgameSystem {
     });
     sound.playBossRoar();
     g.shakeTimer = g.settingsSys?.settings.cameraShake ? 0.7 : 0;
-    g.showBanner('🌌 СЕКРЕТНЫЙ 11-Й БОСС ЯВИЛСЯ: ПЕРВОРОДНАЯ ТЕНЬ АРХАНГЕЛА!');
+    g.showBanner('🌌 СЕКРЕТНЫЙ 11-Й БОСС ЯВИЛСЯ: ПЕРВОРОДНАЯ ТЕНЬ ПЕРВОГО ПИСЦА!');
   }
 
   // New Game+ (keeps level, talents, crafting, gear, 50 pages; resets quests & scales world +50%!)
   startNewGamePlus() {
     const g = this.game;
     if (!g.progress.devilDefeated) {
-      return g.showBanner('🔒 Новая Игра+ откроется после победы над третьей частью Дьявола у избы!');
+      return g.showBanner('🔒 Новая Игра+ откроется после победы над третьей частью Морвэна у избы!');
     }
     if (!g.saveGame({newCampaign:true})) return false;
     // Do not let visibilitychange or pagehide write the old run over NG+.

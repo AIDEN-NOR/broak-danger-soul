@@ -57,7 +57,7 @@ export function revive(g) {
   if (atBoss(a)) {
     resetArena(g);
     const boss=g.enemies.find(e=>e.dungeonRole==='mainboss');
-    Object.assign(boss,{hp:boss.maxHp,phase:1,stagger:0,staggerStunned:false,
+    Object.assign(boss,{hp:boss.maxHp,omenIn:null,omenStep:0,phase:1,stagger:0,staggerStunned:false,
       stunTimer:0,attackTimer:1,specialTimer:2,casting:null});
     p.pos.set(0,a.baseY,a.rooms.at(-1).z+16);
   } else {

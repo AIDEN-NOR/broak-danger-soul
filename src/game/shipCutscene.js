@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createAirshipMesh } from '../world/continentsBuilder.js';
 import { sound } from '../engine/audio.js';
 
-// Visual 3D Cinematic Cutscene: Construction & Maiden Launch of the Great Flying Ship "Ковчег Небес"!
+// Visual 3D Cinematic Cutscene: Construction & Maiden Launch of the Great Flying Ship "Фрегат Небес"!
 export class ShipLaunchCutscene {
   constructor(scene, camera, anchorPos, onComplete) {
     this.scene = scene;
@@ -30,7 +30,7 @@ export class ShipLaunchCutscene {
     this.group.clear();
     this.sparks = [];
 
-    // Build the Grand Golden-Azure "Ковчег Небес" (1.6x scale flagship!)
+    // Build the Grand Golden-Azure "Фрегат Небес" (1.6x scale flagship!)
     const flagship = createAirshipMesh(0xffd740);
     flagship.group.scale.setScalar(1.65);
     flagship.group.position.copy(this.anchorPos).add(new THREE.Vector3(0, 3.5, 0));
@@ -69,13 +69,13 @@ export class ShipLaunchCutscene {
     sound.playArchangelWing();
 
     this.ui.overlay?.classList.remove('hidden');
-    if (this.ui.speaker) this.ui.speaker.textContent = '⛵✨ СПУСК В НЕБО · ВЕЛИКИЙ ЛЕТУЧИЙ КОРАБЛЬ «КОВЧЕГ НЕБЕС»';
+    if (this.ui.speaker) this.ui.speaker.textContent = '⛵✨ СПУСК В НЕБО · ВЕЛИКИЙ ЛЕТУЧИЙ КОРАБЛЬ «ФРЕГАТ НЕБЕС»';
     if (this.ui.text) {
       this.ui.text.textContent =
-        'Учёный Архип запускает небесное ядро, команда Капитана Аскелада поднимает золотые паруса, а Император Святослав благословляет поход! «Ковчег Небес» взмывает над Солнцеградом — путь в Ад (4-й Континент) и на Небесные Острова ОТКРЫТ!';
+        'Учёный Архип запускает небесное ядро, команда Капитана Аскелада поднимает золотые паруса, а Император Святослав даёт сигнал к старту! «Фрегат Небес» взмывает над Солнцеградом — путь в Разлом (4-й Континент) и на Небесные Острова ОТКРЫТ!';
     }
     if (this.ui.btnNext) {
-      this.ui.btnNext.textContent = 'В путь к Острову Дьявола! ⚔️';
+      this.ui.btnNext.textContent = 'В путь к Острову Морвэна! ⚔️';
       this._onNext = () => this.finish();
       this.ui.btnNext.addEventListener('click', this._onNext, { once: true });
     }

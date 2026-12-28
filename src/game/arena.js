@@ -132,7 +132,7 @@ function rush(s) {
     if(t<1.05) return;
     const l=length*(t-1.05)/.6;
     move(s.b,start.x+dir.x*l,start.z+dir.z*l);
-    if(dist(s.p,s.b.pos)<2.5) hurt(s,'Бросок Фенрира',1.4);
+    if(dist(s.p,s.b.pos)<2.5) hurt(s,'Бросок Скалозуба',1.4);
   });
   const lane=box(s.fx,start.clone().addScaledVector(dir,length/2),4.8,.12,length,0xff572a,.5);
   lane.position.y+=.16;
@@ -141,7 +141,7 @@ function rush(s) {
 function flood(s) {
   cast(s,'Прилив · доберитесь до бирюзового острова',5,t=>{
     sea.position.y=s.y+Math.min(.62,-.3+t*.34);
-    if(t>2.6 && !pads.some(p=>dist(s.p,p)<4)) hurt(s,'Глубины Нави',.6);
+    if(t>2.6 && !pads.some(p=>dist(s.p,p)<4)) hurt(s,'Глубины Глубин',.6);
   });
   const sea=box(s.fx,point(0,s.y-.3,s.z),44,.18,44,0x126fdf,.55);
   const pads=[[-10,7],[9,6],[0,-9]].map(([x,z])=>point(x,s.y+.75,s.z+z));
@@ -244,7 +244,7 @@ function devil(s) {
   if(phase===1) {
     pack(s,false);
     cast(s,'Договор · уведите стражей от печатей',2.3,()=>{});
-    for(const x of [-5,0,5]) s.g.spawnTelegraph(s.p.x+x,s.p.z,3,2,s.b.damage,'Печать Дьявола',s.b);
+    for(const x of [-5,0,5]) s.g.spawnTelegraph(s.p.x+x,s.p.z,3,2,s.b.damage,'Печать Морвэна',s.b);
   } else if(phase===2) {
     removeAdds(s.g);
     const center=point(0,s.y,s.z);

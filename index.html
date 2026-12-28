@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23102231' d='M16 0 32 16 16 32 0 16Z'/%3E%3Cpath fill='%23ffcb65' d='M16 3 26 16 16 29 6 16Z'/%3E%3Cpath fill='%23205876' d='M16 9 21 16 16 23 11 16Z'/%3E%3C/svg%3E" />
   <title>Broak Danger Soul — Большой Мир · 50 Листов · Стихии</title>
   <link rel="stylesheet" href="./styles.css?v=2.9.1" />
   <script type="importmap">
@@ -31,15 +32,15 @@
       <p class="game-subtitle">Пепел и Свет · Эпическая 3D RPG Старинной Руси</p>
 
       <div class="element-pills">
-        <span class="el-pill el-fire">🔥 Огонь Сварога</span>
-        <span class="el-pill el-lightning">⚡ Молния Перуна</span>
-        <span class="el-pill el-water">💧 Вода Нави</span>
-        <span class="el-pill el-air">🌪️ Воздух Стрибога</span>
+        <span class="el-pill el-fire">🔥 Огонь Горна</span>
+        <span class="el-pill el-lightning">⚡ Молния Грозы</span>
+        <span class="el-pill el-water">💧 Вода Глубин</span>
+        <span class="el-pill el-air">🌪️ Воздух Высот</span>
       </div>
 
       <div class="title-lore">
-        Дьявол разорвал твою <strong>Библию на 50 листов</strong>: 1-й лист вручит <strong>Отшельник</strong> в начале пути, ещё 1 вручит <strong>Всеволод</strong> за спасение священника. Один лист у <strong>Одина</strong> под Иггдрасилем. Ещё <strong>47 листов</strong> хранят мини-боссы и боссы 12 подземелий, включая <strong>Огнекрылого Древнего Дракона</strong>!
-        Собери <strong>50 листов</strong>, чтобы пробудить <strong>силу Света или Пепла [8]</strong>!
+        Морвэн разорвал <strong>Кодекс Вечности</strong>. Мир забывает имена людей. Твоё уже исчезло.
+        Найди <strong>50 листов</strong> и реши, кому доверить последнее слово — Свету или Пеплу. Первый лист хранит <strong>Отшельник</strong>.
       </div>
 
       <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
@@ -47,6 +48,7 @@
         <button id="btn-start" class="fantasy-btn primary hero-cta" disabled>Загрузка 3D-мира…</button>
         <button id="btn-reset-save" class="fantasy-btn hidden">Удалить слот</button>
       </div>
+      <small data-sync role="status"></small>
       <div class="title-controls">
         <span><b>WASD</b> — Ходьба</span>
         <span><b>ЛКМ / Трекпад / ← →</b> — Поворот камеры 360°</span>
@@ -116,7 +118,7 @@
         <span class="stat-chip">✚ <b id="potion-count">3</b></span>
         <span class="stat-chip" style="border-color:rgba(86,220,255,0.55);color:#7ce8ff" title="Мана · Выпить Зелье Маны [B]"><b id="mana-count">💧 100/100</b> (<span id="mana-pot-count">3</span>)</span>
         <button id="btn-mana-pot" class="modern-btn" title="Выпить Зелье Маны (+100 Маны) [B]">💧 <kbd>B</kbd></button>
-        <span id="antiburn-pill" class="stat-chip hidden" style="border-color:rgba(124,232,255,0.8);color:#9ef2ff" title="Защита от горения Ада (-10 HP/с)">🧊 03:00</span>
+        <span id="antiburn-pill" class="stat-chip hidden" style="border-color:rgba(124,232,255,0.8);color:#9ef2ff" title="Защита от горения Разлома (-10 HP/с)">🧊 03:00</span>
         <button id="btn-open-map" class="modern-btn">Карта <kbd>M</kbd></button>
         <button id="btn-open-inv" class="modern-btn">Посох <kbd>I</kbd></button>
         <button id="btn-open-talents" class="modern-btn">Таланты <kbd>T</kbd> <span id="talent-badge" style="color:#ffd740;font-weight:700"></span></button>
@@ -237,7 +239,7 @@
           </svg></span><span class="skill-name">Копьё</span>
           <div class="skill-lock hidden">Ур.3</div><div class="skill-cd"></div>
         </div>
-        <div class="skill-slot chain-slot" data-skill="4" title="Суд Архангела [5] — Ур. 4 · Цепочка II + Оглушение">
+        <div class="skill-slot chain-slot" data-skill="4" title="Суд Первого Писца [5] — Ур. 4 · Цепочка II + Оглушение">
           <span class="skill-key">5</span><span class="skill-icon"><svg viewBox="0 0 32 32" aria-hidden="true">
             <defs><linearGradient id="rune4" x2="25%" y2="100%"><stop stop-color="#fffdd5"/><stop offset=".36" stop-color="#fff343"/><stop offset="1" stop-color="#ff6d07"/></linearGradient></defs>
             <path fill="url(#rune4)" stroke="#fff4cc" stroke-width=".55" d="M13 1H29L19 12H27L5 32 12 19H4Z"/>
@@ -255,7 +257,7 @@
           </svg></span><span class="skill-name">Свет</span>
           <div class="skill-lock hidden"></div><div class="skill-cd"></div>
         </div>
-        <div class="skill-slot" data-skill="6" title="Крылья Архангела [7] — Ур. 5">
+        <div class="skill-slot" data-skill="6" title="Крылья Первого Писца [7] — Ур. 5">
           <span class="skill-key">7</span><span class="skill-icon"><svg viewBox="0 0 32 32" aria-hidden="true">
             <defs><linearGradient id="rune6" x2="25%" y2="100%"><stop stop-color="#fffdd5"/><stop offset=".36" stop-color="#fff8b6"/><stop offset="1" stop-color="#ff992e"/></linearGradient></defs>
             <path fill="url(#rune6)" stroke="#fff4cc" stroke-width=".55" d="M15 27Q16 12 1 3L3 13 8 16 4 16 8 22ZM17 27Q16 12 31 3L29 13 24 16 28 16 24 22Z"/>
@@ -268,7 +270,7 @@
         <div class="bar-sep"></div>
 
         <!-- Divine Stone Skill Slot [R] -->
-        <div class="skill-slot stone-slot" id="stone-slot" title="Умение Божественного Камня в посохе [R]">
+        <div class="skill-slot stone-slot" id="stone-slot" title="Умение Звёздного Камня в посохе [R]">
           <span class="skill-key">R</span>
           <span class="skill-icon" id="stone-slot-icon"><svg viewBox="0 0 32 32" aria-hidden="true">
             <defs><linearGradient id="rune7" x2="25%" y2="100%"><stop stop-color="#fffdd5"/><stop offset=".36" stop-color="#62edff"/><stop offset="1" stop-color="#8421ed"/></linearGradient></defs>
@@ -282,7 +284,7 @@
         </div>
 
         <!-- Dark Entity Ultimate Form [8] (Unlocks at 50 Bible Pages!) -->
-        <div class="skill-slot dark-entity-slot" id="dark-entity-slot" title="Свет и Пепел [8] — Открывается при сборе 50 листов Библии!">
+        <div class="skill-slot dark-entity-slot" id="dark-entity-slot" title="Свет и Пепел [8] — Открывается при сборе 50 листов Кодекса!">
           <span class="skill-key">8</span>
           <span class="skill-icon"><svg viewBox="0 0 32 32" aria-hidden="true">
             <defs><linearGradient id="rune8" x2="25%" y2="100%"><stop stop-color="#fffdd5"/><stop offset=".36" stop-color="#ff4999"/><stop offset="1" stop-color="#7821ec"/></linearGradient></defs>
@@ -327,6 +329,7 @@
           <div class="title-crest" style="margin-bottom:2px">✦ КАРТА СТАРИННОЙ РУСИ · БЫСТРОЕ ПЕРЕМЕЩЕНИЕ ✦</div>
           <h2 class="modal-title">Карта мира</h2>
         </div>
+        <small data-sync role="status"></small>
         <button id="save-now" class="fantasy-btn small-btn">Сохранить</button>
         <button id="to-title" class="fantasy-btn small-btn">К слотам</button>
         <button id="btn-close-map" class="fantasy-btn small-btn">✕ Закрыть [M]</button>
@@ -405,7 +408,7 @@
   <div id="finale-modal" class="modal-backdrop hidden">
     <div class="glass-modal finale-box">
       <div class="title-crest">✦ СЮЖЕТ ГЛАВЫ I ПРОЙДЕН ✦</div>
-      <h2 class="finale-title">Кровь Архангела и 50 Листов</h2>
+      <h2 class="finale-title">Последняя строка Кодекса</h2>
       <div id="finale-text" class="dialogue-text"></div>
       <div id="finale-summary" class="finale-summary"></div>
       <div class="dialogue-choices">

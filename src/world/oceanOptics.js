@@ -1,3 +1,4 @@
+import {mirrorUniforms,reflectionGLSL} from '../engine/planar.js';
 import * as THREE from 'three';
 import { CONTINENTS } from '../data/continents.js';
 
@@ -12,6 +13,7 @@ import { CONTINENTS } from '../data/continents.js';
  */
 export function createOceanOptics(scene, animatedProps) {
   const oceanUniforms = {
+    ...mirrorUniforms(),
     uTime: { value: 0 },
     uSunDir: { value: new THREE.Vector3(-0.52, 0.24, -0.82).normalize() },
     uSunColor: { value: new THREE.Color(0xffe6bc) },
@@ -72,6 +74,7 @@ export function createOceanOptics(scene, animatedProps) {
     `,
     fragmentShader: /* glsl */ `
       precision highp float;
+      ${reflectionGLSL}
 
       uniform float uTime;
       uniform vec3 uSunDir;
@@ -197,6 +200,8 @@ export function createOceanOptics(scene, animatedProps) {
         // Combine refracted/absorbed water body with Fresnel sky reflection
         vec3 col = mix(waterBody, skyRefl, fresnel * mix(1.0, 0.65, isInlandLake));
 
+        float planeWeight=(.17+.54*fresnel)*(1.-smoothstep(25.,65.,length(viewVec)));
+        col=reflected(col,vec3(vWorldPos.x,-1.9,vWorldPos.z),N.xz*.052,planeWeight);
         // Sun & Moon crisp specular glints (filtered by distFilter to avoid sparkle noise)
         float rough = mix(0.055, 0.22, distFilter);
         float specPow = mix(240.0, 28.0, rough);
