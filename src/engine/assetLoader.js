@@ -40,7 +40,7 @@ const MODEL_PATHS = {
   devil_boss: './assets/models/sketchfab/hell_demon_boss.glb',
   pirate_askeladd: './assets/models/pirate_askeladd.glb',
   pirate_crew: './assets/models/sketchfab/pirate_crew_sf.glb',
-  jarl_ice: './assets/models/sketchfab/jarl_ice_sf.glb',
+  jarl_ice: './assets/models/sketchfab/jarl_ice_sf.glb?v=2',
   emperor_gold: './assets/models/emperor_gold.glb',
   airship: './assets/models/sketchfab/airship_cargo.glb',
   archangel_god: './assets/models/sketchfab/archangel_god_sf.glb',
