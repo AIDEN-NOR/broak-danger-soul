@@ -4,8 +4,31 @@ import {ITEMS} from '../data/gameData.js';
 import {createHeroModel} from '../entities/models.js';
 import {dressScribe} from '../entities/scribe.js';
 import {socketLine,jeweler,gemStats} from './gems.js';
+import {sound} from '../engine/audio.js';
 
 const levels=[1,5,12,22],sizes=[6,12,24,48];
+const SELL_BASE={common:25,rare:75,epic:180,legendary:420};
+export function sellValue(item){
+  if(!item)return 0;
+  const base=SELL_BASE[item.rarity]||25;
+  return item.price?Math.max(base,Math.round(item.price*0.45)):base;
+}
+function sellItem(g,id){
+  const p=g.player,item=ITEMS[id];
+  if(!item||Object.values(p.equipped).includes(id))return 0;
+  const idx=p.inventory.indexOf(id);
+  if(idx<0)return 0;
+  p.inventory.splice(idx,1);
+  // Return any socketed gems safely to player's gem stock
+  const row=g.gems?.gear?.[id];
+  if(Array.isArray(row)){
+    for(const k of row)if(k&&g.gems.stock)g.gems.stock[k]=(g.gems.stock[k]||0)+1;
+    delete g.gems.gear[id];
+  }
+  const gold=sellValue(item);
+  p.gold=(p.gold||0)+gold;
+  return gold;
+}
 
 const colors={common:'#e1ecff',rare:'#58baff',epic:'#ffd45d',legendary:'#ff803c'};
 const grade={common:'Белый',rare:'Синий',epic:'Золотой',legendary:'Рыжий'};
@@ -108,13 +131,40 @@ export function drawPack(g,s){
   const list=g.inReserve?reserve:owned.slice(0,n);
   const grid=ui.backpackList;
   const detail=find('gear-detail');
+  // Bulk-sell button for unwanted common & rare unequipped gear
+  let bulkBtn=find('pack-sell-junk');
+  if(!bulkBtn && reserveToggle?.parentElement){
+    bulkBtn=document.createElement('button');
+    bulkBtn.id='pack-sell-junk';
+    bulkBtn.type='button';
+    bulkBtn.style.cssText='margin-left:8px;padding:4px 10px;border-radius:8px;border:1px solid rgba(255,208,102,0.45);background:rgba(120,76,18,0.42);color:#ffe49c;font-size:11.5px;font-weight:700;cursor:pointer;';
+    reserveToggle.parentElement.appendChild(bulkBtn);
+  }
+  if(bulkBtn){
+    const junk=owned.filter(id=>!gear.includes(id)&&['common','rare'].includes(ITEMS[id]?.rarity));
+    const totalGold=junk.reduce((sum,id)=>sum+sellValue(ITEMS[id]),0);
+    bulkBtn.hidden=!junk.length;
+    bulkBtn.textContent='🪙 Продать лишнее ('+junk.length+') · +'+totalGold;
+    bulkBtn.title='Продать все ненадетые белые и синие вещи (золотые и рыжие не трогаются)';
+    bulkBtn.onclick=()=>{
+      let earned=0,sold=0;
+      for(const id of junk){const v=sellItem(g,id);if(v){earned+=v;sold++;}}
+      if(sold){
+        sound.playCoinClink?.();
+        g.showBanner('🪙 Продано вещей: '+sold+' · получено +'+earned+' зол.!');
+        g.saveGame();g.renderInventoryUI();
+      }
+    };
+  }
   function select(id){
+    if(!id||!ITEMS[id]){detail.innerHTML='<small>Рюкзак</small><p>Выберите предмет</p>';return;}
     g.inspect=id;
     const item=ITEMS[id],worn=gear.includes(id);
     for(const b of grid.querySelectorAll('button'))b.ariaPressed=String(b.dataset.item===id);
     detail.style.setProperty('--tone',colors[item.rarity]);
-    detail.innerHTML='<small>'+names[item.slot]+' · '+grade[item.rarity]+'　'+socketLine(g,id)+'</small><h3>'+item.name+'</h3><p>'+item.desc+'</p><div>'+comparison(g,id)+'</div><button></button>';
-    const action=detail.querySelector('button');
+    const price=sellValue(item);
+    detail.innerHTML='<small>'+names[item.slot]+' · '+grade[item.rarity]+'　'+socketLine(g,id)+'</small><h3>'+item.name+'</h3><p>'+item.desc+'</p><div>'+comparison(g,id)+'</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button data-act="main"></button>'+(!worn?'<button data-act="sell" style="background:rgba(130,82,20,0.55);border-color:rgba(255,208,102,0.55);color:#ffe49c">🪙 Продать · +'+price+'</button>':'')+'</div>';
+    const action=detail.querySelector('[data-act="main"]');
     action.textContent=g.inReserve&&owned.slice(0,n).some(key=>!gear.includes(key))?'Обменять на вещь из рюкзака':worn?'◆ Вставить камни':'Надеть';
     action.onclick=()=>{
       if(worn)return jeweler(g,id);
@@ -133,6 +183,18 @@ export function drawPack(g,s){
       }
       g.equipItem(id);g.saveGame();g.renderInventoryUI();
     };
+    const sellBtn=detail.querySelector('[data-act="sell"]');
+    if(sellBtn){
+      sellBtn.onclick=()=>{
+        const earned=sellItem(g,id);
+        if(earned){
+          sound.playCoinClink?.();
+          g.showBanner('🪙 Продано «'+item.name+'» за +'+earned+' золотых!');
+          g.inspect=null;
+          g.saveGame();g.renderInventoryUI();
+        }
+      };
+    }
   }
   ui.equippedSlots.replaceChildren();
   for(const [slot,label] of Object.entries(names)){

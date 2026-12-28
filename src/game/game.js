@@ -2847,8 +2847,8 @@ export class BroakDangerSoulGame {
     // 3D Glowing Loot Beams (Diablo/WoW style) & Bounty/Sky-Ship Kill Tracking!
     this.companionBountySys?.onEnemyKilled(enemy);
     this.denseSys?.onEnemyKilled(enemy);
-    if (enemy.isBoss || enemy.isDragon || enemy.isElite || Math.random() < 0.55) {
-      const rarity = (enemy.isBoss || enemy.isDragon) ? 'legendary' : enemy.isElite ? 'epic' : 'rare';
+    if (enemy.isBoss || enemy.isDragon || (enemy.isElite && Math.random() < 0.45) || Math.random() < 0.22) {
+      const rarity = (enemy.isBoss || enemy.isDragon) ? (Math.random() < 0.25 ? 'legendary' : 'epic') : enemy.isElite ? 'epic' : 'rare';
       this.lootJuiceSys?.spawnLootDrop(enemy.pos, {
         gold: Math.round(goldDrop * 0.5),
         shards: (enemy.isBoss || enemy.isDragon) ? 1 : 0,
@@ -2880,8 +2880,11 @@ export class BroakDangerSoulGame {
 
     if(foundPack)this.saveGame();
     if (enemy.dropItem && !this.player.inventory.includes(enemy.dropItem)) {
-      this.player.inventory.push(enemy.dropItem);
-      this.showBanner(`✨ ДОБЫЧА: «${ITEMS[enemy.dropItem].name}» [I]!`);
+      const dropChance = (enemy.isBoss || enemy.isDragon) ? 0.65 : 0.22;
+      if (Math.random() < dropChance) {
+        this.player.inventory.push(enemy.dropItem);
+        this.showBanner(`✨ ДОБЫЧА: «${ITEMS[enemy.dropItem].name}» [I]!`);
+      }
     }
 
     if (enemy.id === 'imp') {

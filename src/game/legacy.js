@@ -15,11 +15,16 @@ export function restore(g,data={}){
   }
 }
 export function drop(g,e){
-  if(e.summon||e.revived||(!e.isBoss&&!e.isElite&&Math.random()>.055))return;
-  const a=g.legacy,ids=sets.flatMap((_,i)=>parts.map(slot=>key(i,slot))).filter(id=>!a.rolls[id]);
+  if(e.summon||e.revived)return;
+  const chance=e.isBoss||e.isDragon?.45:e.isElite?.14:.015;
+  if(Math.random()>=chance)return;
+  const a=g.legacy,ids=sets.flatMap((_,i)=>parts.map(slot=>key(i,slot))).filter(id=>!g.player.inventory.includes(id));
   if(!ids.length){if(e.isBoss)g.gems.bags++;return}
   const id=ids[Math.floor(Math.random()*ids.length)];
-  a.rolls[id]=Math.min(3,1+Number(e.isBoss)+Math.floor(Math.random()*3));
+  // Weighted rarity: orange (legendary = 3) is genuinely rare (3% mobs/elites, 12% bosses)
+  const r=Math.random();
+  const isBoss=Boolean(e.isBoss||e.isDragon);
+  a.rolls[id]=isBoss?(r<.12?3:r<.45?2:1):(r<.03?3:r<.20?2:1);
   restore(g,a);
   g.player.inventory.push(id);
   g.spawnFloatingText(e.pos.clone().addScalar(1),ITEMS[id].name+' [I]','crit');
