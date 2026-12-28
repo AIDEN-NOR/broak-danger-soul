@@ -120,13 +120,7 @@ export class IntroCutscene {
     this.group.add(this.bookGroup);
 
     // Crimson Rift Portal (hidden until Stage 1)
-    this.portalRing = new THREE.Mesh(
-      new THREE.TorusGeometry(4.2, 0.32, 12, 36),
-      new THREE.MeshBasicMaterial({ color: 0xff1e3c })
-    );
-    this.portalRing.position.set(o.x, o.y + 4.4, o.z - 5.2);
-    this.portalRing.visible = false;
-    this.group.add(this.portalRing);
+    this.portalRing = null;
 
     // HUGE 3D Demon (Blender devil_boss.glb with skeletal animations & wings!)
     this.devil = createDevilBossModel(this.models);
@@ -168,7 +162,7 @@ export class IntroCutscene {
 
     if (this.stage === 1) {
       // Huge Demon teleports in!
-      this.portalRing.visible = true;
+      if (this.portalRing) this.portalRing.visible = false;
       this.devil.root.visible = true;
       sound.playBossRoar();
       this.showStageUI(
@@ -245,7 +239,7 @@ export class IntroCutscene {
       this.blast.scale.setScalar(.3+t*10);
       this.blast.visible=t<1.6;
       this.devil.root.position.z=-4.8-Math.max(0,t-.35)*13;
-      this.portalRing.scale.setScalar(Math.max(.01,1-t*.7));
+      if (this.portalRing) this.portalRing.scale.setScalar(Math.max(.01,1-t*.7));
       this.pillars.forEach((v,i)=>{
         const f=Math.max(0,t-.5-(i%3)*.18);
         v.rotation.x=-Math.min(1.54,f*f*1.6);
