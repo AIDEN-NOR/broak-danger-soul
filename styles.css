@@ -1391,3 +1391,18 @@ body.in-pantheon :is(#hud,#minimap-wrap,#v029-extra-bar,#btn-saga-roadmap,#saga-
   color: #7ee3ff;
   letter-spacing: 0.02em;
 }
+
+.hp-bar.heal-preview::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 0 auto 0 var(--heal-start);
+  width: var(--heal-size);
+  background: repeating-linear-gradient(120deg, #147152 0 4px, #25986e 4px 7px);
+  box-shadow: inset -2px 0 #acffdb;
+}
+#action-bar #potion-slot.heal-urgent {
+  outline: 2px solid #90ffca;
+  outline-offset: 1px;
+  box-shadow: 0 0 14px #37e49cbb;
+}

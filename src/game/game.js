@@ -4942,6 +4942,22 @@ export class BroakDangerSoulGame {
     this.camera.lookAt(lookTarget);
   }
 
+  updateHealingHint() {
+    const { hp, maxHp, dead, potions, potionCooldown } = this.player;
+    const ready = !dead && hp > 0 && hp < maxHp && potions > 0 && potionCooldown <= 0;
+    const urgent = ready && hp <= maxHp * 0.35;
+    const slot = this.ui.potionSlot;
+    slot.classList.toggle('heal-urgent', urgent);
+    const preview = ready && (urgent || slot.matches(':hover, :focus-visible'));
+    const bar = this.ui.playerHpBar.parentElement;
+    bar.classList.toggle('heal-preview', preview);
+    if (preview) {
+      const heal = Math.min(maxHp - hp, this.lastPotionPower ?? this.potionPower());
+      bar.style.setProperty('--heal-start', hp / maxHp * 100 + '%');
+      bar.style.setProperty('--heal-size', heal / maxHp * 100 + '%');
+    }
+  }
+
   updateHUD() {
     if (!this.started) return;
 
@@ -5124,6 +5140,7 @@ export class BroakDangerSoulGame {
     const dashCdEl = this.ui.dashSlot.querySelector('.skill-cd');
     dashCdEl.classList.toggle('active', this.player.dashCooldown > 0);
     dashCdEl.textContent = this.player.dashCooldown > 0 ? this.player.dashCooldown.toFixed(1) : '';
+    this.updateHealingHint();
     const potCdEl = this.ui.potionSlot.querySelector('.skill-cd');
     potCdEl.classList.toggle('active', this.player.potionCooldown > 0);
     potCdEl.textContent = this.player.potionCooldown > 0 ? this.player.potionCooldown.toFixed(1) : '';
