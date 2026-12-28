@@ -3,6 +3,7 @@ import { sound } from '../engine/audio.js';
 import { createEnemyModel, createHeroModel } from '../entities/models.js';
 import { dressScribe } from '../entities/scribe.js';
 import { ENEMY_TEMPLATES } from '../data/gameData.js';
+import { applyScribeSkinTheme } from '../store/visuals/cosmeticStoreUI.js';
 import {
   openCosmeticStore,
   DEMO_STORE_PRODUCTS,
@@ -107,7 +108,10 @@ export class EndgameProgressionSystem {
     const heroRoot = this.game.hero?.meshRoot || this.game.hero?.root;
     if (!heroRoot) return;
 
-    // 0. Keep Scribe's clean hood/cloak silhouette (no clipping boxy shoulder blocks)
+    // 0. Apply Scribe Skin theme (cloak/trim/runes/aura) directly onto the live Scribe Hero!
+    try {
+      applyScribeSkinTheme(heroRoot, eq.skins || eq.armor || null);
+    } catch (e) { console.warn('scribe skin:', e); }
 
     // 0b. Cosmetic Weapon Mesh on the Hero's Weapon Anchor (+ keeps +0..+15 enhancement VFX!)
     if (this.weaponAnchor) {
@@ -161,6 +165,12 @@ export class EndgameProgressionSystem {
         const pet = createCosmeticPet(petKey);
         const pNode = pet?.root || pet?.group;
         if (pNode) {
+          pNode.updateMatrixWorld(true);
+          const pb = new THREE.Box3().setFromObject(pNode);
+          const ps = new THREE.Vector3();
+          pb.getSize(ps);
+          const pMax = Math.max(ps.x, ps.y, ps.z, 0.01);
+          if (pMax > 0.72) pNode.scale.multiplyScalar(0.58 / pMax);
           pNode.position.copy(p.pos).add(new THREE.Vector3(1.6, 0.4, -1.2));
           this.game.scene.add(pNode);
           this.cosmeticPetObj = pet;

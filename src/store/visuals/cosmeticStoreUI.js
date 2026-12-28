@@ -88,6 +88,65 @@ function ensureStylesheet() {
   document.head.appendChild(link);
 }
 
+export const SCRIBE_SKIN_THEMES = {
+  scribe_apprentice: { cloak: 0x283563, trim: 0x11858a, rune: 0x5eead4, aura: 0x38bdf8, crystals: false },
+  fort_guard:        { cloak: 0x1e3a8a, trim: 0x94a3b8, rune: 0x60a5fa, aura: 0x3b82f6, crystals: false },
+  rocktooth_ranger:  { cloak: 0x3f2e21, trim: 0x65a30d, rune: 0xa3e635, aura: 0x84cc16, crystals: false },
+  winter_guardian:   { cloak: 0x0c4a6e, trim: 0x7dd3fc, rune: 0x38bdf8, aura: 0x7dd3fc, crystals: true },
+  golden_mage:       { cloak: 0x78350f, trim: 0x14b8a6, rune: 0xfacc15, aura: 0xfde047, crystals: true },
+  dragon_heir:       { cloak: 0x7f1d1d, trim: 0xf97316, rune: 0xff4500, aura: 0xff5722, crystals: true },
+  ash_lord:          { cloak: 0x1c1917, trim: 0xdc2626, rune: 0xf97316, aura: 0xef4444, crystals: true },
+  eternity_keeper:   { cloak: 0xf1f5f9, trim: 0xfacc15, rune: 0xfef08a, aura: 0xfff3b0, crystals: true },
+  void_lord:         { cloak: 0x2e1065, trim: 0xa855f7, rune: 0xd946ef, aura: 0xc084fc, crystals: true },
+  last_scribe:       { cloak: 0x0f172a, trim: 0xfde047, rune: 0x22d3ee, aura: 0xfde047, crystals: true }
+};
+
+export function applyScribeSkinTheme(root, skinId) {
+  if (!root) return;
+  const oldAura = root.getObjectByName('ScribeSkinAura');
+  if (oldAura) oldAura.parent?.remove(oldAura);
+  const theme = SCRIBE_SKIN_THEMES[skinId];
+  if (!theme) return;
+
+  root.traverse((m) => {
+    if (!m.isMesh || !m.material) return;
+    const mat = m.material;
+    const n = (mat.name || '').toLowerCase();
+    if (n.includes('indigo') || n.includes('cloak') || n.includes('cape') || n.includes('cloth')) {
+      mat.color?.setHex(theme.cloak);
+    } else if (n.includes('silk') || n.includes('trim') || n.includes('edge')) {
+      mat.color?.setHex(theme.trim);
+      if (mat.emissive) { mat.emissive.setHex(theme.trim); mat.emissiveIntensity = 0.25; }
+    } else if (n.includes('rune') || n.includes('fire')) {
+      mat.color?.setHex(theme.rune);
+      if (mat.emissive) { mat.emissive.setHex(theme.rune); mat.emissiveIntensity = 1.25; }
+    }
+  });
+
+  // Clean glowing ground rune + optional orbiting elemental crystals (zero head clipping!)
+  const auraGrp = new THREE.Group();
+  auraGrp.name = 'ScribeSkinAura';
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.55, 0.72, 32),
+    new THREE.MeshBasicMaterial({ color: theme.aura, transparent: true, opacity: 0.55, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.06;
+  auraGrp.add(ring);
+
+  if (theme.crystals) {
+    const cMat = new THREE.MeshStandardMaterial({ color: theme.rune, emissive: theme.aura, emissiveIntensity: 1.1, roughness: 0.2 });
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), cMat);
+      shard.scale.set(0.7, 1.5, 0.7);
+      shard.position.set(Math.cos(a) * 0.75, 0.75 + (i % 2) * 0.25, Math.sin(a) * 0.75);
+      auraGrp.add(shard);
+    }
+  }
+  root.add(auraGrp);
+}
+
 let _activeHandle = null;
 
 export function openCosmeticStore({
@@ -239,6 +298,8 @@ export function openCosmeticStore({
       disposeObject3D(currentMount.root);
       currentMount = null;
       heroPivot.position.set(0, 0, 0);
+      heroPivot.scale.setScalar(1);
+      camZ = 4.4;
     }
     if (kind === 'extra' && currentExtra) {
       turntable.remove(currentExtra);
@@ -257,14 +318,29 @@ export function openCosmeticStore({
     overlay.querySelector('[data-lv-preview-lbl]').textContent = '3D-Примерочная · Исходный образ';
   }
 
+  function normalizePetScale(petRoot, targetMax = 0.58) {
+    petRoot.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(petRoot);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    const maxDim = Math.max(size.x, size.y, size.z, 0.01);
+    if (maxDim > targetMax * 1.15 || maxDim < targetMax * 0.45) {
+      const k = targetMax / maxDim;
+      petRoot.scale.multiplyScalar(k);
+    }
+  }
+
   function previewProduct(prod) {
     if (!prod) return;
     selectedProduct = prod;
     overlay.querySelector('[data-lv-preview-lbl]').textContent = `Примерка: ${prod.name}`;
 
     if (prod.category === 'skins') {
-      if (!previewHero) applyModularArmorSet(heroPivot, prod.id);
+      clearPreviewPiece('mount');
+      if (previewHero) applyScribeSkinTheme(heroPivot, prod.id);
+      else applyModularArmorSet(heroPivot, prod.id);
     } else if (prod.category === 'weapons') {
+      clearPreviewPiece('mount');
       clearPreviewPiece('weapon');
       if (previewHero?.weaponMesh) previewHero.weaponMesh.visible = false;
       currentWeapon = createWeaponMesh(prod.id);
@@ -279,21 +355,28 @@ export function openCosmeticStore({
       heroPivot.add(currentWeapon);
       if (previewEnhance > 0) setWeaponEnhancement(currentWeapon, previewEnhance);
     } else if (prod.category === 'wings') {
+      clearPreviewPiece('mount');
       clearPreviewPiece('wings');
       currentWings = createCosmeticWings(prod.id);
       currentWings.setState(previewWingState);
       heroPivot.add(currentWings.root);
     } else if (prod.category === 'pets') {
+      clearPreviewPiece('mount');
       clearPreviewPiece('pet');
       currentPet = createCosmeticPet(prod.id);
-      currentPet.root.position.set(-1.15, currentPet.def.hover, 0.35);
+      normalizePetScale(currentPet.root, 0.58);
+      currentPet.root.position.set(-1.05, Math.min(0.95, Math.max(0.18, currentPet.def.hover || 0.35)), 0.35);
       turntable.add(currentPet.root);
     } else if (prod.category === 'mounts') {
+      clearPreviewPiece('pet');
       clearPreviewPiece('mount');
       currentMount = createCosmeticMount(prod.id);
       currentMount.setMode('walk');
+      currentMount.root.scale.setScalar(1.42);
       turntable.add(currentMount.root);
-      heroPivot.position.set(0, currentMount.riderSocket.position.y - 0.55, currentMount.riderSocket.position.z);
+      heroPivot.scale.setScalar(previewHero ? 0.68 : 0.85);
+      heroPivot.position.set(0, currentMount.riderSocket.position.y * 1.42 - 0.32, currentMount.riderSocket.position.z * 1.42);
+      camZ = 5.6;
     } else if (prod.category === 'spells' || prod.category === 'housing') {
       clearPreviewPiece('extra');
       const g = new THREE.Group();
@@ -308,10 +391,15 @@ export function openCosmeticStore({
       turntable.add(currentExtra);
     } else if (prod.category === 'bundles' && prod.items) {
       resetPreview();
-      if (prod.items.armor && !previewHero) applyModularArmorSet(heroPivot, prod.items.armor);
+      if (prod.items.armor) {
+        if (previewHero) applyScribeSkinTheme(heroPivot, prod.items.armor);
+        else applyModularArmorSet(heroPivot, prod.items.armor);
+      }
       if (prod.items.weapon) {
+        if (previewHero?.weaponMesh) previewHero.weaponMesh.visible = false;
         currentWeapon = createWeaponMesh(prod.items.weapon);
-        currentWeapon.position.set(0.66, 1.05, 0.25);
+        currentWeapon.position.set(previewHero ? -0.50 : 0.66, previewHero ? 0.68 : 1.05, 0.28);
+        if (previewHero) currentWeapon.scale.setScalar(0.68);
         heroPivot.add(currentWeapon);
         if (previewEnhance > 0) setWeaponEnhancement(currentWeapon, previewEnhance);
       }
@@ -322,14 +410,18 @@ export function openCosmeticStore({
       }
       if (prod.items.pet) {
         currentPet = createCosmeticPet(prod.items.pet);
-        currentPet.root.position.set(-1.15, currentPet.def.hover, 0.35);
+        normalizePetScale(currentPet.root, 0.58);
+        currentPet.root.position.set(-1.05, Math.min(0.95, Math.max(0.18, currentPet.def.hover || 0.35)), 0.35);
         turntable.add(currentPet.root);
       }
       if (prod.items.mount) {
         currentMount = createCosmeticMount(prod.items.mount);
         currentMount.setMode('walk');
+        currentMount.root.scale.setScalar(1.42);
         turntable.add(currentMount.root);
-        heroPivot.position.set(0, currentMount.riderSocket.position.y - 0.55, currentMount.riderSocket.position.z);
+        heroPivot.scale.setScalar(previewHero ? 0.68 : 0.85);
+        heroPivot.position.set(0, currentMount.riderSocket.position.y * 1.42 - 0.32, currentMount.riderSocket.position.z * 1.42);
+        camZ = 5.6;
       }
       overlay.querySelector('[data-lv-preview-lbl]').textContent = `Набор: ${prod.name}`;
     }
