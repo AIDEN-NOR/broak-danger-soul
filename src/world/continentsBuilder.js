@@ -401,6 +401,27 @@ export function buildContinentsAndOcean(scene, textures, addProp, getTerrainHeig
     return { ...cfg, pos: new THREE.Vector3(cfg.x, ny, cfg.z), group, cooldown: 0 };
   });
 
+  // 8. Sketchfab CC-BY Stylized Landmarks (Blender-optimized: Medieval House, Watchtower & Pirate Ship)
+  if (models?.sf_house) {
+    addProp('sf_house', 24, 48, -0.85, 0.95, 4.0);
+    addProp('sf_house', -24, 232, 0.42, 1.0, 4.2);
+  }
+  if (models?.sf_watchtower) {
+    addProp('sf_watchtower', 28, 222, -0.55, 1.0, 4.0);
+    addProp('sf_watchtower', -28, 260, 0.7, 1.0, 4.0);
+  }
+  if (models?.sf_pirate_ship) {
+    const pirateShip = models.sf_pirate_ship.scene.clone(true);
+    pirateShip.position.set(pX + 18, -0.25, pZ + 14);
+    pirateShip.rotation.y = -0.65;
+    pirateShip.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+    scene.add(pirateShip);
+    animatedProps.push((t) => {
+      pirateShip.position.y = -0.25 + Math.sin(t * 1.15) * 0.22;
+      pirateShip.rotation.z = Math.sin(t * 0.85) * 0.03;
+    });
+  }
+
   return {
     ocean,oceanUniforms,
     airshipDocks,

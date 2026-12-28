@@ -37,12 +37,12 @@ const MODEL_PATHS = {
   scribe: './assets/models/scribe.glb',
   hermit: './assets/models/hermit.glb',
   boss_serpent: './assets/models/boss_serpent.glb',
-  devil_boss: './assets/models/devil_boss.glb',
+  devil_boss: './assets/models/sketchfab/hell_demon_boss.glb',
   pirate_askeladd: './assets/models/pirate_askeladd.glb',
   pirate_crew: './assets/models/pirate_crew.glb',
   jarl_ice: './assets/models/jarl_ice.glb',
   emperor_gold: './assets/models/emperor_gold.glb',
-  airship: './assets/models/airship.glb',
+  airship: './assets/models/sketchfab/airship_cargo.glb',
   archangel_god: './assets/models/archangel_god.glb',
   odin_god: './assets/models/odin_god.glb',
   thor_god: './assets/models/thor_god.glb',
@@ -80,7 +80,10 @@ const MODEL_PATHS = {
   q_well: './assets/models/quaternius/q_well.glb',
   q_cart: './assets/models/quaternius/q_cart.glb',
   q_tree_oak: './assets/models/quaternius/q_tree_oak.glb',
-  q_tree_birch: './assets/models/quaternius/q_tree_birch.glb'
+  q_tree_birch: './assets/models/quaternius/q_tree_birch.glb',
+  sf_house: './assets/models/sketchfab/stylized_house.glb',
+  sf_watchtower: './assets/models/sketchfab/watchtower_house.glb',
+  sf_pirate_ship: './assets/models/sketchfab/pirate_ship.glb'
 };
 
 export async function loadAllModels(onProgress) {

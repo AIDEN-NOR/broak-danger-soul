@@ -366,7 +366,7 @@ export function createArchangelGodModel(models) {
   const root = new THREE.Group();
   const gltf = models.archangel_god || models.hero;
   const meshRoot = cloneModelScene(gltf, false);
-  if (meshRoot) { meshRoot.scale.setScalar(1.45); root.add(meshRoot); }
+  if (meshRoot) { meshRoot.scale.setScalar(1.15); root.add(meshRoot); }
   const wingL = meshRoot?.getObjectByName('Wing_L');
   const wingR = meshRoot?.getObjectByName('Wing_R');
   const halo = meshRoot?.getObjectByName('GodHalo');
@@ -679,7 +679,7 @@ export function createDevilBossModel(models = null) {
     const meshRoot = cloneModelScene(gltf, true);
     const { mixer, playAnim } = buildAnimController(meshRoot, gltf);
     if (meshRoot) {
-      meshRoot.scale.setScalar(2.15);
+      meshRoot.scale.setScalar(1.18);
       root.add(meshRoot);
     }
     const wingL = meshRoot?.getObjectByName('Wing_L');
@@ -692,7 +692,7 @@ export function createDevilBossModel(models = null) {
       meshRoot: meshRoot || root,
       mixer,
       playAnim,
-      baseScale: 2.15,
+      baseScale: 1.18,
       animateDragon: (t) => {
         const f = Math.sin(t * 3.8) * 0.28;
         if (wingL) wingL.rotation.y = f;
