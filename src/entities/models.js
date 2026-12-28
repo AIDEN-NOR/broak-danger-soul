@@ -209,8 +209,11 @@ export function createHeroModel(models) {
     root.add(meshRoot);
     attachContactShadow(root, 1.05);
 
-    // 1. Charred Glowing Burned Right Arm!
+    // 1. Charred Glowing Burned Right Arm + hide duplicate open Spellbook!
     meshRoot.traverse((obj) => {
+      if (obj.isMesh && obj.name === 'Spellbook_open') {
+        obj.visible = false;
+      }
       if (obj.isMesh && obj.name === 'Mage_ArmRight') {
         obj.material = new THREE.MeshStandardMaterial({
           color: 0x1a0909,

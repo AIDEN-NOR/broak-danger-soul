@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { sound } from '../engine/audio.js';
 import { createEnemyModel, createHeroModel } from '../entities/models.js';
+import { dressScribe } from '../entities/scribe.js';
 import { ENEMY_TEMPLATES } from '../data/gameData.js';
 import {
   openCosmeticStore,
@@ -106,10 +107,7 @@ export class EndgameProgressionSystem {
     const heroRoot = this.game.hero?.meshRoot || this.game.hero?.root;
     if (!heroRoot) return;
 
-    // 0. Modular Armor Set directly on the live Scribe Hero!
-    try {
-      applyModularArmorSet(heroRoot, eq.armor || null);
-    } catch (e) { console.warn('cosmetic armor:', e); }
+    // 0. Keep Scribe's clean hood/cloak silhouette (no clipping boxy shoulder blocks)
 
     // 0b. Cosmetic Weapon Mesh on the Hero's Weapon Anchor (+ keeps +0..+15 enhancement VFX!)
     if (this.weaponAnchor) {
@@ -281,11 +279,13 @@ export class EndgameProgressionSystem {
     this.game.modalOpen = true;
     const p = this.game.player;
 
-    // Pass the player's REAL Scribe Hero into the 3D Fitting Room!
+    // Pass the player's REAL dressed Scribe Hero (dark-navy hooded Scribe, single grimoire!) into the 3D Fitting Room!
     let previewHero = null;
     try {
       const h = createHeroModel(this.game.models);
       if (h?.root) {
+        const dress = dressScribe(h, this.game.models.scribe);
+        dress?.(p, 1);
         h.root.scale.setScalar(0.95);
         previewHero = h;
       }

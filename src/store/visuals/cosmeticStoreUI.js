@@ -262,7 +262,7 @@ export function openCosmeticStore({
     overlay.querySelector('[data-lv-preview-lbl]').textContent = `Примерка: ${prod.name}`;
 
     if (prod.category === 'skins') {
-      applyModularArmorSet(heroPivot, prod.id);
+      if (!previewHero) applyModularArmorSet(heroPivot, prod.id);
     } else if (prod.category === 'weapons') {
       clearPreviewPiece('weapon');
       currentWeapon = createWeaponMesh(prod.id);
@@ -300,7 +300,7 @@ export function openCosmeticStore({
       turntable.add(currentExtra);
     } else if (prod.category === 'bundles' && prod.items) {
       resetPreview();
-      if (prod.items.armor) applyModularArmorSet(heroPivot, prod.items.armor);
+      if (prod.items.armor && !previewHero) applyModularArmorSet(heroPivot, prod.items.armor);
       if (prod.items.weapon) {
         currentWeapon = createWeaponMesh(prod.items.weapon);
         currentWeapon.position.set(0.66, 1.05, 0.25);
