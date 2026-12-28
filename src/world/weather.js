@@ -3,11 +3,11 @@ import { CONTINENTS } from '../data/continents.js';
 
 const DAY_SECONDS = 1200;
 const climates = {
-  ice:   { label: 'Снег', top: 0x2e5a8a, mist: 0x9fd0e8, ground: 0x7c9cb8, density: .014 },
-  devil: { label: 'Огненный пепел', top: 0x321732, mist: 0xe34921, ground: 0x5c241c, density: .013 },
-  sky:   { label: 'Золотая пыльца', top: 0x3a63a0, mist: 0xe8d9b0, ground: 0xa89e8c, density: .007 },
-  gold:  { label: 'Ясно', top: 0x35709f, mist: 0xe8c98f, ground: 0x9c7b4f, density: .006 },
-  rus:   { label: 'Ясно', top: 0x397ec1, mist: 0xcce7ff, ground: 0x4d4034, density: .0065 }
+  ice:   { label: 'Снег', top: 0x3b8ce0, mist: 0xc8ebff, ground: 0x8eb8d6, density: .0065 },
+  devil: { label: 'Огненный пепел', top: 0x451c36, mist: 0xe86238, ground: 0x6b2c22, density: .0075 },
+  sky:   { label: 'Золотая пыльца', top: 0x3d98f5, mist: 0xfff2cc, ground: 0xc2b294, density: .0042 },
+  gold:  { label: 'Ясно', top: 0x2e88e6, mist: 0xffe4ad, ground: 0xb8925a, density: .0042 },
+  rus:   { label: 'Ясно', top: 0x2884e8, mist: 0xc2eaff, ground: 0x7a6948, density: .0042 }
 };
 
 // A single draw call per climate. Wrap world-space particles around the camera
@@ -219,16 +219,16 @@ export function createWeather(scene, lights, textures) {
       _lightDir.copy(sky.sunDir.value).multiplyScalar(height>=0 ? 1 : -1);
       if (_lightDir.y < 0.14) { _lightDir.y = 0.14; _lightDir.normalize(); }
       snapSunToTexelGrid(pos, _lightDir);
-      sun.color.setHex(0xffe4b5).lerp(sunset,dusk*.68).lerp(moon,1-day);
+      sun.color.setHex(0xfff0c8).lerp(sunset,dusk*.55).lerp(moon,1-day);
       const bright = id==='sky' || id==='ice';
-      this.bloom = bright ? .10 : .34-.15*day;
-      // Calibrated clear-sky sun-to-sky irradiance ratio & biome ground bounce
-      ambient.color.setHex(0x9ec4ff).lerp(moon,1-day);
-      ambient.groundColor.setHex(climate.ground || 0x4d4034).lerp(night,(1-day)*.85);
-      sun.intensity = (.46+day*(bright ? 1.06 : 1.52))*(1-.48*dusk);
-      ambient.intensity = .34+day*.28;
-      rim.intensity = .30+day*.14;
-      scene.environmentIntensity = .20+day*.18;
+      this.bloom = bright ? .12 : .22 - .06*day;
+      // Hemisphere light + single warm directional sun (rim disabled for clean 3-step toon contrast)
+      ambient.color.setHex(0xb4e4ff).lerp(moon,1-day);
+      ambient.groundColor.setHex(climate.ground || 0x7a6948).lerp(night,(1-day)*.78);
+      sun.intensity = (.55+day*(bright ? 1.05 : 1.35))*(1-.38*dusk);
+      ambient.intensity = .58+day*.42;
+      rim.intensity = 0.0;
+      scene.environmentIntensity = .18+day*.14;
       // Lock ocean optics uniforms to the exact same single-sun, sky & fog state
       if (ocean) {
         ocean.uSunDir.value.copy(sky.sunDir.value);

@@ -438,8 +438,10 @@ export class BroakDangerSoulGame {
     this.renderer.setPixelRatio(1);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.04;
+    // Keep vibrant toon colors rich and non-faded
+    this.renderer.toneMapping = THREE.NoToneMapping;
+    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.container.appendChild(this.renderer.domElement);
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
@@ -455,7 +457,8 @@ export class BroakDangerSoulGame {
       rt.depthTexture=new THREE.DepthTexture(rt.width,rt.height);
     }
     this.composer.addPass(this.scattering);
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.37, 0.44, 1.14);
+    // Subtle bloom so magic/highlights glow gently without washing out vivid colors
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.20, 0.35, 0.92);
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
     // Display-space grade after the single ACES + sRGB transform.

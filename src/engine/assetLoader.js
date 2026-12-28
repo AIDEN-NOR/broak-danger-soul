@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { applyToonMaterials } from './toonStyle.js';
 
 // Auto-normalized target height (in metres) for Quaternius CC0 medieval & nature GLBs
 const NORMALIZE_HEIGHT = {
@@ -101,6 +102,7 @@ export async function loadAllModels(onProgress) {
                   child.receiveShadow = true;
                 }
               });
+              applyToonMaterials(gltf.scene);
               if (NORMALIZE_HEIGHT[key]) {
                 gltf.scene = normalizeGltfToHeight(gltf.scene, NORMALIZE_HEIGHT[key]);
               }

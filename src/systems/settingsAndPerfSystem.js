@@ -72,7 +72,7 @@ export class SettingsAndPerfSystem {
     }
     if (g.bloomPass) {
       g.bloomPass.enabled=s.quality==='high';
-      g.bloomPass.strength = s.quality === 'low' ? 0 : s.quality === 'medium' ? 0.25 : 0.42;
+      g.bloomPass.strength = s.quality === 'low' ? 0 : s.quality === 'medium' ? 0.14 : 0.22;
     }
     // Cinematic grade scales with quality (off on low for perf)
     if (g.colorGrade) g.colorGrade.setIntensity(s.quality === 'low' ? 0.4 : 1.0);
