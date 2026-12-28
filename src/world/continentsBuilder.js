@@ -308,13 +308,26 @@ export function buildContinentsAndOcean(scene, textures, addProp, getTerrainHeig
     const dz = c.dock.z;
     const dy = c.isSky ? c.baseY : getTerrainHeight(dx, dz);
 
-    // Wooden Pier / Boarding Platform
+    // Solid grounded Wooden Pier / Boarding Platform flush with ground (ZERO backface/transparent floor!)
+    const pierH = 6.0;
     const pier = new THREE.Mesh(
-      new THREE.BoxGeometry(12, 1.0, 12),
-      new THREE.MeshStandardMaterial({ color: 0x6b4728, roughness: 0.85 })
+      new THREE.BoxGeometry(13, pierH, 13),
+      new THREE.MeshStandardMaterial({ map: textures.dirt, color: 0x7c5432, roughness: 0.85 })
     );
-    pier.position.set(dx, dy + 0.4, dz);
+    pier.position.set(dx, dy + 0.04 - pierH / 2, dz);
+    pier.receiveShadow = true;
     scene.add(pier);
+
+    // 4 solid corner mooring posts framing the boarding deck
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x4d321c, roughness: 0.88 });
+    for (const sx of [-5.8, 5.8]) {
+      for (const sz of [-5.8, 5.8]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 2.2, 8), postMat);
+        post.position.set(dx + sx, dy + 0.9, dz + sz);
+        post.castShadow = true;
+        scene.add(post);
+      }
+    }
 
     // Glowing Boarding Beacon
     const beacon = new THREE.Mesh(

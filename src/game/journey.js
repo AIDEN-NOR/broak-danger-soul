@@ -12,7 +12,6 @@ export function restriction(id,p) {
   const dragons = (p.defeatedDragons || []).length;
   if (id === 'ice') {
     if ((p.peaceStep || 0) < 1) return 'Получите Грамоту перемирия у Всеволода после освобождения архивиста';
-    if (cleared < 2) return `Сначала пройдите хотя бы 2 подземелья Руси (${cleared}/2), чтобы окрепнуть для Северограда`;
     return '';
   }
   if (id === 'gold') {
