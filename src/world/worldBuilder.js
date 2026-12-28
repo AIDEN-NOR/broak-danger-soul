@@ -456,15 +456,17 @@ export async function buildWorld(scene, textures, models,breathe) {
   // Helper to place props cleanly + register real 3D physical colliders for walls, houses, castles & trees!
   const colliders = [],fragile=[];
   const COLLIDER_BASE_RADIUS = {
-    castle_keep: 2.35,
-    castle_church: 2.05,
-    city_tower: 0.92,
+    castle_keep: 1.32,
+    castle_church: 1.22,
+    city_tower: 0.72,
     city_house_a: 1.55,
     city_house_b: 1.55,
     city_tavern: 1.75,
     city_market: 1.65,
+    sf_house: 3.4,
+    sf_watchtower: 3.4,
     izba: 4.4,
-    ruin_arch: 1.95,
+    ruin_arch: 1.55,
     shrine_pillar: 0.95,
     smith_table: 1.35,
     barrel: 0.82,
@@ -818,10 +820,23 @@ export async function buildWorld(scene, textures, models,breathe) {
   animatedProps.push((t) => { waterUniforms.uTime.value = t; });
 
   // 7. FOREST TREES, ROCKS, DISTANT MOUNTAINS & LANTERN POSTS
+  const TOWN_CLEAR_ZONES = [
+    { x: WORLD_LOCATIONS.royalCity.x, z: WORLD_LOCATIONS.royalCity.z, r: 58 },
+    { x: CONTINENTS.ice.castle.x, z: CONTINENTS.ice.castle.z, r: 60 },
+    { x: CONTINENTS.gold.castle.x, z: CONTINENTS.gold.castle.z, r: 60 },
+    { x: CONTINENTS.devil.castle.x, z: CONTINENTS.devil.castle.z, r: 48 },
+    { x: CONTINENTS.rus.dock.x, z: CONTINENTS.rus.dock.z, r: 18 },
+    { x: CONTINENTS.ice.dock.x, z: CONTINENTS.ice.dock.z, r: 18 },
+    { x: CONTINENTS.gold.dock.x, z: CONTINENTS.gold.dock.z, r: 18 },
+    { x: CONTINENTS.devil.dock.x, z: CONTINENTS.devil.dock.z, r: 18 }
+  ];
   const isClear = (x, z) => {
     if(Math.hypot(x-700,z-51)<19||Math.hypot(x-34,z-64)<17||Math.hypot(x-700,z-94)<39||Math.hypot(x-646,z-124)<6)return false;
     const y = getTerrainHeight(x,z);
     if (y < 0 || y === CONTINENTS.sky.baseY || getPathFactor(x, z) > 0.12) return false;
+    for (const tz of TOWN_CLEAR_ZONES) {
+      if (Math.hypot(x - tz.x, z - tz.z) < tz.r) return false;
+    }
     for (const loc of Object.values(WORLD_LOCATIONS)) {
       if (Math.hypot(x - loc.x, z - loc.z) < 20) return false;
     }
