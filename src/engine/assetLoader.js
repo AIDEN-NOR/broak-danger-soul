@@ -47,7 +47,7 @@ const MODEL_PATHS = {
   odin_god: './assets/models/odin_god.glb',
   thor_god: './assets/models/thor_god.glb',
   freya_god: './assets/models/sketchfab/freya_god_sf.glb',
-  ancient_dragon: './assets/models/sketchfab/ancient_dragon_sf.glb',
+  ancient_dragon: './assets/models/sketchfab/ancient_dragon_sf.glb?v=2',
   hermit_true_devil: './assets/models/hermit_true_devil.glb',
   imp: './assets/models/imp.glb',
   wolf: './assets/models/wolf.glb',
