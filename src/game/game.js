@@ -58,6 +58,7 @@ import { QuestChainSystem } from '../systems/questChainSystem.js';
 import { SkyrimTwistsSystem } from '../systems/skyrimTwistsSystem.js';
 import { DenseGameplaySystem } from '../systems/denseGameplaySystem.js';
 import { OpeningHookSystem } from '../systems/openingHookSystem.js';
+import { EndgameProgressionSystem } from '../systems/endgameProgressionSystem.js';
 import { WorldMapArtSystem } from '../systems/worldMapArtSystem.js';
 import { DialoguePortraitSystem } from '../systems/dialoguePortraitSystem.js';
 import { StoryCutsceneSystem } from './storyCutscenes.js';
@@ -412,7 +413,7 @@ export class BroakDangerSoulGame {
       precision:jewels.precision,
       magicAccuracy:jewels.aim,
       magicCrit:Math.min(.85,crit+jewels.crit+(rune===8 ? .10 : 0)+(isDarkEntity ? .2 : 0)),
-      damageMult: (isDarkEntity ? 1.8 : 1.0)*(rune===12?1.12:1),
+      damageMult: (isDarkEntity ? 1.8 : 1.0)*(rune===12?1.12:1)*(this.endgameSys?.getWeaponDamageMult() || 1),
       maxHp,
       crit: Math.min(0.85, crit + (isDarkEntity ? 0.2 : 0)),
       defense: Math.min(0.75, defense),
@@ -927,6 +928,7 @@ export class BroakDangerSoulGame {
     this.twistsSys = new SkyrimTwistsSystem(this);
     this.denseSys = new DenseGameplaySystem(this);
     this.openingHookSys = new OpeningHookSystem(this);
+    this.endgameSys = new EndgameProgressionSystem(this);
     this.worldMapArtSys = new WorldMapArtSystem(this);
     this.dialoguePortraitSys = new DialoguePortraitSystem();
     this.world.dungeonPortals.find(d=>d.index===12).ring.parent.visible=(this.progress.devilPartsDefeated||0)>=2;
@@ -2816,8 +2818,12 @@ export class BroakDangerSoulGame {
       const floor=this.player.equipped.relic==='craft_dragon_armor_enchanted' ? threshold : Math.max(.15,threshold);
       finalDmg=Math.min(finalDmg,Math.max(0,enemy.hp-Math.ceil(enemy.maxHp*floor)));
     }
+    if (enemy.isBoss && this.endgameSys) {
+      finalDmg = this.endgameSys.interceptBossDamage(enemy, finalDmg, style === 'fire' || (style === 'crit' && skill === null));
+    }
     const actualDamage=Math.min(finalDmg,enemy.hp);
     enemy.hp = Math.max(0, enemy.hp - finalDmg);
+    if (enemy.isBoss) this.endgameSys?.checkBossPhaseTransitions(enemy);
     if(style!=='burn'){
       this.battle.hit(enemy,actualDamage,isCrit,style,skill);
       enemy.hitFlash = .18;
@@ -5590,6 +5596,7 @@ export class BroakDangerSoulGame {
       this.twistsSys?.update(dt);
       this.denseSys?.update(dt, this.elapsed);
       this.openingHookSys?.update(dt, this.elapsed);
+      this.endgameSys?.update(dt);
       this.storyCutscenes?.update(dt, this.elapsed);
       this.archangelGod?.animate(this.elapsed);
       // Periodic Boss AoE Ground Telegraph for active bosses/dragons in combat!
