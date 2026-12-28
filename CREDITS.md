@@ -12,3 +12,11 @@ All third-party 3D assets used in **Broak Danger Soul** are either **CC0 (Public
 
 ## Quaternius Models (CC0 1.0 Universal — Public Domain)
 - Fantasy village buildings, medieval weapons, armor pieces, pets, and mounts in `assets/models/quaternius/` and `assets/models/cosmetics/` — by **Quaternius**, licensed under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+## Sketchfab Character & Creature Models (CC BY 4.0)
+- **Low Poly Village Tailor** (`assets/models/sketchfab/villager_sf.glb`) — by **Vault Models**, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Source: https://sketchfab.com/3d-models/c7ec03f370f746889240a7dbe7232094
+- **Viking Warrior** (`assets/models/sketchfab/jarl_ice_sf.glb`) — by **dungdao**, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Source: https://sketchfab.com/3d-models/6a50120fc2f948848e17ec58237889b7
+- **Stylized Pirate Archer** (`assets/models/sketchfab/pirate_crew_sf.glb`) — by **Vu.**, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Source: https://sketchfab.com/3d-models/17689e789dd742d193272571e4cf5267
+- **The Winged Huntress** (`assets/models/sketchfab/archangel_god_sf.glb`) — by **Marcus Rain Skoog**, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Source: https://sketchfab.com/3d-models/11268b10989246c981d872849cc8bb8e
+- **Viking Shieldmaiden Chibi Character** (`assets/models/sketchfab/freya_god_sf.glb`) — by **muaaz.asim**, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Source: https://sketchfab.com/3d-models/b02b7a3b624c4752994058ca1d174b0d
+- **Prowler Dragon Variant Rig** (`assets/models/sketchfab/ancient_dragon_sf.glb`) — by **DM-913**, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Source: https://sketchfab.com/3d-models/7ee71aaf323d426bbbdf28d73d55bbd9

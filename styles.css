@@ -1348,3 +1348,46 @@ body.in-pantheon :is(#hud,#minimap-wrap,#v029-extra-bar,#btn-saga-roadmap,#saga-
 .almanac summary{cursor:pointer}
 #btn-open-quests.has-gift:before{content:'✦ ';color:#ffda77}
 @media(max-width:750px){.almanac .gifts{grid-template-columns:repeat(4,1fr)}.almanac .seals{grid-template-columns:repeat(2,1fr)}.almanac article,.almanac header{flex-wrap:wrap}}
+
+/* Aion-style clickable quest link in top compass bar */
+.compass-obj-row {
+  display: flex;
+  justify-content: center;
+  margin-top: 3px;
+}
+.quest-link-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(18, 28, 48, 0.58);
+  border: 1px solid rgba(126, 227, 255, 0.42);
+  border-radius: 999px;
+  padding: 3px 11px 3px 8px;
+  cursor: pointer;
+  color: #f4f1ea;
+  font-family: inherit;
+  transition: background 0.15s, border-color 0.15s, transform 0.12s, box-shadow 0.15s;
+}
+.quest-link-btn:hover {
+  background: rgba(29, 78, 114, 0.78);
+  border-color: #7ee3ff;
+  box-shadow: 0 0 14px rgba(126, 227, 255, 0.38);
+  transform: translateY(-1px);
+}
+.quest-link-btn.active-link {
+  background: rgba(24, 96, 116, 0.85);
+  border-color: #ffd740;
+  box-shadow: 0 0 16px rgba(255, 215, 64, 0.45);
+}
+.quest-link-btn .compass-obj {
+  text-decoration: underline dotted rgba(126, 227, 255, 0.6);
+  text-underline-offset: 3px;
+}
+.quest-link-btn .ql-pin { font-size: 12px; }
+.quest-link-btn .ql-tag {
+  font-size: 11px;
+  font-weight: 700;
+  color: #7ee3ff;
+  letter-spacing: 0.02em;
+}

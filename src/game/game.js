@@ -1224,6 +1224,8 @@ export class BroakDangerSoulGame {
       if (!ev.target.closest('#top-left-stack')) setMenu(false);
     });
     this.ui.runButton.onclick = () => this.toggleRun();
+    const questLinkBtn = document.getElementById('quest-link-btn');
+    if (questLinkBtn) questLinkBtn.onclick = () => this.followQuestLink();
     this.ui.focusButton.onclick = () => this.faceWaypoint();
     window.addEventListener('blur', () => {
       this.autoRun = false;
@@ -3946,6 +3948,58 @@ export class BroakDangerSoulGame {
     this.targetCamYaw = this.camYaw + Math.atan2(Math.sin(delta), Math.cos(delta));
   }
 
+  // Aion-style Clickable Quest Link: points camera, lights up a 3D beacon beam at target, & starts auto-run!
+  followQuestLink() {
+    if (this.airshipFlight || this.modalOpen || this.player.dead) return;
+    if (this.activeDungeon) {
+      this.showBanner('📍 Внутри подземелья двигайтесь вперёд к боссу зала!');
+      return;
+    }
+    if (!this.routeTarget) {
+      this.showBanner('📍 Текущая цель уже рядом с вами.');
+      return;
+    }
+    const tx = this.routeTarget.x;
+    const tz = this.routeTarget.z;
+    const dist = Math.hypot(tx - this.player.pos.x, tz - this.player.pos.z);
+
+    // Spawn or move glowing Aion-style 3D quest link beacon beam at destination
+    if (!this.questLinkBeacon) {
+      const grp = new THREE.Group();
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.75, 42, 12, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false })
+      );
+      beam.position.y = 21;
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(1.9, 0.14, 8, 28),
+        new THREE.MeshBasicMaterial({ color: 0xffd740, transparent: true, opacity: 0.9 })
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.4;
+      grp.add(beam, ring);
+      this.scene.add(grp);
+      this.questLinkBeacon = { group: grp, beam, ring, timer: 0 };
+    }
+    const ty = this.getGroundY(tx, tz);
+    this.questLinkBeacon.group.position.set(tx, ty, tz);
+    this.questLinkBeacon.group.visible = true;
+    this.questLinkBeacon.timer = 18.0;
+
+    this.faceWaypoint();
+    if (dist > 4.5) {
+      this.autoRun = true;
+      this.blockedTime = 0;
+      const btn = document.getElementById('quest-link-btn');
+      if (btn) btn.classList.add('active-link');
+      const objLabel = document.getElementById('story-step-obj')?.textContent || 'цели квеста';
+      this.showBanner(`📍 [Линка квеста] Бежим к цели (${Math.round(dist)} м): ${objLabel}`);
+    } else {
+      this.autoRun = false;
+      this.showBanner('📍 Вы уже у цели квеста — нажмите [E]!');
+    }
+  }
+
   toggleMount(force) {
     if (this.airshipFlight && force !== false) return;
     if (this.activeDungeon && force !== false) {
@@ -5170,25 +5224,71 @@ export class BroakDangerSoulGame {
       sound.setBgmTheme(nearBoss ? 'boss' : this.activeDungeon ? 'dungeon' : isSky ? 'sky' : 'overworld');
     }
 
-    // Update 3D Floating Quest Markers (! / ?) above major NPCs
+    // Update 3D Floating Quest Markers (! / ?) above major NPCs — cleanly hide once quest is completed!
     if (this.questMarkers) {
       const bob = Math.sin(this.elapsed * 3.5) * 0.16;
       const setM = (m, showExcl, showTurn, baseY) => {
-        m.excl.visible = showExcl;
-        m.turn.visible = showTurn;
+        if (!m) return;
+        const turn = Boolean(showTurn);
+        const excl = Boolean(showExcl) && !turn;
+        m.excl.visible = excl;
+        m.turn.visible = turn;
         m.excl.position.y = baseY + bob;
         m.turn.position.y = baseY + bob;
       };
       const cleared = this.progress.clearedDungeons || [];
       const iceDone = ['dungeon_cursed_forge', 'dungeon_stargazer_tower', 'dungeon_frost_tomb'].every((id) => cleared.includes(id));
       const goldDone = ['dungeon_dragon_nest', 'dungeon_amber_caves', 'dungeon_sun_temple'].every((id) => cleared.includes(id));
-      setM(this.questMarkers.hermit, !this.progress.hermitPageClaimed, this.progress.bossDefeated && this.storyIndex < 9, 4.1);
-      setM(this.questMarkers.king, !this.progress.kingQuestAccepted && !this.progress.kingRewardClaimed, this.progress.priestDefeated && !this.progress.kingRewardClaimed, 4.6);
-      setM(this.questMarkers.jarl, !this.progress.jarlQuestAccepted && !this.progress.jarlRewardClaimed, iceDone && !this.progress.jarlRewardClaimed, 4.6);
-      setM(this.questMarkers.emperor, !this.progress.emperorQuestAccepted && !this.progress.emperorRewardClaimed, goldDone && !this.progress.emperorRewardClaimed, 4.6);
-      if (this.questMarkers.scientist) setM(this.questMarkers.scientist, (this.progress.shipStep || 0) <= 1, this.progress.shipStep === 4, 4.2);
-      if (this.questMarkers.askeladd) setM(this.questMarkers.askeladd, this.progress.shipStep === 2, this.progress.shipStep === 3 && !!this.progress.askeladdMateDefeated, 4.6);
-      if (this.questMarkers.advisor && this.demonAdvisor?.root.visible) setM(this.questMarkers.advisor, this.progress.peaceStep === 2, this.progress.peaceStep === 3, 4.2);
+      const peaceDone = (this.progress.peaceStep || 0) >= 4 || Boolean(this.player.peaceArtifacts);
+      const shipDone = (this.progress.shipStep || 0) >= 5;
+
+      const hermitHasExcl = !this.progress.hermitPageClaimed;
+      const hermitHasTurn = Boolean(this.progress.bossDefeated) && (this.storyIndex || 0) < 9 && !this.progress.hermitFinalDone;
+      setM(this.questMarkers.hermit, hermitHasExcl, hermitHasTurn, 4.1);
+      setM(this.questMarkers.king, !this.progress.kingQuestAccepted && !this.progress.kingRewardClaimed && !peaceDone, this.progress.priestDefeated && !this.progress.kingRewardClaimed, 4.6);
+      setM(this.questMarkers.jarl, !this.progress.jarlQuestAccepted && !this.progress.jarlRewardClaimed && !peaceDone, iceDone && !this.progress.jarlRewardClaimed, 4.6);
+      setM(this.questMarkers.emperor, !this.progress.emperorQuestAccepted && !this.progress.emperorRewardClaimed && !peaceDone, goldDone && !this.progress.emperorRewardClaimed, 4.6);
+      if (this.questMarkers.scientist) setM(this.questMarkers.scientist, !shipDone && (this.progress.shipStep || 0) === 1, !shipDone && this.progress.shipStep === 4, 4.2);
+      if (this.questMarkers.askeladd) setM(this.questMarkers.askeladd, !shipDone && this.progress.shipStep === 2, !shipDone && this.progress.shipStep === 3 && !!this.progress.askeladdMateDefeated, 4.6);
+      if (this.questMarkers.advisor) {
+        const advVis = Boolean(this.demonAdvisor?.root.visible) && !peaceDone;
+        setM(this.questMarkers.advisor, advVis && this.progress.peaceStep === 2, advVis && this.progress.peaceStep === 3, 4.2);
+      }
+      // Hide legacy built-in NPC diamond/exclamation markers once their quest is completed!
+      if (this.hermit?.questMarker) this.hermit.questMarker.visible = hermitHasExcl || hermitHasTurn;
+      if (this.seraphim?.questMarker) this.seraphim.questMarker.visible = !this.progress.priestDefeated && (this.storyIndex || 0) < 4;
+      if (this.zlata?.questMarker) this.zlata.questMarker.visible = !this.progress.zlataDone && (this.storyIndex || 0) < 3;
+    }
+
+    // Update Aion-style Quest Link 3D Beacon & auto-arrival stop
+    if (this.questLinkBeacon && this.questLinkBeacon.group.visible) {
+      this.questLinkBeacon.timer -= dt;
+      this.questLinkBeacon.ring.rotation.z = this.elapsed * 2.2;
+      const pulse = 1.0 + Math.sin(this.elapsed * 5.0) * 0.14;
+      this.questLinkBeacon.ring.scale.set(pulse, pulse, 1);
+      if (this.routeTarget) {
+        const dLink = Math.hypot(this.routeTarget.x - this.player.pos.x, this.routeTarget.z - this.player.pos.z);
+        if (this.autoRun && dLink > 4.2) {
+          // Gently steer camera toward quest link target while auto-running
+          const dx = this.routeTarget.x - this.player.pos.x;
+          const dz = this.routeTarget.z - this.player.pos.z;
+          const wantYaw = Math.atan2(-dx, -dz);
+          const diff = Math.atan2(Math.sin(wantYaw - this.camYaw), Math.cos(wantYaw - this.camYaw));
+          this.targetCamYaw = this.camYaw + diff * 0.25;
+        }
+        if (dLink <= 4.2) {
+          this.autoRun = false;
+          this.questLinkBeacon.group.visible = false;
+          document.getElementById('quest-link-btn')?.classList.remove('active-link');
+        }
+      }
+      if (this.questLinkBeacon.timer <= 0) {
+        this.questLinkBeacon.group.visible = false;
+        document.getElementById('quest-link-btn')?.classList.remove('active-link');
+      }
+    }
+    if (!this.autoRun) {
+      document.getElementById('quest-link-btn')?.classList.remove('active-link');
     }
     const mEl = document.getElementById('mana-count');
     if (mEl) mEl.textContent = `💧 ${Math.floor(this.player.mana || 0)}/${this.player.maxMana || 100}`;
