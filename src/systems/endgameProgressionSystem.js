@@ -175,7 +175,7 @@ export class EndgameProgressionSystem {
     style.id = 'v50-endgame-css';
     style.textContent = `
       #endgame-hud-dock {
-        position: fixed; right: 16px; bottom: 138px; z-index: 42;
+        position: fixed; right: 16px; bottom: 218px; z-index: 42;
         display: flex; flex-direction: column; gap: 7px; align-items: flex-end;
         pointer-events: auto;
       }

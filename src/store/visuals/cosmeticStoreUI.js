@@ -222,6 +222,7 @@ export function openCosmeticStore({
       heroPivot.remove(currentWeapon);
       disposeObject3D(currentWeapon);
       currentWeapon = null;
+      if (previewHero?.weaponMesh) previewHero.weaponMesh.visible = true;
     }
     if (kind === 'wings' && currentWings) {
       heroPivot.remove(currentWings.root);
@@ -265,9 +266,16 @@ export function openCosmeticStore({
       if (!previewHero) applyModularArmorSet(heroPivot, prod.id);
     } else if (prod.category === 'weapons') {
       clearPreviewPiece('weapon');
+      if (previewHero?.weaponMesh) previewHero.weaponMesh.visible = false;
       currentWeapon = createWeaponMesh(prod.id);
-      currentWeapon.position.set(0.66, 1.05, 0.25);
-      currentWeapon.rotation.z = -0.22;
+      if (previewHero) {
+        currentWeapon.position.set(-0.50, 0.68, 0.28);
+        currentWeapon.scale.setScalar(0.68);
+        currentWeapon.rotation.set(0.18, 0, 0.14);
+      } else {
+        currentWeapon.position.set(0.66, 1.05, 0.25);
+        currentWeapon.rotation.z = -0.22;
+      }
       heroPivot.add(currentWeapon);
       if (previewEnhance > 0) setWeaponEnhancement(currentWeapon, previewEnhance);
     } else if (prod.category === 'wings') {
