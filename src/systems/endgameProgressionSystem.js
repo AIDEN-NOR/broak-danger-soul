@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import { sound } from '../engine/audio.js';
-import { createEnemyModel } from '../entities/models.js';
+import { createEnemyModel, createHeroModel } from '../entities/models.js';
 import { ENEMY_TEMPLATES } from '../data/gameData.js';
 import {
   openCosmeticStore,
   DEMO_STORE_PRODUCTS,
   setWeaponEnhancement,
   updateWeaponEffects,
+  applyModularArmorSet,
+  updateModularArmorEffects,
+  createWeaponMesh,
   createCosmeticWings,
   createCosmeticPet
 } from '../visuals/visualIntegration.js';
@@ -103,9 +106,32 @@ export class EndgameProgressionSystem {
     const heroRoot = this.game.hero?.meshRoot || this.game.hero?.root;
     if (!heroRoot) return;
 
+    // 0. Modular Armor Set directly on the live Scribe Hero!
+    try {
+      applyModularArmorSet(heroRoot, eq.armor || null);
+    } catch (e) { console.warn('cosmetic armor:', e); }
+
+    // 0b. Cosmetic Weapon Mesh on the Hero's Weapon Anchor (+ keeps +0..+15 enhancement VFX!)
+    if (this.weaponAnchor) {
+      if (this.cosmeticWeaponObj) {
+        this.weaponAnchor.remove(this.cosmeticWeaponObj);
+        this.cosmeticWeaponObj = null;
+      }
+      if (eq.weapons) {
+        try {
+          const wMesh = createWeaponMesh(eq.weapons);
+          if (wMesh) {
+            wMesh.scale.setScalar(0.82);
+            this.weaponAnchor.add(wMesh);
+            this.cosmeticWeaponObj = wMesh;
+          }
+        } catch (e) { console.warn('cosmetic weapon:', e); }
+      }
+    }
+
     // 1. Cosmetic Wings on Hero
     if (this.cosmeticWingsObj) {
-      heroRoot.remove(this.cosmeticWingsObj.group || this.cosmeticWingsObj);
+      heroRoot.remove(this.cosmeticWingsObj.root || this.cosmeticWingsObj.group || this.cosmeticWingsObj);
       this.cosmeticWingsObj = null;
     }
     const wingId = eq.wings;
@@ -114,10 +140,11 @@ export class EndgameProgressionSystem {
       const wingKey = prod?.visualKey || wingId.replace('wing_', '');
       try {
         const w = createCosmeticWings(wingKey);
-        if (w?.group) {
-          w.group.position.set(0, 1.25, -0.26);
-          w.group.scale.setScalar(0.85);
-          heroRoot.add(w.group);
+        const wNode = w?.root || w?.group;
+        if (wNode) {
+          wNode.position.set(0, 1.25, -0.26);
+          wNode.scale.setScalar(0.85);
+          heroRoot.add(wNode);
           this.cosmeticWingsObj = w;
         }
       } catch (e) { console.warn('cosmetic wings:', e); }
@@ -125,7 +152,7 @@ export class EndgameProgressionSystem {
 
     // 2. Cosmetic Pet following Hero
     if (this.cosmeticPetObj) {
-      this.game.scene.remove(this.cosmeticPetObj.group || this.cosmeticPetObj);
+      this.game.scene.remove(this.cosmeticPetObj.root || this.cosmeticPetObj.group || this.cosmeticPetObj);
       this.cosmeticPetObj = null;
     }
     const petId = eq.pets;
@@ -134,9 +161,10 @@ export class EndgameProgressionSystem {
       const petKey = prod?.visualKey || petId.replace('pet_', '');
       try {
         const pet = createCosmeticPet(petKey);
-        if (pet?.group) {
-          pet.group.position.copy(p.pos).add(new THREE.Vector3(1.6, 0.4, -1.2));
-          this.game.scene.add(pet.group);
+        const pNode = pet?.root || pet?.group;
+        if (pNode) {
+          pNode.position.copy(p.pos).add(new THREE.Vector3(1.6, 0.4, -1.2));
+          this.game.scene.add(pNode);
           this.cosmeticPetObj = pet;
         }
       } catch (e) { console.warn('cosmetic pet:', e); }
@@ -253,8 +281,20 @@ export class EndgameProgressionSystem {
     this.game.modalOpen = true;
     const p = this.game.player;
 
+    // Pass the player's REAL Scribe Hero into the 3D Fitting Room!
+    let previewHero = null;
+    try {
+      const h = createHeroModel(this.game.models);
+      if (h?.root) {
+        h.root.scale.setScalar(0.95);
+        previewHero = h;
+      }
+    } catch (e) { console.warn('previewHero clone:', e); }
+
     openCosmeticStore({
       products: DEMO_STORE_PRODUCTS,
+      previewHero,
+      goldBalance: Math.floor(p.gold || 0),
       ownedItems: [...(p.cosmetics.owned || [])],
       equippedItems: { ...(p.cosmetics.equipped || {}) },
       onPurchase: (item) => {
@@ -520,14 +560,18 @@ export class EndgameProgressionSystem {
     const dock = document.getElementById('endgame-hud-dock');
     if (dock) dock.style.display = this.game.started ? 'flex' : 'none';
 
-    // 1. Update weapon enhancement VFX & cosmetic wings/pets
-    try { updateWeaponEffects(dt); } catch (_) {}
+    // 1. Update weapon enhancement VFX, modular armor & cosmetic wings/pets
+    try {
+      updateWeaponEffects(dt);
+      const hr = this.game.hero?.meshRoot || this.game.hero?.root;
+      if (hr) updateModularArmorEffects(hr, this.game.elapsed || 0);
+    } catch (_) {}
     this.syncWeaponVfx();
     if (this.cosmeticWingsObj?.update) this.cosmeticWingsObj.update(dt, this.game.wingFlightSys?.flying ? 'fly' : 'idle');
     if (this.cosmeticPetObj?.update) {
       const pPos = this.game.player.pos;
       const target = new THREE.Vector3(pPos.x + 1.5, pPos.y + 0.35, pPos.z - 1.3);
-      const pg = this.cosmeticPetObj.group;
+      const pg = this.cosmeticPetObj.root || this.cosmeticPetObj.group;
       if (pg) {
         if (pg.position.distanceTo(target) > 16) pg.position.copy(target);
         else pg.position.lerp(target, Math.min(1, dt * 4.5));

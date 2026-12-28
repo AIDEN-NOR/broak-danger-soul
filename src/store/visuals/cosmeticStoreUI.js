@@ -205,7 +205,7 @@ export function openCosmeticStore({
   if (previewHero) {
     heroPivot.add(previewHero.root);
     heroMixer = previewHero.mixer;
-    overlay.querySelector('[data-lv-enh-slider]').parentElement.style.display='none';
+    if (previewHero.playAnim) previewHero.playAnim('Idle', 0.01);
   } else loadVisualGlb('./assets/models/cosmetics/q_knight_hero.glb').then((gltf) => {
     const inst = instantiateNormalizedGlb(gltf, { targetHeight: 1.85, centerY: false });
     if (inst) {
