@@ -309,7 +309,13 @@ export function openCosmeticStore({
   }
 
   function resetPreview() {
-    applyModularArmorSet(heroPivot, null);
+    if (previewHero) {
+      applyScribeSkinTheme(heroPivot, 'scribe_apprentice');
+      const aura = heroPivot.getObjectByName('ScribeSkinAura');
+      if (aura) aura.parent?.remove(aura);
+    } else {
+      applyModularArmorSet(heroPivot, null);
+    }
     clearPreviewPiece('weapon');
     clearPreviewPiece('wings');
     clearPreviewPiece('pet');
@@ -594,6 +600,11 @@ export function openCosmeticStore({
     if (!dragging) turntable.rotation.y += dt * 0.25;
     if (heroMixer) heroMixer.update(dt);
     updateModularArmorEffects(heroPivot, elapsed);
+    const skinAura = heroPivot.getObjectByName('ScribeSkinAura');
+    if (skinAura) {
+      skinAura.rotation.y = elapsed * 1.1;
+      skinAura.position.y = Math.sin(elapsed * 2.4) * 0.05;
+    }
     updateWeaponEffects(dt);
     if (currentWings) currentWings.update(dt, elapsed);
     if (currentPet) currentPet.update(dt, elapsed, null, 0);

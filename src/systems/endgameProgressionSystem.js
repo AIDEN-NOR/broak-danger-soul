@@ -574,7 +574,14 @@ export class EndgameProgressionSystem {
     try {
       updateWeaponEffects(dt);
       const hr = this.game.hero?.meshRoot || this.game.hero?.root;
-      if (hr) updateModularArmorEffects(hr, this.game.elapsed || 0);
+      if (hr) {
+        updateModularArmorEffects(hr, this.game.elapsed || 0);
+        const skinAura = hr.getObjectByName('ScribeSkinAura');
+        if (skinAura) {
+          skinAura.rotation.y = (this.game.elapsed || 0) * 1.15;
+          skinAura.position.y = Math.sin((this.game.elapsed || 0) * 2.4) * 0.05;
+        }
+      }
     } catch (_) {}
     this.syncWeaponVfx();
     if (this.cosmeticWingsObj?.update) this.cosmeticWingsObj.update(dt, this.game.wingFlightSys?.flying ? 'fly' : 'idle');
