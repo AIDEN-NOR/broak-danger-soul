@@ -92,6 +92,7 @@ export function dressScribe(hero,kit) {
     for(const obj of Object.values(weapons)) {
       if (obj) obj.visible = obj === (weapons[style] || pieces.Pen);
     }
+    if (pieces.Ledger) pieces.Ledger.visible = style !== 'grimoire';
   };
   hero.setWeaponVisual('staff');
   // Prevent Z-fighting / clipping on floating back emblems
@@ -116,7 +117,10 @@ export function dressScribe(hero,kit) {
       pieces.Seal.visible=p.pagesCount>=10;
       pieces.Seal.scale.y=.25+.75*p.pagesCount/50;
       pieces.Seal.position.y=.94*(1-pieces.Seal.scale.y);
-      pieces.Ledger.scale.setScalar(p.hasBibleCover?1.13:1);
+      if (pieces.Ledger) {
+        pieces.Ledger.visible = hero.weaponMesh !== pieces.Grimoire && !pieces.Grimoire?.visible;
+        pieces.Ledger.scale.setScalar(p.hasBibleCover?1.13:1);
+      }
       const tint=light?0xffefb5:ash?0xa0221b:p.moralPath==='dark'?0x7d263f:p.pagesCount>=30?0x218b9a:0x11858a;
       for(const m of accents) m.color.setHex(m.name==='Silk'?tint:light?0xe4f6ff:ash?0x201228:0x283563);
       feather.forEach((m,i)=>m.color.setHex(light?0xffecad:ash?0xf94217:i?0xff6229:0xfff0a8));
