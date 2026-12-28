@@ -57,6 +57,7 @@ import { SagaUnificationSystem } from '../systems/sagaUnificationSystem.js';
 import { QuestChainSystem } from '../systems/questChainSystem.js';
 import { SkyrimTwistsSystem } from '../systems/skyrimTwistsSystem.js';
 import { DenseGameplaySystem } from '../systems/denseGameplaySystem.js';
+import { OpeningHookSystem } from '../systems/openingHookSystem.js';
 import { WorldMapArtSystem } from '../systems/worldMapArtSystem.js';
 import { DialoguePortraitSystem } from '../systems/dialoguePortraitSystem.js';
 import { StoryCutsceneSystem } from './storyCutscenes.js';
@@ -925,6 +926,7 @@ export class BroakDangerSoulGame {
     this.questChainSys = new QuestChainSystem(this);
     this.twistsSys = new SkyrimTwistsSystem(this);
     this.denseSys = new DenseGameplaySystem(this);
+    this.openingHookSys = new OpeningHookSystem(this);
     this.worldMapArtSys = new WorldMapArtSystem(this);
     this.dialoguePortraitSys = new DialoguePortraitSystem();
     this.world.dungeonPortals.find(d=>d.index===12).ring.parent.visible=(this.progress.devilPartsDefeated||0)>=2;
@@ -2040,6 +2042,7 @@ export class BroakDangerSoulGame {
       }
     }
     if (this.worldEventSys?.tryInteract()) return;
+    if (this.openingHookSys?.tryInteract()) return;
     if (this.denseSys?.tryInteractCursedChest()) return;
     if (this.gatherableSystem?.tryHarvestNearest()) { sound.playCoinClink(); return; }
     // 3D Harvestable Resource Nodes (Ore Veins, Frost Crystals, Gold, Herbs & Honey!)
@@ -2890,6 +2893,7 @@ export class BroakDangerSoulGame {
     // 3D Glowing Loot Beams (Diablo/WoW style) & Bounty/Sky-Ship Kill Tracking!
     this.companionBountySys?.onEnemyKilled(enemy);
     this.denseSys?.onEnemyKilled(enemy);
+    this.openingHookSys?.onEnemyKilled(enemy);
     if (enemy.isBoss || enemy.isDragon || (enemy.isElite && Math.random() < 0.45) || Math.random() < 0.22) {
       const rarity = (enemy.isBoss || enemy.isDragon) ? (Math.random() < 0.25 ? 'legendary' : 'epic') : enemy.isElite ? 'epic' : 'rare';
       this.lootJuiceSys?.spawnLootDrop(enemy.pos, {
@@ -5481,6 +5485,7 @@ export class BroakDangerSoulGame {
       this.questChainSys?.update();
       this.twistsSys?.update(dt);
       this.denseSys?.update(dt, this.elapsed);
+      this.openingHookSys?.update(dt, this.elapsed);
       this.storyCutscenes?.update(dt, this.elapsed);
       this.archangelGod?.animate(this.elapsed);
       // Periodic Boss AoE Ground Telegraph for active bosses/dragons in combat!
